@@ -110,19 +110,22 @@ class SeatingService
         return [
             'tables' => $tableData,
             'meta'   => [
-                'event_status'   => $eventStatus,
-                'table_count'    => $tableCount,
-                'current_round'  => $currentRound,
-                'view_round'     => $roundNo,
+                'event_status'     => $eventStatus,
+                'table_count'      => $tableCount,
+                'current_round'    => $currentRound,
+                'view_round'       => $roundNo,
                 // 마지막 턴 = 로테이션 횟수(지정 시) 또는 테이블 수.
-                'max_round'      => $event?->maxRound($tableCount) ?? 0,
-                'rotation_limit' => $event?->rotation_limit,
-                'is_last'        => $event !== null && $event->isLastRound($tableCount, $currentRound),
-                'is_voting'      => $eventStatus === EventRound::STATUS_VOTING,
-                'is_closed'      => $eventStatus === EventRound::STATUS_CLOSED,
+                'max_round'        => $event?->maxRound($tableCount) ?? 0,
+                'rotation_limit'   => $event?->rotation_limit,
+                'is_last'          => $event !== null && $event->isLastRound($tableCount, $currentRound),
+                'is_voting'        => $eventStatus === EventRound::STATUS_VOTING,
+                'is_closed'        => $eventStatus === EventRound::STATUS_CLOSED,
+                // 매칭 시작(와인파티: 로테이션이 끝난 시점) · 행사 종료 시각 (요약 영역 표시용)
+                'voting_opened_at' => $event?->voting_opened_at?->format('m/d H:i'),
+                'closed_at'        => $event?->closedAtLabel(),
                 // 1:1 로테이션 여부. 1:1은 매칭 선택을 '홈'에서 받으므로
                 // 마지막 턴에서 '매칭 시작(V)' 없이 바로 '매칭 종료(X)'한다.
-                'is_one_to_one'  => $event !== null && $event->isOneToOne(),
+                'is_one_to_one'    => $event !== null && $event->isOneToOne(),
             ],
         ];
     }
@@ -895,7 +898,8 @@ class SeatingService
                     throw new Exception('이미 종료된 행사입니다.');
                 }
 
-                $locked->status = EventRound::STATUS_CLOSED;
+                $locked->status    = EventRound::STATUS_CLOSED;
+                $locked->closed_at = now();
                 $locked->save();
 
                 return $locked;
@@ -952,7 +956,8 @@ class SeatingService
                     ? EventRound::STATUS_STARTED
                     : EventRound::STATUS_VOTING;
 
-                $event->status = $target;
+                $event->status    = $target;
+                $event->closed_at = null; // 종료를 되돌렸으므로 종료 시각도 비운다. (다시 종료하면 새로 기록)
 
                 // 되돌리는 시점에 매칭 선택 기준점이 비어 있으면 지금으로 채운다.
                 // (정상 흐름이라면 진행/매칭 시작 때 이미 기록돼 있어 유지된다.)

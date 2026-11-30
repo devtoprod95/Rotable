@@ -220,6 +220,17 @@
                                         <span class="badge {{ $editStatusCls }} fs-5 px-3 py-2">{{ $editStatusLabel }}</span>
                                         <span class="create-hint">로테이션 진행 화면에서 바뀌어요.</span>
                                     </div>
+                                    {{-- 진행 시각: 와인파티는 매칭 시작 = 로테이션이 끝난 시점, 종료 = 매칭 종료(수동/자동 9시) --}}
+                                    @if ((! $event->isOneToOne() && $event->voting_opened_at) || $event->closed_at)
+                                        <div class="d-flex flex-wrap gap-2 mt-2">
+                                            @if (! $event->isOneToOne() && $event->voting_opened_at)
+                                                <span class="badge bg-pink-lt"><i class="ti ti-heart me-1"></i>매칭 시작 {{ $event->voting_opened_at->format('Y-m-d H:i') }}</span>
+                                            @endif
+                                            @if ($event->closed_at)
+                                                <span class="badge bg-dark-lt"><i class="ti ti-flag-check me-1"></i>종료 {{ $event->closed_at->format('Y-m-d H:i') }}</span>
+                                            @endif
+                                        </div>
+                                    @endif
                                 </div>
                             @else
                                 <div class="col-12 col-md-6">

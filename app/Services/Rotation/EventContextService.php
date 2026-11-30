@@ -57,7 +57,7 @@ class EventContextService
         return EventRound::query()
             ->orderByDesc('event_time')
             ->orderByDesc('id')
-            ->get(['id', 'title', 'type', 'status', 'event_time', 'current_round']);
+            ->get(['id', 'title', 'type', 'status', 'event_time', 'closed_at', 'current_round']);
     }
 
     /**

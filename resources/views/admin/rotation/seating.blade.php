@@ -134,6 +134,8 @@
                             <span class="badge d-none" id="eventStatusBadge"></span>
                         </div>
                         <div class="seating-summary__round" id="summaryRound">-</div>
+                        {{-- 매칭 시작(와인파티) · 종료 시각 --}}
+                        <div class="seating-summary__hint d-none" id="summaryTimes"></div>
                         <div class="seating-summary__hint" id="actionHint"></div>
                         {{-- 투표 참여 현황: 매칭중(V)·1:1 진행(S)·종료(X)에서만 노출 --}}
                         <div class="seating-summary__hint d-none" id="voteProgress"></div>
@@ -520,6 +522,14 @@
             $('#summaryRound').html(max
                 ? (currentRound === 0 ? '시작 전 <small>· 총 ' + max + '턴</small>' : currentRound + '<small> / ' + max + '턴</small>')
                 : '<small>테이블을 먼저 만들어 주세요</small>');
+            // 진행 시각: 와인파티 매칭 시작(= 로테이션이 끝난 시점) · 행사 종료
+            let times = [];
+            if(!meta.is_one_to_one && meta.voting_opened_at && (status === 'V' || status === 'X')){ times.push('<i class="ti ti-heart me-1"></i>매칭 시작 ' + escHtml(meta.voting_opened_at)); }
+            if(meta.closed_at && status === 'X'){ times.push('<i class="ti ti-flag-check me-1"></i>종료 ' + escHtml(meta.closed_at)); }
+            $('#summaryTimes').html(times.join(' · ')).toggleClass('d-none', times.length === 0);
+            // 상단 공용 탭바의 종료 칩도 같이 맞춘다. (종료/종료 되돌리기 직후 새로고침 없이)
+            var showClosed = !!(meta.closed_at && status === 'X');
+            $('#eventTabsClosedAt').toggleClass('d-none', !showClosed).find('b').text(showClosed ? meta.closed_at : '');
             $('#actionBarRound').html(max
                 ? '<b>' + (currentRound === 0 ? '0' : currentRound) + '/' + max + '</b><small>' + (status === 'V' ? '매칭중' : (status === 'X' ? '종료' : roundText)) + '</small>'
                 : '');

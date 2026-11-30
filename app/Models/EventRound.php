@@ -39,6 +39,19 @@ class EventRound extends Model
     }
 
     /**
+     * 종료 시각 표기: "26.11.29(토) 22:12". 종료 전이면 null.
+     */
+    public function closedAtLabel(): ?string
+    {
+        if ($this->closed_at === null) {
+            return null;
+        }
+        $weekdays = ['일', '월', '화', '수', '목', '금', '토'];
+
+        return $this->closed_at->format('y.n.j') . '(' . $weekdays[$this->closed_at->dayOfWeek] . ') ' . $this->closed_at->format('H:i');
+    }
+
+    /**
      * 상태 셀렉트 옵션. (상세 수정에서 사용)
      *
      * @return array<string, string>
@@ -56,7 +69,7 @@ class EventRound extends Model
     protected $table = 'event_rounds';
 
     /** @var list<string> */
-    protected $fillable = ['title', 'type', 'status', 'event_time', 'voting_opened_at', 'review_gate_enabled', 'drink_enabled', 'fee_prices', 'early_bird_rates', 'platform_fee_rates', 'current_round', 'rotation_limit', 'created_by'];
+    protected $fillable = ['title', 'type', 'status', 'event_time', 'voting_opened_at', 'closed_at', 'review_gate_enabled', 'drink_enabled', 'fee_prices', 'early_bird_rates', 'platform_fee_rates', 'current_round', 'rotation_limit', 'created_by'];
 
     /**
      * @return array<string, string>
@@ -66,6 +79,7 @@ class EventRound extends Model
         return [
             'event_time'          => 'datetime',
             'voting_opened_at'    => 'datetime',
+            'closed_at'           => 'datetime',
             'review_gate_enabled' => 'boolean',
             'drink_enabled'       => 'boolean',
             'fee_prices'          => 'array',

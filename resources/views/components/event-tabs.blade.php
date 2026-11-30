@@ -60,7 +60,7 @@
     .event-tabs__event { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
     .event-tabs__picker { flex: 1 1 320px; min-width: 0; }
     .event-tabs__picker .form-select { min-height: 42px; font-weight: 600; }
-    .event-tabs__meta { display: flex; align-items: center; gap: .4rem; }
+    .event-tabs__meta { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
     .event-tabs__chip {
         display: inline-flex; align-items: center; gap: .4rem;
         min-height: 42px; padding: .3rem .75rem; border-radius: 999px;
@@ -73,6 +73,7 @@
     .event-tabs__status[data-status="S"] { background: #2fb344; }
     .event-tabs__status[data-status="V"] { background: #d6336c; }
     .event-tabs__status[data-status="X"] { background: #1e293b; }
+    .event-tabs__closed { background: #475569; }
     /* 유형: 1:1=보라 / 와인파티=주황빛 빨강 */
     .event-tabs__type[data-type="one"]  { background: #7048e8; }
     .event-tabs__type[data-type="wine"] { background: #e8590c; }
@@ -162,6 +163,11 @@
                           data-event-id="{{ $event->id }}" data-status="{{ $event->status }}">
                         <span class="event-tabs__chip-label">상태</span>
                         <b>{{ $statusLabel[$event->status] ?? $event->status }}</b>
+                    </span>
+                    {{-- 종료 시각: 종료(X)된 행사만. (로테이션 진행 화면은 종료/종료 되돌리기 때 실시간으로 바꾼다) --}}
+                    <span class="event-tabs__chip event-tabs__closed{{ $event->status === \App\Models\EventRound::STATUS_CLOSED && $event->closed_at ? '' : ' d-none' }}" id="eventTabsClosedAt">
+                        <span class="event-tabs__chip-label">종료</span>
+                        <b>{{ $event->closedAtLabel() }}</b>
                     </span>
                     <span class="event-tabs__chip event-tabs__type" data-type="{{ $event->type }}">
                         <span class="event-tabs__chip-label">유형</span>

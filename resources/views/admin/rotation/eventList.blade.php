@@ -446,7 +446,9 @@
                                  + `<span class="fw-bold">${name}</span>`
                                  + `<span class="badge ${statusColor} text-white">${statusLabel}</span>`
                              + `</div>`
-                             + `<div style="font-size: 0.9em; color: #888;">${t}</div>`;
+                             + `<div style="font-size: 0.9em; color: #888;">${t}</div>`
+                             // 종료된 행사는 종료 시각도 함께 (매칭 종료 수동/자동 9시)
+                             + (d.closed_at ? `<div style="font-size: 0.85em; color: #555;"><i class="ti ti-flag-check me-1"></i>종료 ${new Date(d.closed_at).toLocaleString('ko-KR')}</div>` : '');
                     }
                 },
                 { title: "타입<br>테이블", field: "type", hozAlign: "center", width: 100, headerSort: false, responsive: 2,

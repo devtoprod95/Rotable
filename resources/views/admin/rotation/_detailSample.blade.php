@@ -428,14 +428,20 @@
     </div>
     @endif
 
-    {{-- 실제 참여 후기 (와인·1:1 공통) — 파일명: reviewNN.png (public/images)
-         01부터 번호 순서대로 2열(좌→우, 위→아래)로 보여준다. (파일이 있는 것만 노출)
+    {{-- 실제 참여 후기 (와인·1:1 공통) — 파일명: reviewNN.{png|jpeg|jpg|webp} (public/images), 01~12
+         01부터 번호 순서대로 2열(좌→우, 위→아래)로 보여준다. (번호마다 있는 확장자 하나만, 파일이 있는 것만 노출)
          이미지는 원본 비율 그대로(width:100%, height:auto) 보여주고, 카드 배경을 흰색으로 둬 높이 차이가 티 나지 않게 한다. --}}
     @php
-        $reviewFiles = array_values(array_filter(
-            array_map(fn (int $n): string => sprintf('review%02d.png', $n), range(1, 8)),
-            fn ($f) => file_exists(public_path('images/' . $f)),
-        ));
+        $reviewFiles = [];
+        foreach (range(1, 12) as $n) {
+            foreach (['png', 'jpeg', 'jpg', 'webp'] as $ext) {
+                $candidate = sprintf('review%02d.%s', $n, $ext);
+                if (file_exists(public_path('images/' . $candidate))) {
+                    $reviewFiles[] = $candidate;
+                    break;
+                }
+            }
+        }
         $reviewRows = array_chunk($reviewFiles, 2);
     @endphp
     @if (count($reviewRows) > 0)

@@ -112,14 +112,6 @@
 
 
 
-    /* 테이블 관리 표: 엑셀(격자) 느낌 제거 — 세로 격자선 없이 일반 테이블처럼. (모바일 접기 동작은 유지) */
-    #table-table.tabulator { border: 1px solid #e9ecf1; border-radius: 10px; }
-    #table-table.tabulator .tabulator-header { background: #f6f8fb; border-bottom: 1px solid #e9ecf1; }
-    #table-table.tabulator .tabulator-header .tabulator-col { background: transparent; border-right: none; font-weight: 700; color: #495057; }
-    #table-table.tabulator .tabulator-row .tabulator-cell { border-right: none; }
-    #table-table.tabulator .tabulator-row { border-bottom: 1px solid #f0f2f6; }
-    #table-table.tabulator .tabulator-row.tabulator-row-even { background: #fcfcfd; }
-    #table-table.tabulator .tabulator-row:hover { background: #f3f7ff; }
 </style>
 
 {{-- 수정(상세) 화면에서만: 행사 운영 공용 탭바 [행사 상세][체크인][로테이션 진행] --}}
@@ -631,22 +623,21 @@
         </div>
     @endif
 
-    {{-- 테이블 CRUD (상세일 때만) --}}
+    {{-- 테이블 관리는 로테이션 진행 화면으로 옮겼다. (보드에서 바로 추가 · 빈 테이블 삭제, 진행 중에도 자리 유지) --}}
     @if ($isEdit)
+        @php $tableCountNow = $event->rotationTables()->count(); @endphp
         <div class="col-12">
             <div class="card">
-                <div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2">
-                    <h3 class="card-title mb-0">테이블 관리</h3>
-                    <div class="d-flex gap-2 ms-auto">
-                        <button type="button" class="btn btn-danger btn-remove">
-                            <i class="ti ti-trash me-1"></i> 삭제
-                        </button>
-                        <button type="button" class="btn btn-success btn-add-table">
-                            <i class="ti ti-plus me-1"></i> 테이블 추가
-                        </button>
+                <div class="card-body d-flex flex-wrap align-items-center gap-2">
+                    <div class="d-flex align-items-center gap-2 fw-bold">
+                        <i class="ti ti-armchair text-primary" style="font-size:1.3rem;"></i>
+                        테이블 {{ $tableCountNow }}개
                     </div>
+                    <span class="text-secondary small">테이블 추가·삭제는 로테이션 진행 화면의 배치 보드에서 바로 할 수 있어요.</span>
+                    <a href="{{ route('admin.rotation.seating.index', ['eventId' => $event->id]) }}" class="btn btn-primary ms-auto">
+                        <i class="ti ti-layout-grid me-1"></i>로테이션 진행에서 테이블 관리
+                    </a>
                 </div>
-                <div id="table-table"></div>
             </div>
         </div>
     @endif
@@ -983,61 +974,6 @@
             }
         });
 
-        // ===== 상세: 테이블 CRUD =====
-        var table;
-
-        $('.btn-add-table').click(async function(){
-            if(await salert({text: '테이블을 1개 추가하시겠습니까?'})){
-                $.ajax({
-                    url: "{{ route('admin.rotation.event.tables.add', $event->id) }}",
-                    type: 'POST',
-                    success: function(res){ alert(res?.msg); if(res?.status === 200){ table.setData(); } },
-                    error: function(xhr){ alert(xhr?.responseJSON?.error?.message ?? '오류가 발생했습니다.'); }
-                });
-            }
-        });
-
-        $('.btn-remove').click(async function(){
-            let ids = getSelectedIds();
-            if(ids.length < 1){ await salert({text: '최소 1개 이상 선택해주세요.', cancel: false}); return false; }
-            if(await salert({text: `선택한 ${ids.length}개 테이블을 삭제하시겠습니까?`})){ fn_delete(ids); }
-        });
-
-        function fn_delete(ids){
-            $.ajax({
-                url: "{{ route('admin.rotation.event.tables.delete', $event->id) }}",
-                type: 'DELETE',
-                data: { ids },
-                success: function(res){ alert(res?.msg); if(res?.status === 200){ table.setData(); } },
-                error: function(xhr){ alert(xhr?.responseJSON?.error?.message ?? '오류가 발생했습니다.'); }
-            });
-        }
-
-        table = new Tabulator("#table-table", {
-            ajaxURL: "{{ route('admin.rotation.event.tables', $event->id) }}",
-            layout: "fitColumns",
-            responsiveLayout: "collapse",
-            responsiveLayoutCollapseStartOpen: false,
-            initialSort:[{column: "table_no", dir: "asc"}],
-            columns: [
-                { formatter: "rowSelection", titleFormatter: "rowSelection", headerSort: false, width: 48, responsive: 0 },
-                { title: "No", field: "id", width: 80, responsive: 4 },
-                { title: "테이블 번호", field: "table_no", hozAlign: "center", responsive: 0 },
-                { title: "등록일", field: "created_at", width: 200, responsive: 3,
-                    formatter: function(cell){ return cell.getValue() ? new Date(cell.getValue()).toLocaleString('ko-KR') : '-'; }
-                },
-                { title: "관리", width: 110, headerSort: false, responsive: 1,
-                    formatter: function(cell){
-                        var data = cell.getRow().getData();
-                        var $del = $("<button>").addClass("btn btn-sm btn-danger w-100").text("삭제")
-                            .on("click", async function(){ if(await salert({text: `${data.table_no}번 테이블을 삭제하시겠습니까?`})){ fn_delete([data.id]); } });
-                        return $del.get(0);
-                    }
-                },
-            ],
-        });
-
-        function getSelectedIds(){ return table.getSelectedRows().map(row => row.getData().id); }
         @endunless
     });
 </script>

@@ -135,6 +135,8 @@ Route::middleware('role')->group(function () {
                 Route::post('/auto-arrange', [SeatingController::class, 'seatingAutoArrange'])->name('autoArrange');
                 // 테이블 1개 삭제 — 진행 중에도 남자들의 현재 자리가 유지되도록 홈 테이블 재계산
                 Route::delete('/table', [SeatingController::class, 'seatingTableDelete'])->name('tableDelete');
+                // 테이블 추가 — 진행 중에도 남자들의 현재 자리가 유지되도록 홈 테이블 재계산
+                Route::post('/table', [SeatingController::class, 'seatingTableAdd'])->name('tableAdd');
                 Route::post('/rotate-back', [SeatingController::class, 'seatingRotateBack'])->name('rotateBack');
                 // 시작 전(0턴)으로 바로 되돌리기
                 Route::post('/rotate-reset', [SeatingController::class, 'seatingRotateReset'])->name('rotateReset');

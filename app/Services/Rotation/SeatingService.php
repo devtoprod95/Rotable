@@ -412,6 +412,99 @@ class SeatingService
     }
 
     /**
+     * 테이블 추가 (로테이션 진행 중에도 안전).
+     *  - $tableNo 가 없으면 마지막 번호 뒤로 $count 개를 붙인다.
+     *  - $tableNo 가 있으면 그 번호 1개를 만든다. (예: 3번을 지웠다가 다시 3번을 중간에 넣기)
+     *
+     * 남자의 t턴 자리 = (홈 순서 + t-1) % 테이블 수 로 계산하므로, 진행 중(2턴 이상)에 테이블이 늘거나 순서가 바뀌면
+     * 남자들의 현재 자리가 한꺼번에 어긋난다. 그래서 추가 직전 각 남자가 지금 앉은 테이블을 기억해 두고,
+     * 새 테이블 순서에서도 같은 테이블에 앉도록 홈 테이블을 다시 계산해 저장한다. (여자는 고정이라 그대로)
+     *  - 로테이션 횟수(rotation_limit)는 그대로 둔다. 비워 둔 행사는 총 턴 수가 늘어난다.
+     *  - 체크인 명단(입장등록 전)의 남자 홈 테이블도 같은 방식으로 맞춘다.
+     *
+     * @return array<string, mixed>
+     */
+    public function tableAdd(int $eventId, int $count = 1, ?int $tableNo = null): array
+    {
+        try {
+            $count = $tableNo !== null ? 1 : max(1, min(20, $count));
+
+            $res = DB::transaction(function () use ($eventId, $count, $tableNo): array {
+                $event = EventRound::lockForUpdate()->find($eventId);
+                if ($event === null) {
+                    throw new Exception('행사를 찾을 수 없습니다.');
+                }
+                if ($event->status === EventRound::STATUS_CLOSED) {
+                    throw new Exception('종료된 행사에는 테이블을 추가할 수 없습니다.');
+                }
+
+                $tables = RotationTable::where('event_id', $eventId)->orderBy('table_no')->get(['id', 'table_no']);
+                $oldIds = $tables->pluck('id')->map(fn ($id) => (int) $id)->values()->all();
+                $maxNo  = (int) ($tables->max('table_no') ?? 0);
+
+                if ($tableNo !== null) {
+                    if ($tableNo < 1 || $tableNo > 999) {
+                        throw new Exception('테이블 번호는 1~999 사이로 입력해 주세요.');
+                    }
+                    if ($tables->contains(fn (RotationTable $t): bool => (int) $t->table_no === $tableNo)) {
+                        throw new Exception("{$tableNo}번 테이블은 이미 있습니다.");
+                    }
+                    $nos = [$tableNo];
+                } else {
+                    $nos = range($maxNo + 1, $maxNo + $count);
+                }
+
+                // 추가 직전, 각 기준 좌석의 남자가 지금(현재 턴) 앉아 있는 테이블 id.
+                $round    = (int) $event->current_round;
+                $oldCount = count($oldIds);
+                $idxOf    = array_flip($oldIds);
+                $curOf    = fn (int $homeId): int => $oldIds[($idxOf[$homeId] + max(1, $round) - 1) % $oldCount];
+
+                foreach ($nos as $no) {
+                    RotationTable::create(['event_id' => $eventId, 'table_no' => $no]);
+                }
+                $newIds   = RotationTable::where('event_id', $eventId)->orderBy('table_no')->pluck('id')->map(fn ($id) => (int) $id)->values()->all();
+                $newCount = count($newIds);
+                $newIdxOf = array_flip($newIds);
+
+                // 2턴 이상 진행 중이면 남자들의 현재 자리를 유지하도록 홈 테이블을 다시 계산한다. (0·1턴은 홈 = 현재 자리라 그대로)
+                if ($round >= 2 && $oldCount > 0) {
+                    $newHomeId = fn (int $homeId): int => $newIds[((($newIdxOf[$curOf($homeId)] - ($round - 1)) % $newCount) + $newCount) % $newCount];
+
+                    RotationSeat::with('member:id,gender')->where('event_id', $eventId)->get()
+                        ->each(function (RotationSeat $s) use ($idxOf, $newHomeId): void {
+                            if ($s->member?->gender !== Member::GENDER_MALE || ! isset($idxOf[(int) $s->rotation_table_id])) {
+                                return;
+                            }
+                            $s->rotation_table_id = $newHomeId((int) $s->rotation_table_id);
+                            $s->save();
+                        });
+
+                    EventRoster::where('event_id', $eventId)->whereNotNull('rotation_table_id')->get()
+                        ->each(function (EventRoster $r) use ($idxOf, $newHomeId): void {
+                            if ($r->gender === Member::GENDER_FEMALE || ! isset($idxOf[(int) $r->rotation_table_id])) {
+                                return;
+                            }
+                            $r->rotation_table_id = $newHomeId((int) $r->rotation_table_id);
+                            $r->save();
+                        });
+                }
+
+                return helpersSuccessMessage(
+                    (count($nos) === 1 ? "{$nos[0]}번 테이블을" : "{$nos[0]}~" . end($nos) . "번 테이블 {$count}개를") . ' 추가했습니다.'
+                    . ($round >= 2 ? ' 남자들의 현재 자리는 그대로 유지됩니다.' : '')
+                );
+            });
+
+            broadcast(new \App\Events\RotationUpdated($eventId));
+
+            return $res;
+        } catch (\Throwable $th) {
+            return helpersFailMessage($th->getMessage());
+        }
+    }
+
+    /**
      * 빈 테이블 삭제 (로테이션 진행 중에도 안전).
      *
      * 턴별 자리는 저장하지 않고 "홈 테이블 순서 + 현재 턴"으로 계산하므로, 테이블이 하나 빠지면 순서가 바뀌어

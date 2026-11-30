@@ -104,6 +104,26 @@
     }
 
     /* 결과 보기 버튼 줄(.eventform-btn-grid)은 public/css/custom.css 공통 규칙 — 행사 상세와 같은 크기/배치 */
+
+    /* 테이블 관리 툴바: 요약(테이블 수·빈 테이블) · 추가(개수 스테퍼) · 편집(삭제) 토글 */
+    .table-tools { display:flex; flex-wrap:wrap; align-items:center; gap:.6rem 1rem; padding:.7rem 1rem; }
+    .table-tools__summary { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem; font-weight:700; }
+    .table-tools__summary .ti { font-size:1.15rem; }
+    .table-tools__actions { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; margin-left:auto; }
+    .table-tools__stepper { width:auto; }
+    .table-tools__stepper .form-control { width:3.2rem; text-align:center; font-weight:700; }
+    .table-tools .btn { min-height:38px; font-weight:700; }
+    .table-tools__gaps { display:flex; flex-wrap:wrap; align-items:center; gap:.35rem; }
+    .table-tools__gaps-label { font-size:.8rem; color:var(--tblr-secondary, #667382); font-weight:700; }
+    @media (max-width: 575.98px){
+        .table-tools__actions { margin-left:0; width:100%; }
+        .table-tools__stepper { flex:0 0 auto; }
+        .table-tools__add { flex:1 1 auto; }
+        .table-tools__gaps { flex:1 1 100%; }
+        .table-tools .btn { min-height:44px; }
+    }
+    /* 빈 테이블(지금 앉은 사람 없음): 점선 테두리로 구분하고, 카드 헤더에 바로 삭제 버튼을 둔다. */
+    .seat-card.is-empty { border:2px dashed #cbd5e1; background:#f8fafc; }
 </style>
 
 {{-- 행사 운영 공용 탭바: 행사 선택 + [행사 정보][체크인][로테이션 진행] --}}
@@ -219,6 +239,29 @@
         </div>
     </div>
 
+    {{-- 테이블 관리: 추가(여러 개 한 번에) · 편집 모드(빈 테이블 삭제). 진행 중에도 남자 현재 자리가 유지된다. --}}
+    <div class="col-12">
+        <div class="card">
+            <div class="table-tools" id="tableTools">
+                <div class="table-tools__summary" id="tableToolsSummary">
+                    <i class="ti ti-armchair text-primary"></i><span>테이블 -개</span>
+                </div>
+                <div class="table-tools__actions" id="tableToolsActions">
+                    <div class="input-group table-tools__stepper">
+                        <button type="button" class="btn btn-outline-secondary" data-table-step="-1" aria-label="추가할 테이블 수 줄이기"><i class="ti ti-minus"></i></button>
+                        <input type="number" class="form-control" id="tableAddCount" value="1" min="1" max="20" inputmode="numeric" aria-label="추가할 테이블 수">
+                        <button type="button" class="btn btn-outline-secondary" data-table-step="1" aria-label="추가할 테이블 수 늘리기"><i class="ti ti-plus"></i></button>
+                    </div>
+                    <button type="button" class="btn btn-primary table-tools__add" id="tableAddBtn">
+                        <i class="ti ti-plus me-1"></i>테이블 추가
+                    </button>
+                    {{-- 빠진 중간 번호(예: 3번을 지웠을 때)를 다시 채우는 버튼. 있을 때만 보인다. --}}
+                    <div class="table-tools__gaps d-none" id="tableGaps"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div class="col-12">
         <div id="boardArea" class="row row-cards"></div>
     </div>
@@ -237,6 +280,7 @@
         const rotationLimitUrl = "{{ route('admin.rotation.seating.rotationLimit') }}";
         const autoArrangeUrl   = "{{ route('admin.rotation.seating.autoArrange') }}";
         const tableDeleteUrl   = "{{ route('admin.rotation.seating.tableDelete') }}";
+        const tableAddUrl      = "{{ route('admin.rotation.seating.tableAdd') }}";
         const finishUrl  = "{{ route('admin.rotation.seating.finish') }}";
         const closeVotingUrl = "{{ route('admin.rotation.seating.closeVoting') }}";
         const cancelVotingUrl = "{{ route('admin.rotation.seating.cancelVoting') }}";
@@ -664,6 +708,72 @@
             });
         });
 
+        // ===== 테이블 관리 툴바 =====
+        // 지금 보고 있는 화면이 최신(현재) 턴인지. 과거 턴 화면에서는 "빈 테이블" 판정이 현재와 다를 수 있어 편집을 막는다.
+        function isLatestView(){ return viewRound === null || viewRound === currentRound || (currentRound === 0 && viewRound <= 1); }
+
+        function renderTableTools(tables){
+            let total = tables.length;
+            let empty = tables.filter(function(t){ return t.members.length === 0; }).length;
+            $('#tableToolsSummary').html(
+                '<i class="ti ti-armchair text-primary"></i><span>테이블 ' + total + '개</span>'
+                + (empty ? '<span class="badge bg-secondary-lt">빈 테이블 ' + empty + '개</span>' : '')
+                + (currentRound >= 2 ? '<span class="text-secondary small fw-normal">진행 중 추가·삭제해도 남자들의 현재 자리는 유지돼요</span>' : '')
+            );
+            // 빠진 중간 번호: 1 ~ 마지막 번호 사이에 없는 번호. 눌러서 그 번호로 다시 만든다.
+            let nos   = tables.map(function(t){ return Number(t.table_no); });
+            let maxNo = nos.length ? Math.max.apply(null, nos) : 0;
+            let gaps  = [];
+            for(let n = 1; n < maxNo; n++){ if(nos.indexOf(n) === -1){ gaps.push(n); } }
+            $('#tableGaps').toggleClass('d-none', gaps.length === 0).html(gaps.length
+                ? '<span class="table-tools__gaps-label">빠진 번호</span>' + gaps.slice(0, 10).map(function(n){
+                    return '<button type="button" class="btn btn-sm btn-outline-primary btn-table-gap" data-table-no="' + n + '"><i class="ti ti-plus me-1"></i>' + n + '번</button>';
+                  }).join('')
+                : '');
+            $('#tableToolsActions').toggleClass('d-none', isClosed);
+        }
+        $(document).on('click', '[data-table-step]', function(){
+            let $in = $('#tableAddCount');
+            let n = Math.max(1, Math.min(20, (parseInt($in.val(), 10) || 1) + Number($(this).data('table-step'))));
+            $in.val(n);
+        });
+        $('#tableAddCount').on('change blur', function(){
+            $(this).val(Math.max(1, Math.min(20, parseInt($(this).val(), 10) || 1)));
+        }).on('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); $('#tableAddBtn').trigger('click'); } });
+        $('#tableAddBtn').on('click', async function(){
+            let n = Math.max(1, Math.min(20, parseInt($('#tableAddCount').val(), 10) || 1));
+            let html = '테이블 <b>' + n + '개</b>를 추가할까요?'
+                + (currentRound >= 2 ? '<div class="small text-secondary mt-2">로테이션이 진행 중이라 남자들의 현재 자리는 그대로 유지하고, 이후 이동 순서에 새 테이블이 들어갑니다.</div>' : '');
+            if(!(await salert({html: html}))){ return; }
+            $.ajax({
+                url: tableAddUrl, type: 'POST',
+                data: { event_id: $('#eventSelect').val(), count: n },
+                success: function(res){
+                    $('#tableAddCount').val(1);
+                    viewRound = null;
+                    $.when(loadData()).always(function(){ alert(res?.msg); });
+                },
+                error: function(xhr){ alert(xhr?.responseJSON?.error?.message ?? '오류가 발생했습니다.'); }
+            });
+        });
+
+        // 빠진 번호 채우기: 그 번호 1개를 만든다. (테이블 순서에 맞게 끼워 넣고, 진행 중이면 남자 현재 자리 유지)
+        $(document).on('click', '.btn-table-gap', async function(){
+            let no = Number($(this).data('table-no'));
+            let html = '<b>' + no + '번 테이블</b>을 다시 만들까요?'
+                + (currentRound >= 2 ? '<div class="small text-secondary mt-2">로테이션이 진행 중이라 남자들의 현재 자리는 그대로 유지하고, 이후 이동 순서에 ' + no + '번이 들어갑니다.</div>' : '');
+            if(!(await salert({html: html}))){ return; }
+            $.ajax({
+                url: tableAddUrl, type: 'POST',
+                data: { event_id: $('#eventSelect').val(), table_no: no },
+                success: function(res){
+                    viewRound = null;
+                    $.when(loadData()).always(function(){ alert(res?.msg); });
+                },
+                error: function(xhr){ alert(xhr?.responseJSON?.error?.message ?? '오류가 발생했습니다.'); }
+            });
+        });
+
         // 테이블 삭제: 진행 중이어도 남자들의 현재 자리가 유지되도록 서버가 홈 테이블을 다시 계산한다.
         $(document).on('click', '.btn-table-delete', async function(){
             var tableId = $(this).data('table-id');
@@ -694,7 +804,8 @@
             destroySeatChoices();
             let $area = $('#boardArea').empty();
             if(!data.tables || data.tables.length === 0){
-                $area.html('<div class="col-12"><div class="card"><div class="card-body text-center text-muted py-5">생성된 테이블이 없습니다. 행사 관리 &gt; 상세에서 테이블을 먼저 추가해주세요.</div></div></div>');
+                $area.html('<div class="col-12"><div class="card"><div class="card-body text-center text-muted py-5">생성된 테이블이 없습니다. 위 <b>테이블 추가</b>로 먼저 만들어 주세요.</div></div></div>');
+                renderTableTools(data.tables || []);
                 return;
             }
 
@@ -767,19 +878,19 @@
                 let ratioBadges = `<span class="badge bg-blue-lt ms-1">남 ${maleN}</span>`
                                 + `<span class="badge bg-pink-lt ms-1">여 ${femaleN}</span>`;
 
-                // 테이블 삭제 버튼: 지금 사람이 앉은 테이블은 삭제할 수 없다. 빈 테이블만 가능. (종료된 행사도 불가)
-                let tableDelBtn = isClosed ? '' : (t.members.length > 0
-                    ? `<button type="button" class="btn btn-sm btn-outline-secondary ms-2 flex-shrink-0" disabled
-                               title="사람이 앉은 테이블은 삭제할 수 없습니다. 빈 테이블만 삭제할 수 있어요" aria-label="${t.table_no}번 테이블 삭제 불가"><i class="ti ti-trash me-1"></i>삭제</button>`
-                    : `<button type="button" class="btn btn-sm btn-danger ms-2 flex-shrink-0 btn-table-delete"
-                               data-table-id="${t.id}" data-table-no="${t.table_no}" title="테이블 삭제" aria-label="${t.table_no}번 테이블 삭제"><i class="ti ti-trash me-1"></i>삭제</button>`);
+                // 테이블 삭제 버튼: 빈 테이블 카드 헤더에 바로 보인다. (현재 턴을 볼 때만 · 종료된 행사 불가)
+                let isEmptyTable = t.members.length === 0;
+                let tableDelBtn  = (!isClosed && isEmptyTable && isLatestView())
+                    ? `<button type="button" class="btn btn-sm btn-danger ms-2 flex-shrink-0 btn-table-delete"
+                               data-table-id="${t.id}" data-table-no="${t.table_no}" title="빈 테이블 삭제" aria-label="${t.table_no}번 테이블 삭제"><i class="ti ti-trash me-1"></i>삭제</button>`
+                    : '';
 
                 let card = `
                     <div class="col-12 col-md-6 col-xl-4">
-                        <div class="card h-100">
+                        <div class="card h-100 seat-card${isEmptyTable ? ' is-empty' : ''}">
                             <div class="card-header py-2 d-flex align-items-center flex-wrap gap-1">
                                 <span class="seat-table-no">${t.table_no}번 테이블</span>
-                                <span class="text-muted ms-1">${t.members.length}명</span>
+                                ${isEmptyTable ? '<span class="badge bg-secondary-lt ms-1">빈 테이블</span>' : `<span class="text-muted ms-1">${t.members.length}명</span>`}
                                 <span class="ms-auto">${ratioBadges}</span>
                                 ${tableDelBtn}
                             </div>
@@ -794,6 +905,8 @@
                     </div>`;
                 $area.append(card);
             });
+
+            renderTableTools(data.tables);
 
             // 각 테이블의 '회원 추가' 셀렉트를 Choices(검색형)로 변환.
             // 보드는 매 렌더마다 재생성되므로 여기서 매번 초기화한다.

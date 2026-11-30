@@ -309,7 +309,8 @@ class EventController extends RotationBaseController
      */
     public function eventTableAdd(int $id): JsonResponse
     {
-        return $this->respond($this->rotationService->tableAdd($id), Response::HTTP_INTERNAL_SERVER_ERROR);
+        // 진행 중에도 남자들의 현재 자리가 유지되도록 로테이션 진행 화면과 같은 로직을 쓴다.
+        return $this->respond(app(\App\Services\Rotation\SeatingService::class)->tableAdd($id), Response::HTTP_INTERNAL_SERVER_ERROR);
     }
 
     /**
@@ -317,7 +318,16 @@ class EventController extends RotationBaseController
      */
     public function eventTableDelete(IdsRequest $request, int $id): JsonResponse
     {
-        return $this->respond($this->rotationService->tableDelete($request->validated('ids')), Response::HTTP_INTERNAL_SERVER_ERROR);
+        // 로테이션 진행 화면과 같은 규칙(빈 테이블만 · 진행 중 자리 유지)으로 한 개씩 지운다. 하나라도 막히면 그 이유를 돌려준다.
+        $seating = app(\App\Services\Rotation\SeatingService::class);
+        foreach ((array) $request->validated('ids') as $tableId) {
+            $res = $seating->tableDelete($id, (int) $tableId);
+            if (($res['isSuccess'] ?? false) !== true) {
+                return $this->respond($res);
+            }
+        }
+
+        return $this->respond(helpersSuccessMessage('테이블을 삭제했습니다.'));
     }
 
     /**

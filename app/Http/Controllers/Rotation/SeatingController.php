@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Rotation;
 use App\Http\Requests\Admin\RotationSeatingStoreRequest;
 use App\Http\Requests\Admin\Rotation\SeatingDeleteRequest;
 use App\Http\Requests\Admin\Rotation\SeatingAutoArrangeRequest;
+use App\Http\Requests\Admin\Rotation\SeatingTableAddRequest;
 use App\Http\Requests\Admin\Rotation\SeatingTableDeleteRequest;
 use App\Http\Requests\Admin\Rotation\SeatingEventRequest;
 use App\Http\Requests\Admin\Rotation\SeatingRotationLimitRequest;
@@ -111,6 +112,18 @@ class SeatingController extends RotationBaseController
         return $this->respond($this->seatingService->setRotationLimit(
             (int) $request->validated('event_id'),
             $request->nullableInt('rotation_limit'),
+        ));
+    }
+
+    /**
+     * 테이블 추가 (마지막 번호 뒤로 count 개). 진행 중이어도 남자들의 현재 자리가 유지되도록 홈 테이블을 다시 계산한다.
+     */
+    public function seatingTableAdd(SeatingTableAddRequest $request): JsonResponse
+    {
+        return $this->respond($this->seatingService->tableAdd(
+            (int) $request->validated('event_id'),
+            (int) ($request->validated('count') ?? 1),
+            $request->nullableInt('table_no'),
         ));
     }
 

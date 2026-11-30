@@ -35,6 +35,21 @@ class MemberLabelService
                 ];
             });
 
+        // 이탈 처리된 회원: 번호표가 "이탈1234" 로 바뀌어 있으므로, 보관해 둔 left_member_id 로 닉네임·플랫폼을 이어 붙인다.
+        EventRoster::query()
+            ->where('event_id', $eventId)
+            ->whereNotNull('left_member_id')
+            ->get(['left_member_id', 'name', 'platform'])
+            ->each(function (EventRoster $r) use (&$map): void {
+                $member = Member::withTrashed()->find($r->left_member_id, ['id', 'gender', 'name']);
+                if ($member !== null) {
+                    $map[$member->gender . '|' . $member->name] = [
+                        'nickname' => $r->name,
+                        'platform' => $r->platform,
+                    ];
+                }
+            });
+
         return $map;
     }
 
@@ -46,7 +61,9 @@ class MemberLabelService
      */
     public function label(array $map, ?string $gender, ?string $name, ?string $memberPlatform = null): string
     {
-        return $this->build($map[(string) $gender . '|' . (int) $name] ?? null, $name, $memberPlatform);
+        $key = ctype_digit((string) $name) ? (int) $name : (string) $name;
+
+        return $this->build($map[(string) $gender . '|' . $key] ?? null, $name, $memberPlatform);
     }
 
     /**
@@ -57,6 +74,21 @@ class MemberLabelService
         $name = trim((string) $name);
         if ($name === '') {
             return '-';
+        }
+
+        // 이탈 처리된 회원: 번호표가 "이탈1234" 형태로 바뀌어 있다. "N호" 대신 `닉네임(플랫폼)` 으로 표시한다.
+        // 체크인 명단과 연결되지 않으면 구분용으로 전화번호 뒤 4자리를 붙인다.
+        if (str_starts_with($name, '이탈')) {
+            $nick = trim((string) ($hit['nickname'] ?? ''));
+            if ($nick !== '') {
+                $platform = $this->platformLabel($hit['platform'] ?? $memberPlatform);
+
+                return $nick . ($platform !== '' ? "({$platform})" : '');
+            }
+            $tail = substr($name, strlen('이탈'));
+            $tail = strstr($tail, '-', true) ?: $tail;
+
+            return '이탈자' . ($tail !== '' ? "({$tail})" : '');
         }
 
         $ticket = $name . '호';

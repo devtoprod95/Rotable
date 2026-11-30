@@ -2,9 +2,12 @@
 
 namespace App\Services\Rotation;
 
+use App\Exceptions\PaymentRuleException;
+use App\Models\EventPayback;
 use App\Models\EventRoster;
 use App\Models\EventRound;
 use App\Models\Member;
+use App\Models\RotationSeat;
 use App\Models\RotationTable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -407,6 +410,7 @@ class RosterService
                 $roster->checked_in_at     = null;
                 $roster->ticket_no         = null;
                 $roster->rotation_table_id = null;  // 테이블 지정도 함께 회수
+                $roster->left_member_id    = null;  // 이탈 기록도 함께 지운다.
                 $roster->save();
 
                 $res                  = helpersSuccessMessage('미도착으로 되돌렸습니다. 번호표를 회수했어요.');
@@ -602,6 +606,215 @@ class RosterService
             });
         } catch (UniqueConstraintViolationException) {
             return helpersFailMessage('번호표가 겹쳤습니다. 다시 시도해 주세요.');
+        } catch (\Throwable $th) {
+            return helpersFailMessage($th->getMessage());
+        }
+    }
+
+    /**
+     * 참석한 참가자의 이탈(환불) 처리.
+     *
+     * 한 트랜잭션에서 아래를 모두 처리하고, 하나라도 실패하면 전부 되돌린다.
+     *  1) 환불 비율(80/100)을 정하면 페이백으로 기록하고 곧바로 입금 완료 처리한다. (매출에는 기존 계산식 그대로 반영)
+     *  2) 입장등록한 회원이면 기준(홈) 좌석을 지운다. 회원·메시지·투표 기록은 그대로 남긴다.
+     *  3) 번호표를 재사용할 수 있게 푼다. 남아 있는 회원의 번호표(members.name)는 "이탈{전화번호 뒤 4자리}" 로 바꾼다. (같은 이름이 있으면 뒤에 회원 id 를 붙인다)
+     *  4) 명단의 번호표·테이블 지정을 비운다. checked_in_at 은 남긴다. (참석 기록 + 노쇼 집계에서 제외)
+     *
+     * 이탈 상태는 따로 저장하지 않고 "체크인됨 + 번호표 없음" 으로 판단한다.
+     *
+     * @param int|null $refundRate 80 | 100. null 이면 환불 없이 이탈만 처리한다.
+     * @return array{isSuccess:bool, msg?:string}
+     */
+    public function rosterLeave(int $eventId, int $rosterId, ?int $refundRate, ?int $adminId): array
+    {
+        try {
+            $event = EventRound::findOrFail($eventId);
+            if ($event->status === EventRound::STATUS_CLOSED) {
+                return helpersFailMessage('종료된 행사는 이탈 처리할 수 없습니다.');
+            }
+
+            return DB::transaction(function () use ($eventId, $rosterId, $refundRate, $adminId): array {
+                $roster = EventRoster::where('event_id', $eventId)->lockForUpdate()->find($rosterId);
+                if ($roster === null) {
+                    throw new PaymentRuleException('이 행사의 명단에서 찾을 수 없습니다.');
+                }
+                if ($roster->checked_in_at === null || $roster->ticket_no === null) {
+                    throw new PaymentRuleException('체크인(번호표 배정)된 참가자만 이탈 처리할 수 있습니다.');
+                }
+
+                $refundText = '환불 없이';
+                $snapshot   = [
+                    'ticket_no'         => (int) $roster->ticket_no,
+                    'table_id'          => $roster->rotation_table_id !== null ? (int) $roster->rotation_table_id : null,
+                    'refund_rate'       => null,
+                    'prev_payback_rate' => null,
+                ];
+                if ($refundRate !== null) {
+                    $paybackService = app(PaybackService::class);
+                    $payback        = EventPayback::where('event_roster_id', $roster->id)->lockForUpdate()->first();
+
+                    if ($payback !== null && $payback->isTransferred()) {
+                        if ((int) $payback->payback_rate !== $refundRate) {
+                            throw new PaymentRuleException("이미 {$payback->payback_rate}% 환불(입금 완료)된 사람입니다. 다른 비율로 바꿀 수 없습니다.");
+                        }
+                    } else {
+                        $snapshot['refund_rate']       = $refundRate;
+                        $snapshot['prev_payback_rate'] = $payback?->payback_rate;
+
+                        $res = $paybackService->applyRosterPayment($eventId, $roster->id, ['payback_rate' => $refundRate]);
+                        if (($res['isSuccess'] ?? false) !== true) {
+                            throw new PaymentRuleException($res['msg'] ?? '환불을 기록하지 못했습니다.');
+                        }
+
+                        $payback = EventPayback::where('event_roster_id', $roster->id)->firstOrFail();
+                        $res     = $paybackService->setTransferred($eventId, $payback->id, true, $adminId);
+                        if (($res['isSuccess'] ?? false) !== true) {
+                            throw new PaymentRuleException($res['msg'] ?? '환불 입금 완료 처리에 실패했습니다.');
+                        }
+                    }
+
+                    $refundText = "{$refundRate}%(" . number_format((int) $payback->payback_amount) . '원) 환불하고';
+                }
+
+                $ticket = (int) $roster->ticket_no;
+                $member = $this->memberByTicket($eventId, (string) $roster->gender, $ticket);
+                if ($member !== null) {
+                    RotationSeat::where('event_id', $eventId)->where('member_id', $member->id)->delete();
+                    $member->name = $this->leftMemberName($member);
+                    $member->save();
+                }
+
+                $roster->ticket_no         = null;
+                $roster->rotation_table_id = null;
+                $roster->left_member_id    = $member?->id;
+                $roster->left_snapshot     = $snapshot;
+                $roster->save();
+
+                return helpersSuccessMessage("{$refundText} 이탈 처리했습니다. {$ticket}번 번호표는 다시 쓸 수 있어요.");
+            });
+        } catch (PaymentRuleException $e) {
+            return helpersFailMessage($e->getMessage());
+        } catch (\Throwable $th) {
+            return helpersFailMessage($th->getMessage());
+        }
+    }
+
+    /**
+     * 이탈한 회원의 새 이름: "이탈" + 전화번호 뒤 4자리. (같은 행사·성별에 같은 이름이 있으면 "-회원id" 를 붙여 유일하게 한다.)
+     * 전화번호가 없거나 숫자가 4자리 미만이면 회원 id 를 쓴다.
+     */
+    private function leftMemberName(Member $member): string
+    {
+        $digits = preg_replace('/\D/', '', (string) $member->phone) ?? '';
+        $name   = '이탈' . (strlen($digits) >= 4 ? substr($digits, -4) : $member->id);
+
+        $taken = Member::withTrashed()
+            ->where('event_id', $member->event_id)
+            ->where('gender', $member->gender)
+            ->where('name', $name)
+            ->where('id', '!=', $member->id)
+            ->exists();
+
+        return $taken ? $name . '-' . $member->id : $name;
+    }
+
+    /**
+     * 이탈(환불) 처리 원복.
+     *
+     * 한 트랜잭션에서 이탈 처리 직전 상태로 되돌린다. 하나라도 실패하면 전부 되돌아간다.
+     *  1) 이탈 처리로 만든 환불 입금 완료를 취소한다. 처리 전에 페이백이 없었으면 페이백을 지우고, 있었으면 그 비율로 돌린다.
+     *  2) 번호표를 복구한다. 그 사이 다른 사람이 썼으면 가장 작은 빈 번호를 새로 배정한다.
+     *  3) 기준(홈) 테이블을 복구한다. 테이블이 없어졌거나 1:1에서 자리가 찼으면 비워 두므로 직접 지정해야 한다.
+     *  4) 입장등록한 회원이었으면 회원 번호표와 홈 좌석(테이블이 있을 때)도 되살린다.
+     *
+     * @return array{isSuccess:bool, msg?:string}
+     */
+    public function rosterRestore(int $eventId, int $rosterId): array
+    {
+        try {
+            $event = EventRound::findOrFail($eventId);
+            if ($event->status === EventRound::STATUS_CLOSED) {
+                return helpersFailMessage('종료된 행사는 이탈 원복을 할 수 없습니다.');
+            }
+
+            return DB::transaction(function () use ($eventId, $rosterId): array {
+                $roster = EventRoster::where('event_id', $eventId)->lockForUpdate()->find($rosterId);
+                if ($roster === null) {
+                    throw new PaymentRuleException('이 행사의 명단에서 찾을 수 없습니다.');
+                }
+                $snapshot = $roster->left_snapshot;
+                if ($roster->checked_in_at === null || $roster->ticket_no !== null || ! is_array($snapshot)) {
+                    throw new PaymentRuleException('이탈 처리 기록이 없어 원복할 수 없습니다.');
+                }
+
+                $notes = [];
+
+                // 1) 환불 취소
+                if (($snapshot['refund_rate'] ?? null) !== null) {
+                    $paybackService = app(PaybackService::class);
+                    $payback        = EventPayback::where('event_roster_id', $roster->id)->lockForUpdate()->first();
+                    if ($payback !== null) {
+                        $res = $paybackService->setTransferred($eventId, $payback->id, false, null);
+                        if (($res['isSuccess'] ?? false) !== true) {
+                            throw new PaymentRuleException($res['msg'] ?? '환불 입금 완료를 취소하지 못했습니다.');
+                        }
+
+                        $prevRate = $snapshot['prev_payback_rate'] ?? null;
+                        $res      = $prevRate === null
+                            ? $paybackService->delete($eventId, $payback->id)
+                            : $paybackService->applyRosterPayment($eventId, $roster->id, ['payback_rate' => (int) $prevRate]);
+                        if (($res['isSuccess'] ?? false) !== true) {
+                            throw new PaymentRuleException($res['msg'] ?? '환불 기록을 되돌리지 못했습니다.');
+                        }
+                    }
+                    $notes[] = '환불 취소';
+                }
+
+                // 2) 번호표 복구 (그 사이 다른 사람이 썼으면 새 번호)
+                $gender = (string) $roster->gender;
+                $ticket = (int) ($snapshot['ticket_no'] ?? 0);
+                if ($ticket < 1 || $this->ticketTaken($eventId, $gender, $ticket, $roster->id)) {
+                    $ticket  = $this->nextTicketNo($eventId, $gender);
+                    $notes[] = "원래 번호표는 이미 쓰여 {$ticket}번으로 새로 배정";
+                } else {
+                    $notes[] = "번호표 {$ticket}번 복구";
+                }
+
+                // 3) 테이블 복구
+                $tableId = $snapshot['table_id'] ?? null;
+                if ($tableId !== null) {
+                    $tableError = $this->tableAssignError($roster, (int) $tableId);
+                    if ($tableError !== null) {
+                        $tableId = null;
+                    }
+                }
+                $notes[] = $tableId !== null ? '테이블 복구' : '테이블은 비어 있어 직접 지정 필요';
+
+                // 4) 회원·좌석 복구
+                if ($roster->left_member_id !== null) {
+                    $member = Member::where('event_id', $eventId)->find($roster->left_member_id);
+                    if ($member !== null) {
+                        $member->name = (string) $ticket;
+                        $member->save();
+                        if ($tableId !== null) {
+                            RotationSeat::updateOrCreate(
+                                ['event_id' => $eventId, 'member_id' => $member->id],
+                                ['rotation_table_id' => (int) $tableId],
+                            );
+                        }
+                    }
+                }
+
+                $roster->ticket_no         = $ticket;
+                $roster->rotation_table_id = $tableId !== null ? (int) $tableId : null;
+                $roster->left_member_id    = null;
+                $roster->left_snapshot     = null;
+                $roster->save();
+
+                return helpersSuccessMessage('이탈 처리를 원복했습니다. (' . implode(' · ', $notes) . ')');
+            });
+        } catch (PaymentRuleException $e) {
+            return helpersFailMessage($e->getMessage());
         } catch (\Throwable $th) {
             return helpersFailMessage($th->getMessage());
         }

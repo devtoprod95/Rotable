@@ -6,6 +6,7 @@ use App\Http\Requests\Admin\Rotation\IdsRequest;
 use App\Http\Requests\Admin\Rotation\RosterAddRequest;
 use App\Http\Requests\Admin\Rotation\RosterCheckInRequest;
 use App\Http\Requests\Admin\Rotation\RosterDevSeedRostersRequest;
+use App\Http\Requests\Admin\Rotation\RosterLeaveRequest;
 use App\Http\Requests\Admin\Rotation\RosterSetTicketRequest;
 use App\Http\Requests\Admin\Rotation\RosterUpdateRequest;
 use App\Exceptions\PaymentRuleException;
@@ -124,11 +125,17 @@ class RosterController extends RotationBaseController
         $memberDetails = $this->memberDetailsByTicket($id);
 
         // 페이백 정보(비율·금액·입금 상태)를 카드에 함께 보여주려고 한 번에 불러온다.
-        $rosters = $this->rosterService->rosterList($id)->load('payback')->map(function (EventRoster $r) use ($registered, $memberDetails): array {
+        $rosterModels = $this->rosterService->rosterList($id)->load('payback');
+        // 이탈 처리된 사람은 번호표가 비어 있으므로 보관해 둔 회원 id 로 상세 데이터를 붙인다.
+        $leftDetails  = $this->memberDetailsById($id, $rosterModels->pluck('left_member_id')->filter()->map(fn ($v) => (int) $v)->values()->all());
+
+        $rosters = $rosterModels->map(function (EventRoster $r) use ($registered, $memberDetails, $leftDetails): array {
             $regKey = $r->ticket_no !== null ? ($r->gender . '|' . (int) $r->ticket_no) : null;
 
             return [
-                'member'            => $regKey !== null ? ($memberDetails[$regKey] ?? null) : null,
+                'member'            => $regKey !== null
+                    ? ($memberDetails[$regKey] ?? null)
+                    : ($r->left_member_id !== null ? ($leftDetails[(int) $r->left_member_id] ?? null) : null),
                 'id'                => $r->id,
                 'name'              => $r->name,
                 'gender'            => $r->gender,
@@ -149,6 +156,9 @@ class RosterController extends RotationBaseController
                 'merit'             => $r->merit,
                 'ticket_no'         => $r->ticket_no,
                 'rotation_table_id' => $r->rotation_table_id !== null ? (int) $r->rotation_table_id : null,
+                'left_member_id'    => $r->left_member_id,
+                // 이탈 처리 기록이 있어 원복할 수 있는지
+                'can_restore'       => $r->checked_in_at !== null && $r->ticket_no === null && is_array($r->left_snapshot),
                 'checked_in'        => $r->checked_in_at !== null,
                 'checked_in_at'     => $r->checked_in_at?->format('Y-m-d H:i'),
                 // 입장등록 여부: 이 번호표(같은 성별)로 가입한 회원이 있는지
@@ -182,18 +192,53 @@ class RosterController extends RotationBaseController
                 return;
             }
 
-            $data = $m->toArray();
-            if ($superAdmin) {
-                $data['password'] = $m->password;
-            }
-            $data['age']           = $m->birth_year ? (now()->year - $m->birth_year + 1) : null;
-            $data['last_login_at'] = $m->last_login_at?->format('Y-m-d H:i');
-            $data['label']         = $this->memberLabelService->label($labelMap, $m->gender, $m->name, $m->platform);
-
-            $out[$m->gender . '|' . (int) $m->name] = $data;
+            $out[$m->gender . '|' . (int) $m->name] = $this->memberDetailData($m, $labelMap, $superAdmin);
         });
 
         return $out;
+    }
+
+    /**
+     * 이탈 처리된 명단의 회원 상세 모달용 데이터. 키는 회원 id.
+     * (이탈하면 번호표 연결이 끊기므로 명단에 보관한 left_member_id 로 찾는다.)
+     *
+     * @param  list<int>  $memberIds
+     * @return array<int, array<string, mixed>>
+     */
+    private function memberDetailsById(int $eventId, array $memberIds): array
+    {
+        if ($memberIds === []) {
+            return [];
+        }
+
+        $labelMap   = $this->memberLabelService->labelMap($eventId);
+        $superAdmin = $this->isSuperAdmin();
+        $out        = [];
+
+        Member::where('event_id', $eventId)->whereIn('id', $memberIds)->get()->each(function (Member $m) use (&$out, $labelMap, $superAdmin): void {
+            $out[$m->id] = $this->memberDetailData($m, $labelMap, $superAdmin);
+        });
+
+        return $out;
+    }
+
+    /**
+     * 회원 1명의 상세 모달용 배열 (label·age, 최고관리자는 password 포함).
+     *
+     * @param  array<string, mixed>  $labelMap
+     * @return array<string, mixed>
+     */
+    private function memberDetailData(Member $m, array $labelMap, bool $superAdmin): array
+    {
+        $data = $m->toArray();
+        if ($superAdmin) {
+            $data['password'] = $m->password;
+        }
+        $data['age']           = $m->birth_year ? (now()->year - $m->birth_year + 1) : null;
+        $data['last_login_at'] = $m->last_login_at?->format('Y-m-d H:i');
+        $data['label']         = $this->memberLabelService->label($labelMap, $m->gender, $m->name, $m->platform);
+
+        return $data;
     }
 
     /**
@@ -293,6 +338,27 @@ class RosterController extends RotationBaseController
             $request->nullableInt('ticket_no'),
             $request->nullableInt('rotation_table_id'),
         ));
+    }
+
+    /**
+     * 참석자 이탈(환불) 처리. 환불 비율을 주면 페이백 입금 완료까지 함께 처리하고, 좌석·번호표를 비운다.
+     */
+    public function rosterLeave(RosterLeaveRequest $request, int $id, int $rosterId): JsonResponse
+    {
+        return $this->respond($this->rosterService->rosterLeave(
+            $id,
+            $rosterId,
+            $request->nullableInt('refund_rate'),
+            auth('admin')->id(),
+        ));
+    }
+
+    /**
+     * 이탈(환불) 처리 원복. 환불 입금 완료 취소 + 번호표·테이블·좌석 복구.
+     */
+    public function rosterRestore(int $id, int $rosterId): JsonResponse
+    {
+        return $this->respond($this->rosterService->rosterRestore($id, $rosterId));
     }
 
     /**

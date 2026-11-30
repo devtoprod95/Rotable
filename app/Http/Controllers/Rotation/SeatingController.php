@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Rotation;
 
 use App\Http\Requests\Admin\RotationSeatingStoreRequest;
 use App\Http\Requests\Admin\Rotation\SeatingDeleteRequest;
+use App\Http\Requests\Admin\Rotation\SeatingAutoArrangeRequest;
+use App\Http\Requests\Admin\Rotation\SeatingTableDeleteRequest;
 use App\Http\Requests\Admin\Rotation\SeatingEventRequest;
 use App\Http\Requests\Admin\Rotation\SeatingRotationLimitRequest;
 use App\Models\EventRound;
@@ -109,6 +111,28 @@ class SeatingController extends RotationBaseController
         return $this->respond($this->seatingService->setRotationLimit(
             (int) $request->validated('event_id'),
             $request->nullableInt('rotation_limit'),
+        ));
+    }
+
+    /**
+     * 테이블 1개 삭제. 로테이션 진행 중이어도 남자들의 현재 자리가 유지되도록 홈 테이블을 다시 계산한다.
+     */
+    public function seatingTableDelete(SeatingTableDeleteRequest $request): JsonResponse
+    {
+        return $this->respond($this->seatingService->tableDelete(
+            (int) $request->validated('event_id'),
+            (int) $request->validated('table_id'),
+        ));
+    }
+
+    /**
+     * 0턴 자동 정리: 성별마다 기준(홈) 테이블을 고르게 재배정해 빈 테이블을 떨어뜨린다. apply=1 이면 저장, 아니면 미리보기.
+     */
+    public function seatingAutoArrange(SeatingAutoArrangeRequest $request): JsonResponse
+    {
+        return $this->respond($this->seatingService->autoArrange(
+            (int) $request->validated('event_id'),
+            $request->boolean('apply'),
         ));
     }
 

@@ -405,4 +405,13 @@ class Member extends Authenticatable
 
         return $count;
     }
+
+    /**
+     * 이탈(환불) 처리된 회원인지. 이탈하면 번호표(name)가 "이탈1234" 형태로 바뀐다. (평소 번호표는 숫자)
+     * 이탈한 회원은 입장(로그인)할 수 없다.
+     */
+    public function isLeft(): bool
+    {
+        return str_starts_with((string) $this->name, '이탈');
+    }
 }

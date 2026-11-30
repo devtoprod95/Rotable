@@ -375,6 +375,13 @@ class MemberAuthController extends Controller
             ]);
         }
 
+        // 이탈(환불) 처리된 참가자는 입장할 수 없다.
+        if ($member->isLeft()) {
+            throw ValidationException::withMessages([
+                'phone' => '이탈 처리된 참가자는 입장할 수 없어요. 운영진에게 문의해 주세요.',
+            ]);
+        }
+
         // 종료된 행사는 행사 일시 + 2일까지만 접속할 수 있다.
         if (EventRound::find($member->event_id)?->isMemberAccessExpired()) {
             throw ValidationException::withMessages([

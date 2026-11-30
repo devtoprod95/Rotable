@@ -73,6 +73,8 @@
     .pb-ticket{ flex:0 0 auto; width:52px; height:52px; border-radius:12px; color:#fff; background:#206bc4; display:flex; flex-direction:column; align-items:center; justify-content:center; line-height:1.05; }
     .pb-ticket.is-f{ background:#d6336c; }
     .pb-ticket.is-none{ background:#f1f3f5; color:#868e96; font-size:.72rem; font-weight:700; text-align:center; }
+    .pb-ticket.is-left{ background:#fff0f0; color:#c92a2a; border:1px solid #ffc9c9; }
+    .pb-ticket.is-left b{ font-size:.85rem; }
     .pb-ticket small{ font-size:.7rem; font-weight:700; opacity:.85; }
     .pb-ticket b{ font-size:1.2rem; font-weight:800; }
     .pb-who{ flex:1 1 auto; min-width:0; }
@@ -352,13 +354,16 @@
             var g    = r.gender === 'F' ? '여' : '남';
             var tick = r.ticket_no
                 ? '<div class="pb-ticket ' + (r.gender === 'F' ? 'is-f' : '') + '"><small>' + g + '</small><b>' + r.ticket_no + '</b></div>'
-                : '<div class="pb-ticket is-none">번호<br>미배정</div>';
+                : (r.is_left
+                    ? '<div class="pb-ticket is-left"><small>' + g + '</small><b>이탈자</b></div>'
+                    : '<div class="pb-ticket is-none">번호<br>미배정</div>');
             var badges = '<span class="badge ' + (r.payback_rate === 100 ? 'bg-purple-lt' : 'bg-blue-lt') + '">' + esc(RATE_LABEL[r.payback_rate] || (r.payback_rate + '%')) + '</span>'
                 + (r.is_early_bird ? '<span class="badge bg-pink-lt">얼리버드</span>' : '<span class="badge bg-secondary-lt">정가</span>')
                 + (r.is_done ? '<span class="badge bg-green text-white"><i class="ti ti-check me-1"></i>입금 완료</span>'
                     : (r.is_no_show ? '<span class="badge bg-red text-white"><i class="ti ti-user-x me-1"></i>노쇼</span>'
                         : '<span class="badge bg-orange-lt">입금 대기</span>'))
-                + (r.checked_in ? '<span class="badge bg-teal-lt">체크인</span>' : '');
+                + (r.is_left ? '<span class="badge bg-red-lt"><i class="ti ti-door-exit me-1"></i>이탈</span>'
+                    : (r.checked_in ? '<span class="badge bg-teal-lt">체크인</span>' : ''));
 
             var hasAccount = r.bank_name || r.account_number || r.account_holder;
             var account = hasAccount

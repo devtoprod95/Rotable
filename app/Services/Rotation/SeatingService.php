@@ -5,6 +5,7 @@ namespace App\Services\Rotation;
 use App\Events\EventClosed;
 use App\Jobs\SendCloseVotingReportJob;
 use App\Models\EventRound;
+use App\Models\EventRoster;
 use App\Models\Member;
 use App\Models\RotationSeat;
 use App\Models\RotationTable;
@@ -244,12 +245,274 @@ class SeatingService
             $seat->rotation_table_id = (int) $data->rotation_table_id;
             $seat->save();
 
+            // 체크인 화면은 명단(event_rosters)의 테이블을 보여주므로, 같은 번호표의 명단에도 같은 테이블을 맞춘다.
+            $member = Member::find((int) $data->member_id, ['id', 'gender', 'name']);
+            if ($member !== null && ctype_digit((string) $member->name)) {
+                EventRoster::where('event_id', $eventId)
+                    ->where('gender', $member->gender)
+                    ->where('ticket_no', (int) $member->name)
+                    ->update(['rotation_table_id' => (int) $data->rotation_table_id]);
+            }
+
             $returnMsg = helpersSuccessMessage();
         } catch (\Throwable $th) {
             $returnMsg = helpersFailMessage($th->getMessage());
         }
 
         return $returnMsg;
+    }
+
+    /**
+     * 0턴 자동 정리: 체크인한 참가자의 기준(홈) 테이블을 성별마다 고르게 다시 배정한다.
+     *
+     * 여자는 고정, 남자는 매 턴 +1 이동하므로 "여자(남자)가 없는 테이블"이 서로 붙어 있으면 상대 성별이
+     * 연속으로 쉬게 된다. 그래서 각 성별을 테이블 수 T 에 균등 분배(인원 k 일 때 j번째 테이블 = floor((j+1)k/T) - floor(jk/T))해
+     * 빈 테이블을 최대한 떨어뜨린다. 테이블은 지우지 않으므로 늦게 오는 사람은 빈 홈 자리에 넣으면 된다.
+     * 사람의 순서는 현재 테이블 순서를 유지해 이동이 최소가 되게 한다.
+     *
+     * @param bool $apply false 면 미리보기만 하고 저장하지 않는다.
+     * @return array<string, mixed>
+     */
+    public function autoArrange(int $eventId, bool $apply): array
+    {
+        try {
+            $event = EventRound::findOrFail($eventId);
+            if ((int) $event->current_round > 0) {
+                throw new Exception('로테이션이 시작된 뒤에는 자동 정리를 할 수 없습니다. 0턴에서만 가능합니다.');
+            }
+            if ($event->status === EventRound::STATUS_CLOSED) {
+                throw new Exception('종료된 행사는 자동 정리를 할 수 없습니다.');
+            }
+
+            $tables = RotationTable::where('event_id', $eventId)->orderBy('table_no')->get(['id', 'table_no']);
+            if ($tables->isEmpty()) {
+                throw new Exception('테이블이 없습니다. 먼저 테이블을 만들어 주세요.');
+            }
+            $tableIds   = $tables->pluck('id')->map(fn ($id) => (int) $id)->values()->all();
+            $tableNos   = $tables->pluck('table_no')->map(fn ($no) => (int) $no)->values()->all();
+            $indexById  = array_flip($tableIds);
+            $tableCount = count($tableIds);
+
+            $rosters = EventRoster::where('event_id', $eventId)
+                ->whereNotNull('checked_in_at')
+                ->whereNotNull('ticket_no')
+                ->whereNotNull('rotation_table_id')
+                ->get();
+
+            $newTableIdByRoster = [];
+            $perTable           = array_fill(0, $tableCount, [Member::GENDER_MALE => [], Member::GENDER_FEMALE => []]);
+
+            foreach ([Member::GENDER_MALE, Member::GENDER_FEMALE] as $gender) {
+                $people = $rosters->filter(fn (EventRoster $r) => ($r->gender === Member::GENDER_FEMALE ? Member::GENDER_FEMALE : Member::GENDER_MALE) === $gender)->all();
+                $total  = count($people);
+                if ($total === 0) {
+                    continue;
+                }
+                if ($event->isOneToOne() && $total > $tableCount) {
+                    $label = $gender === Member::GENDER_FEMALE ? '여자' : '남자';
+                    throw new Exception("1:1 소개팅은 테이블당 같은 성별 1명이라 {$label} {$total}명을 테이블 {$tableCount}개에 앉힐 수 없습니다. 테이블을 먼저 추가해 주세요.");
+                }
+
+                // 현재 테이블 순서 → 번호표 순서로 줄 세워, 같은 순서로 균등 분배된 자리에 채운다. (이동 최소화)
+                usort($people, fn (EventRoster $a, EventRoster $b): int => [$indexById[(int) $a->rotation_table_id] ?? PHP_INT_MAX, (int) $a->ticket_no]
+                    <=> [$indexById[(int) $b->rotation_table_id] ?? PHP_INT_MAX, (int) $b->ticket_no]);
+
+                $cursor = 0;
+                for ($j = 0; $j < $tableCount; $j++) {
+                    $slots = intdiv(($j + 1) * $total, $tableCount) - intdiv($j * $total, $tableCount);
+                    for ($s = 0; $s < $slots; $s++) {
+                        $roster                          = $people[$cursor++];
+                        $newTableIdByRoster[$roster->id] = $tableIds[$j];
+                        $perTable[$j][$gender][]         = (int) $roster->ticket_no;
+                    }
+                }
+            }
+
+            $tableNoById = array_combine($tableIds, $tableNos);
+            $moves       = [];
+            foreach ($rosters as $r) {
+                if (isset($newTableIdByRoster[$r->id]) && $newTableIdByRoster[$r->id] !== (int) $r->rotation_table_id) {
+                    $moves[] = [
+                        'gender'    => $r->gender === Member::GENDER_FEMALE ? Member::GENDER_FEMALE : Member::GENDER_MALE,
+                        'ticket_no' => (int) $r->ticket_no,
+                        'name'      => $r->name,
+                        'from'      => $tableNoById[(int) $r->rotation_table_id] ?? null,
+                        'to'        => $tableNoById[$newTableIdByRoster[$r->id]],
+                    ];
+                }
+            }
+            usort($moves, fn (array $a, array $b): int => [$a['gender'] === Member::GENDER_MALE ? 0 : 1, $a['ticket_no']] <=> [$b['gender'] === Member::GENDER_MALE ? 0 : 1, $b['ticket_no']]);
+            $moved = count($moves);
+
+            $tableRows = [];
+            foreach ($tableNos as $j => $tableNo) {
+                $tableRows[] = [
+                    'table_no' => $tableNo,
+                    'male'     => $perTable[$j][Member::GENDER_MALE],
+                    'female'   => $perTable[$j][Member::GENDER_FEMALE],
+                ];
+            }
+
+            $warnings = [];
+            foreach ([Member::GENDER_FEMALE => ['여자', '남자'], Member::GENDER_MALE => ['남자', '여자']] as $gender => [$label, $other]) {
+                $key = $gender === Member::GENDER_FEMALE ? 'female' : 'male';
+                if (array_sum(array_map('count', array_column($tableRows, $key))) === 0) {
+                    continue;
+                }
+                $empty = array_keys(array_filter($tableRows, fn (array $row): bool => $row[$key] === []));
+                for ($i = 0, $n = count($empty); $tableCount > 2 && $i < $n; $i++) {
+                    $next = $empty[($i + 1) % $n];
+                    if ($n > 1 && ($next - $empty[$i] + $tableCount) % $tableCount === 1) {
+                        $warnings[] = "{$label} 없는 테이블이 붙어 있어 {$other} 참가자가 연속으로 쉴 수 있습니다. ({$tableRows[$empty[$i]]['table_no']}번·{$tableRows[$next]['table_no']}번)";
+                        break;
+                    }
+                }
+            }
+
+            if ($apply) {
+                DB::transaction(function () use ($eventId, $rosters, $newTableIdByRoster): void {
+                    $membersByKey = Member::where('event_id', $eventId)->get(['id', 'gender', 'name'])
+                        ->keyBy(fn (Member $m): string => $m->gender . '|' . $m->name);
+
+                    foreach ($rosters as $r) {
+                        $newId = $newTableIdByRoster[$r->id] ?? null;
+                        if ($newId === null || $newId === (int) $r->rotation_table_id) {
+                            continue;
+                        }
+                        $r->rotation_table_id = $newId;
+                        $r->save();
+
+                        $member = $membersByKey->get($r->gender . '|' . (int) $r->ticket_no);
+                        if ($member !== null) {
+                            RotationSeat::where('event_id', $eventId)->where('member_id', $member->id)->update(['rotation_table_id' => $newId]);
+                        }
+                    }
+                });
+
+                // 참가자 화면(내 테이블·이번 턴 상대)이 새로고침 없이 바로 바뀌도록 알린다.
+                if ($moved > 0) {
+                    broadcast(new \App\Events\RotationUpdated($eventId));
+                }
+            }
+
+            $res             = helpersSuccessMessage($apply ? "자동 정리했습니다. ({$moved}명 이동)" : "미리보기입니다. {$moved}명이 이동합니다.");
+            $res['applied']  = $apply;
+            $res['moved']    = $moved;
+            $res['moves']    = $moves;
+            $res['tables']   = $tableRows;
+            $res['warnings'] = $warnings;
+
+            return $res;
+        } catch (\Throwable $th) {
+            return helpersFailMessage($th->getMessage());
+        }
+    }
+
+    /**
+     * 빈 테이블 삭제 (로테이션 진행 중에도 안전).
+     *
+     * 턴별 자리는 저장하지 않고 "홈 테이블 순서 + 현재 턴"으로 계산하므로, 테이블이 하나 빠지면 순서가 바뀌어
+     * 남자들의 현재 자리가 한꺼번에 어긋난다. 그래서 삭제 직전의 현재 턴 자리를 기준으로 남자들의 홈 테이블을
+     * 새 테이블 순서에 맞게 다시 계산해 저장한다. (현재 턴의 자리·이후 진행이 그대로 이어진다)
+     *
+     *  - 지금 이 테이블에 앉아 있는 사람(여자 홈 · 현재 턴에 앉은 남자, 입장등록 전 체크인 명단 포함)이 있으면 삭제할 수 없다.
+     *  - 삭제 후 마지막 턴(테이블 수·로테이션 횟수)이 현재 턴보다 작아지면 삭제하지 않는다.
+     *  - 체크인 명단의 홈 테이블도 같은 방식으로 맞춘다.
+     *
+     * @return array<string, mixed>
+     */
+    public function tableDelete(int $eventId, int $tableId): array
+    {
+        try {
+            $res = DB::transaction(function () use ($eventId, $tableId): array {
+                $event = EventRound::lockForUpdate()->find($eventId);
+                if ($event === null) {
+                    throw new Exception('행사를 찾을 수 없습니다.');
+                }
+                if ($event->status === EventRound::STATUS_CLOSED) {
+                    throw new Exception('종료된 행사의 테이블은 삭제할 수 없습니다.');
+                }
+
+                $oldIds = RotationTable::where('event_id', $eventId)->orderBy('table_no')->pluck('id')->map(fn ($id) => (int) $id)->values()->all();
+                $xIdx   = array_search($tableId, $oldIds, true);
+                if ($xIdx === false) {
+                    throw new Exception('이 행사의 테이블이 아닙니다. 화면을 새로고침한 뒤 다시 시도해 주세요.');
+                }
+                $oldCount = count($oldIds);
+                if ($oldCount <= 1) {
+                    throw new Exception('마지막 하나 남은 테이블은 삭제할 수 없습니다.');
+                }
+                $newCount = $oldCount - 1;
+                $newIds   = array_values(array_filter($oldIds, fn (int $id): bool => $id !== $tableId));
+
+                $currentRound = (int) $event->current_round;
+                $limit        = (int) ($event->rotation_limit ?? 0);
+                $newMax       = $limit > 0 ? min($limit, $newCount) : $newCount;
+                if ($currentRound > $newMax) {
+                    throw new Exception("현재 {$currentRound}턴이라 테이블을 삭제하면 마지막 턴({$newMax}턴)을 넘어섭니다. 삭제할 수 없습니다.");
+                }
+
+                $round = max(1, $currentRound);
+                $idxOf = array_flip($oldIds);
+                // 현재 턴에 이 홈 테이블의 사람이 앉아 있는 자리(옛 순서 인덱스). 여자는 고정.
+                $seatedIdx = fn (bool $isFemale, int $homeTableId): int => $isFemale
+                    ? $idxOf[$homeTableId]
+                    : ($idxOf[$homeTableId] + $round - 1) % $oldCount;
+
+                $seats   = RotationSeat::with('member:id,gender,name')->where('event_id', $eventId)->get()
+                    ->filter(fn (RotationSeat $s): bool => $s->member !== null && isset($idxOf[(int) $s->rotation_table_id]));
+                $rosters = EventRoster::where('event_id', $eventId)
+                    ->whereNotNull('checked_in_at')->whereNotNull('ticket_no')->whereNotNull('rotation_table_id')->get()
+                    ->filter(fn (EventRoster $r): bool => isset($idxOf[(int) $r->rotation_table_id]));
+
+                $occupants = $seats->filter(fn (RotationSeat $s): bool => $seatedIdx($s->member->gender === Member::GENDER_FEMALE, (int) $s->rotation_table_id) === $xIdx)->count()
+                    + $rosters->filter(fn (EventRoster $r): bool => $seatedIdx($r->gender === Member::GENDER_FEMALE, (int) $r->rotation_table_id) === $xIdx
+                        && $seats->doesntContain(fn (RotationSeat $s): bool => $s->member->gender === $r->gender && (string) $s->member->name === (string) $r->ticket_no))->count();
+                if ($occupants > 0) {
+                    throw new Exception("이 테이블에는 지금 앉은 사람이 {$occupants}명 있어 삭제할 수 없습니다. 빈 테이블만 삭제할 수 있어요.");
+                }
+
+                // 남자: 새 테이블 순서에서도 현재 턴에 같은 테이블에 앉도록 홈 테이블을 다시 계산한다. (여자는 고정이라 그대로)
+                $newHomeId = function (int $homeTableId) use ($seatedIdx, $xIdx, $newIds, $newCount, $round): int {
+                    $cur    = $seatedIdx(false, $homeTableId);
+                    $newCur = $cur > $xIdx ? $cur - 1 : $cur;
+
+                    return $newIds[((($newCur - ($round - 1)) % $newCount) + $newCount) % $newCount];
+                };
+
+                foreach ($seats as $s) {
+                    if ($s->member->gender === Member::GENDER_FEMALE) {
+                        continue;
+                    }
+                    $s->rotation_table_id = $newHomeId((int) $s->rotation_table_id);
+                    $s->save();
+                }
+                foreach ($rosters as $r) {
+                    if ($r->gender === Member::GENDER_FEMALE) {
+                        continue;
+                    }
+                    $r->rotation_table_id = $newHomeId((int) $r->rotation_table_id);
+                    $r->save();
+                }
+
+                if ($limit > $newCount) {
+                    $event->rotation_limit = $newCount;
+                    $event->save();
+                }
+
+                // 남은 지정(체크인 안 한 명단 등)은 비운다.
+                EventRoster::where('event_id', $eventId)->where('rotation_table_id', $tableId)->update(['rotation_table_id' => null]);
+                RotationTable::where('event_id', $eventId)->where('id', $tableId)->delete();
+
+                return helpersSuccessMessage('빈 테이블을 삭제했습니다.' . ($currentRound > 0 ? ' 남자들의 현재 자리는 그대로 유지됩니다.' : ''));
+            });
+
+            broadcast(new \App\Events\RotationUpdated($eventId));
+
+            return $res;
+        } catch (\Throwable $th) {
+            return helpersFailMessage($th->getMessage());
+        }
     }
 
     public function seatingDelete(int $id): array

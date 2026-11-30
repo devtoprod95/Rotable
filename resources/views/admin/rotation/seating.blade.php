@@ -51,6 +51,7 @@
     .seating-summary__hint { font-size:.85rem; color:var(--tblr-secondary, #667382); margin-top:.2rem; line-height:1.5; }
 
     .seating-actionbar { flex:0 0 340px; display:flex; flex-direction:column; justify-content:center; gap:.5rem; }
+    .seating-actionbar__main { display:flex; flex-wrap:wrap; gap:.5rem; }
     .seating-actionbar__main .btn { min-height:48px; font-weight:700; }
     .seating-actionbar__round { display:none; }
     /* 보조 액션이 하나도 안 보이면 줄 자체를 없앤다 */
@@ -77,20 +78,6 @@
     .seating-setup__label { font-weight:700; font-size:.85rem; }
     .seating-setup .input-group { width:9rem; }
     .seating-setup__hint { flex:1 1 16rem; font-size:.8rem; color:var(--tblr-secondary, #667382); }
-    /* Tabler .alert 는 flex 라서 안의 제목/목록이 가로로 나란히 놓여 글자가 세로로 쪼개져 보였다. 블록으로 쌓는다. */
-    .seating-preflight { display:block; margin-top:.75rem; margin-bottom:0; font-size:.85rem; padding:.7rem .85rem; }
-    .seating-preflight > * { width:100%; }
-    /* 시작 전 확인: 제목 → 항목별 블록(라벨 + 칩). 긴 쉼표 나열 대신 칩으로 나눠 모바일에서도 한눈에 보이게 한다. */
-    .pf-title { font-weight:800; font-size:.95rem; display:flex; align-items:center; gap:.3rem; }
-    .pf-section { margin-top:.65rem; padding-top:.6rem; border-top:1px dashed rgba(0,0,0,.15); }
-    .pf-label { font-weight:700; line-height:1.4; margin-bottom:.35rem; }
-    .pf-label b { color:#d63939; }
-    .pf-chips { display:flex; flex-wrap:wrap; gap:.35rem; }
-    .pf-chip { display:inline-flex; align-items:center; gap:.25rem; min-height:30px; padding:.15rem .6rem; border-radius:999px; background:#fff; border:1px solid #e0b252; font-weight:700; font-size:.82rem; line-height:1.2; white-space:nowrap; }
-    .pf-chip.is-m { border-color:#9ec5fe; background:#e7f1ff; color:#1c5aa6; }
-    .pf-chip.is-f { border-color:#f4a6c3; background:#ffeef4; color:#c2255c; }
-    .pf-chip small { font-weight:600; opacity:.85; }
-    .pf-more { align-self:center; font-size:.8rem; color:var(--tblr-secondary, #667382); font-weight:600; }
 
     /* 태블릿·모바일(lg 미만): 주 액션을 화면 하단에 고정한다. (하단 여백은 .seating-actionbar-spacer 로 확보) */
     @media (max-width: 991.98px){
@@ -157,8 +144,13 @@
                         <div class="seating-actionbar__round" id="actionBarRound"></div>
                         {{-- 주 액션: 상태에 따라 하나만 보인다 --}}
                         <div class="seating-actionbar__main">
-                            <button type="button" class="btn btn-primary w-100 d-none" id="rotateBtn">
+                            <button type="button" class="btn btn-primary flex-fill d-none" id="rotateBtn">
                                 <i class="ti ti-rotate-clockwise me-1"></i>로테이션 진행
+                            </button>
+                            {{-- 0턴(시작 전)에만: 로테이션 시작 옆. 남/여 홈 테이블을 고르게 재배정해 연속으로 쉬는 턴을 줄인다. --}}
+                            <button type="button" class="btn btn-outline-primary flex-fill d-none" id="autoArrangeBtn"
+                                    title="남/여 홈 테이블을 고르게 재배정해 연속으로 쉬는 턴을 줄입니다">
+                                <i class="ti ti-wand me-1"></i>자동 정리
                             </button>
                             <button type="button" class="btn btn-success w-100 d-none" id="finishBtn">
                                 <i class="ti ti-checkbox me-1"></i>매칭 시작
@@ -217,9 +209,6 @@
                     <span class="d-none" id="rotationProgressBadge"></span>
                     <span class="seating-setup__hint" id="rotationLimitHint"></span>
                 </div>
-
-                {{-- 0턴(시작 전)에만: 시작 전 점검 — 자리 미배정 회원 · 테이블 성비 --}}
-                <div class="alert seating-preflight d-none" id="preflight" role="status"></div>
             </div>
         </div>
     </div>
@@ -239,6 +228,8 @@
         const rotateUrl  = "{{ route('admin.rotation.seating.rotate') }}";
         const rotateBackUrl = "{{ route('admin.rotation.seating.rotateBack') }}";
         const rotationLimitUrl = "{{ route('admin.rotation.seating.rotationLimit') }}";
+        const autoArrangeUrl   = "{{ route('admin.rotation.seating.autoArrange') }}";
+        const tableDeleteUrl   = "{{ route('admin.rotation.seating.tableDelete') }}";
         const finishUrl  = "{{ route('admin.rotation.seating.finish') }}";
         const closeVotingUrl = "{{ route('admin.rotation.seating.closeVoting') }}";
         const cancelVotingUrl = "{{ route('admin.rotation.seating.cancelVoting') }}";
@@ -573,6 +564,8 @@
             var locked = cur > 0 || meta.event_status !== 'P';
 
             // 시작 전(0턴·대기)에만 보인다. 시작 후 총 턴 수는 위 진행 요약에 표시된다.
+            // 자동 정리 버튼은 횟수 입력과 같은 조건(시작 전·테이블 있음)에서만 로테이션 시작 옆에 보인다.
+            $('#autoArrangeBtn').toggleClass('d-none', !tables || locked);
             if(!tables || locked){ $box.addClass('d-none'); return; }
             $box.removeClass('d-none');
 
@@ -595,11 +588,92 @@
             if(e.key === 'Enter'){ e.preventDefault(); $(this).blur(); }
         });
 
+        // 0턴 자동 정리: 성별마다 홈 테이블을 고르게 재배정해 빈 테이블(상대가 쉬는 자리)을 떨어뜨린다. 미리보기 → 확인 → 저장.
+        $('#autoArrangeBtn').on('click', function(){
+            var eventId = $('#eventSelect').val();
+            $.ajax({
+                url: autoArrangeUrl,
+                type: 'POST',
+                data: { event_id: eventId, apply: 0 },
+                success: async function(res){
+                    if(res?.status !== 200){ alert(res?.msg || '미리보기에 실패했습니다.'); return; }
+                    var movedKey = {};
+                    var moveRows = (res.moves || []).map(function(m){
+                        movedKey[m.gender + m.ticket_no] = true;
+                        var gCls = m.gender === 'F' ? 'bg-pink-lt' : 'bg-blue-lt';
+                        var who  = '<span class="badge ' + gCls + ' me-1">' + (m.gender === 'F' ? '여' : '남') + ' ' + m.ticket_no + '번</span>'
+                                 + (m.name ? '<span class="text-secondary small">' + escHtml(m.name) + '</span>' : '');
+                        return '<div class="d-flex flex-wrap align-items-center justify-content-between gap-1 py-2 border-bottom">'
+                             +   '<div>' + who + '</div>'
+                             +   '<div class="fw-bold text-nowrap">' + (m.from != null ? m.from + '번' : '-')
+                             +     ' <i class="ti ti-arrow-right text-primary"></i> <span class="text-primary">' + m.to + '번 테이블</span></div>'
+                             + '</div>';
+                    }).join('');
+                    function cell(list, g){
+                        return list.length ? list.map(function(n){
+                            return movedKey[g + n] ? '<span class="badge bg-yellow text-yellow-fg">' + n + '</span>' : '<span>' + n + '</span>';
+                        }).join(' ') : '-';
+                    }
+                    var rows = (res.tables || []).map(function(t){
+                        return '<tr><td>' + t.table_no + '번</td><td>' + cell(t.male, 'M') + '</td><td>' + cell(t.female, 'F') + '</td></tr>';
+                    }).join('');
+                    var warn = (res.warnings || []).map(function(w){
+                        return '<div class="text-danger small mt-1">' + escHtml(w) + '</div>';
+                    }).join('');
+                    var html = '<div class="text-start">'
+                        + '<div class="mb-2 text-center"><b>' + res.moved + '명</b>이 이동합니다. 적용하시겠습니까?</div>'
+                        + (moveRows ? '<div class="fw-bold small mb-1">이동 대상</div><div style="max-height:30vh;overflow:auto">' + moveRows + '</div>' : '')
+                        + '<div class="fw-bold small mt-3 mb-1">정리 후 배치 <span class="badge bg-yellow text-yellow-fg">노란색</span> = 이동하는 사람</div>'
+                        + '<div class="table-responsive" style="max-height:30vh;overflow:auto"><table class="table table-sm mb-0">'
+                        + '<thead><tr><th>테이블</th><th>남(번호표)</th><th>여(번호표)</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
+                        + warn
+                        + '</div>';
+                    if(res.moved === 0 && !warn){ alert('이미 고르게 배치되어 있어 이동할 사람이 없습니다.'); return; }
+                    if(!(await salert({html: html}))){ return; }
+
+                    $.ajax({
+                        url: autoArrangeUrl,
+                        type: 'POST',
+                        data: { event_id: eventId, apply: 1 },
+                        success: function(r){
+                            $.when(loadData()).always(function(){ alert(r?.msg); });
+                        },
+                        error: function(xhr){ alert(xhr?.responseJSON?.error?.message ?? '오류가 발생했습니다.'); }
+                    });
+                },
+                error: function(xhr){ alert(xhr?.responseJSON?.error?.message ?? '오류가 발생했습니다.'); }
+            });
+        });
+
+        // 테이블 삭제: 진행 중이어도 남자들의 현재 자리가 유지되도록 서버가 홈 테이블을 다시 계산한다.
+        $(document).on('click', '.btn-table-delete', async function(){
+            var tableId = $(this).data('table-id');
+            var tableNo = $(this).data('table-no');
+            var started = currentRound > 0;
+            var html = '<b>' + tableNo + '번 테이블</b>을 삭제할까요?'
+                + '<div class="small text-secondary mt-2">'
+                + (started
+                    ? '로테이션이 진행 중이라 남자들의 현재 자리는 그대로 유지하고, 이후 이동 순서에서만 이 테이블이 빠집니다. 총 턴 수도 테이블 수만큼 줄어듭니다.'
+                    : '이 테이블이 빠지면 총 턴 수가 테이블 수만큼 줄어듭니다.')
+                + '</div>';
+            if(!(await salert({html: html}))){ return; }
+
+            $.ajax({
+                url: tableDeleteUrl,
+                type: 'DELETE',
+                data: { event_id: $('#eventSelect').val(), table_id: tableId },
+                success: function(res){
+                    viewRound = null;
+                    $.when(loadData()).always(function(){ alert(res?.msg); });
+                },
+                error: function(xhr){ alert(xhr?.responseJSON?.error?.message ?? '오류가 발생했습니다.'); }
+            });
+        });
+
         function renderBoard(data){
             // 이전 Choices 인스턴스를 먼저 정리(원본 select 복원)한 뒤 보드를 비운다.
             destroySeatChoices();
             let $area = $('#boardArea').empty();
-            $('#preflight').addClass('d-none').empty();
             if(!data.tables || data.tables.length === 0){
                 $area.html('<div class="col-12"><div class="card"><div class="card-body text-center text-muted py-5">생성된 테이블이 없습니다. 행사 관리 &gt; 상세에서 테이블을 먼저 추가해주세요.</div></div></div>');
                 return;
@@ -611,8 +685,6 @@
             data.tables.forEach(function(t){
                 t.members.forEach(function(m){ assignedIds.add(m.member_id); });
             });
-
-            renderPreflight(data.tables, assignedIds);
 
             // 좌석(기준자리) 편집은 "기준 뷰"(1턴 이하)에서만 허용한다.
             // 2턴 이상에서 보이는 자리는 공식으로 계산된 '이동 결과'이므로,
@@ -676,6 +748,13 @@
                 let ratioBadges = `<span class="badge bg-blue-lt ms-1">남 ${maleN}</span>`
                                 + `<span class="badge bg-pink-lt ms-1">여 ${femaleN}</span>`;
 
+                // 테이블 삭제 버튼: 지금 사람이 앉은 테이블은 삭제할 수 없다. 빈 테이블만 가능. (종료된 행사도 불가)
+                let tableDelBtn = isClosed ? '' : (t.members.length > 0
+                    ? `<button type="button" class="btn btn-sm btn-outline-secondary ms-2 flex-shrink-0" disabled
+                               title="사람이 앉은 테이블은 삭제할 수 없습니다. 빈 테이블만 삭제할 수 있어요" aria-label="${t.table_no}번 테이블 삭제 불가"><i class="ti ti-trash me-1"></i>삭제</button>`
+                    : `<button type="button" class="btn btn-sm btn-danger ms-2 flex-shrink-0 btn-table-delete"
+                               data-table-id="${t.id}" data-table-no="${t.table_no}" title="테이블 삭제" aria-label="${t.table_no}번 테이블 삭제"><i class="ti ti-trash me-1"></i>삭제</button>`);
+
                 let card = `
                     <div class="col-12 col-md-6 col-xl-4">
                         <div class="card h-100">
@@ -683,6 +762,7 @@
                                 <span class="seat-table-no">${t.table_no}번 테이블</span>
                                 <span class="text-muted ms-1">${t.members.length}명</span>
                                 <span class="ms-auto">${ratioBadges}</span>
+                                ${tableDelBtn}
                             </div>
                             <div class="card-body py-2">
                                 <div class="row g-2">
@@ -699,47 +779,6 @@
             // 각 테이블의 '회원 추가' 셀렉트를 Choices(검색형)로 변환.
             // 보드는 매 렌더마다 재생성되므로 여기서 매번 초기화한다.
             initSeatChoices();
-        }
-
-        // 시작 전 점검(0턴·종료 전만): 자리 미배정 회원과 성비가 맞지 않는 테이블을 알려준다. (시작을 막지는 않는다)
-        //  - 1:1: 테이블마다 남 1 · 여 1 이어야 한다.
-        //  - 와인파티: 남녀 수가 다르면 확인용으로 알린다. (3:2 등은 운영상 가능)
-        function renderPreflight(tables, assignedIds){
-            let $box = $('#preflight');
-            if(currentRound !== 0 || isClosed){ $box.addClass('d-none').empty(); return; }
-
-            let unassigned = members.filter(function(m){ return !assignedIds.has(m.id); });
-            let uneven = [];
-            tables.forEach(function(t){
-                let m = t.members.filter(function(x){ return x.gender === 'M'; }).length;
-                let f = t.members.length - m;
-                let bad = isOneToOne ? (m !== 1 || f !== 1) : (m !== f);
-                if(bad){ uneven.push({ no: t.table_no, m: m, f: f }); }
-            });
-
-            if(!unassigned.length && !uneven.length){
-                $box.removeClass('d-none alert-warning').addClass('alert-success')
-                    .html('<i class="ti ti-circle-check me-1"></i>모든 회원이 자리에 배정됐어요. 로테이션을 시작할 수 있어요.');
-                return;
-            }
-
-            let sections = [];
-            if(unassigned.length){
-                let MAX = 12;
-                let chips = unassigned.slice(0, MAX).map(function(m){
-                    return '<span class="pf-chip ' + (m.gender === 'F' ? 'is-f' : 'is-m') + '">' + escHtml(m.name) + '호 <small>' + genderLabel(m.gender) + '</small></span>';
-                }).join('');
-                if(unassigned.length > MAX){ chips += '<span class="pf-more">외 ' + (unassigned.length - MAX) + '명</span>'; }
-                sections.push('<div class="pf-section"><div class="pf-label">자리에 배정되지 않은 회원 <b>' + unassigned.length + '명</b></div><div class="pf-chips">' + chips + '</div></div>');
-            }
-            if(uneven.length){
-                let chips = uneven.map(function(u){
-                    return '<span class="pf-chip">' + u.no + '번 <small>남 ' + u.m + ' · 여 ' + u.f + '</small></span>';
-                }).join('');
-                sections.push('<div class="pf-section"><div class="pf-label">' + (isOneToOne ? '남 1 · 여 1이 아닌 테이블' : '남녀 수가 다른 테이블') + ' <b>' + uneven.length + '개</b></div><div class="pf-chips">' + chips + '</div></div>');
-            }
-            $box.removeClass('d-none alert-success').addClass('alert-warning')
-                .html('<div class="pf-title"><i class="ti ti-alert-triangle"></i>시작 전 확인해 주세요</div>' + sections.join(''));
         }
 
         // 회원 추가 셀렉트(.seat-add)에 Choices 적용. (단일 선택 + 검색)

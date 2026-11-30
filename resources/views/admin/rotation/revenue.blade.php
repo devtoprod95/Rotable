@@ -125,6 +125,7 @@
     .rv-person:last-child{ border-bottom:0; }
     .rv-pno{ flex:0 0 auto; min-width:40px; height:36px; padding:0 .35rem; border-radius:9px; background:#206bc4; color:#fff; font-weight:800; display:inline-flex; align-items:center; justify-content:center; }
     .rv-pno.is-f{ background:#d6336c; }
+    .rv-pno.is-left{ background:#fff0f0; color:#c92a2a; border:1px solid #ffc9c9; font-size:.75rem; }
     .rv-pwho{ flex:1 1 180px; min-width:0; }
     .rv-pwho .rv-pname{ font-weight:800; overflow-wrap:anywhere; }
     .rv-pwho .rv-pbadges{ display:flex; flex-wrap:wrap; gap:.25rem; margin-top:.15rem; }
@@ -529,7 +530,8 @@
         function personHtml(p){
             var pf = PLATFORM_LABEL[p.platform] || p.platform || '';
             var badges = (pf ? '<span class="badge ' + (PLATFORM_BADGE[p.platform] || 'bg-secondary-lt') + '">' + esc(pf) + '</span>' : '')
-                + (p.is_no_show ? '<span class="badge bg-red-lt">노쇼</span>' : (p.checked_in ? '<span class="badge bg-teal-lt">체크인</span>' : ''))
+                + (p.is_left ? '<span class="badge bg-red-lt"><i class="ti ti-door-exit me-1"></i>이탈</span>'
+                    : (p.is_no_show ? '<span class="badge bg-red-lt">노쇼</span>' : (p.checked_in ? '<span class="badge bg-teal-lt">체크인</span>' : '')))
                 + (p.payback_rate ? '<span class="badge bg-orange-lt">페이백 ' + p.payback_rate + '%' + (p.payback_done ? ' · 입금 완료' : '') + '</span>' : '')
                 + (p.missing_price ? '<span class="badge bg-yellow-lt">참가비 미설정</span>' : '');
             var money = p.pay_type === 'F'
@@ -549,7 +551,7 @@
                 + pbOpts.map(function(o){ return '<option value="' + o[0] + '"' + (String(p.payback_rate || '') === String(o[0]) ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('')
                 + '</select>';
             return '<div class="rv-person">'
-                + '<span class="rv-pno ' + (p.gender === 'F' ? 'is-f' : '') + '">' + (p.ticket_no || '-') + '</span>'
+                + '<span class="rv-pno ' + (p.gender === 'F' ? 'is-f' : '') + (p.is_left ? ' is-left' : '') + '">' + (p.is_left ? '이탈자' : (p.ticket_no || '-')) + '</span>'
                 + '<div class="rv-pwho"><div class="rv-pname">' + esc(p.name || '닉네임 없음') + '</div><div class="rv-pbadges">' + badges + '</div></div>'
                 + '<div class="rv-pmoney">' + money + '</div>'
                 + '<div class="rv-pctrl">'

@@ -81,6 +81,10 @@ Route::middleware('role')->group(function () {
                 Route::delete('/{id}/rosters', [RosterController::class, 'rosterDelete'])->whereNumber('id')->name('rosters.delete');
                 Route::patch('/{id}/rosters/{rosterId}/check-in', [RosterController::class, 'rosterToggleCheckIn'])->whereNumber('id')->whereNumber('rosterId')->name('rosters.checkIn');
                 Route::patch('/{id}/rosters/{rosterId}/ticket', [RosterController::class, 'rosterSetTicket'])->whereNumber('id')->whereNumber('rosterId')->name('rosters.ticket');
+                // 참석자 이탈(환불) 처리 — 환불 비율(80/100) 입금 완료 + 좌석·번호표 해제 (번호표 재사용 가능)
+                Route::post('/{id}/rosters/{rosterId}/leave', [RosterController::class, 'rosterLeave'])->whereNumber('id')->whereNumber('rosterId')->name('rosters.leave');
+                // 이탈(환불) 처리 원복 — 환불 입금 완료 취소 + 번호표·테이블·좌석 복구
+                Route::post('/{id}/rosters/{rosterId}/restore', [RosterController::class, 'rosterRestore'])->whereNumber('id')->whereNumber('rosterId')->name('rosters.restore');
                 // [개발용] 체크인된 사람 기준 입장등록 더미 생성 (최고관리자 전용)
                 Route::post('/{id}/rosters/dev-seed', [RosterController::class, 'rosterDevSeed'])->whereNumber('id')->middleware('superAdmin')->name('rosters.devSeed');
                 // [개발용] 더미 체크인 명단 추가 / 미도착 전체 더미 체크인 (최고관리자 전용 · 운영 환경에선 컨트롤러가 거부)
@@ -125,6 +129,10 @@ Route::middleware('role')->group(function () {
                 Route::post('/rotate', [SeatingController::class, 'seatingRotate'])->name('rotate');
                 // 로테이션 횟수(총 턴 수) 지정 — 테이블 수와 별개로 k턴에서 종료
                 Route::post('/rotation-limit', [SeatingController::class, 'seatingRotationLimit'])->name('rotationLimit');
+                // 0턴 자동 정리 — 성별마다 홈 테이블을 고르게 재배정 (apply=1 저장 / 아니면 미리보기)
+                Route::post('/auto-arrange', [SeatingController::class, 'seatingAutoArrange'])->name('autoArrange');
+                // 테이블 1개 삭제 — 진행 중에도 남자들의 현재 자리가 유지되도록 홈 테이블 재계산
+                Route::delete('/table', [SeatingController::class, 'seatingTableDelete'])->name('tableDelete');
                 Route::post('/rotate-back', [SeatingController::class, 'seatingRotateBack'])->name('rotateBack');
                 Route::post('/finish', [SeatingController::class, 'seatingFinish'])->name('finish');
                 Route::post('/close-voting', [SeatingController::class, 'seatingCloseVoting'])->name('closeVoting');

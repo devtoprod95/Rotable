@@ -68,7 +68,7 @@ class DetailPageService
         }
 
         $rosters = EventRoster::where('event_id', $eventId)
-            ->when($onlyCheckedIn, fn ($q) => $q->whereNotNull('checked_in_at'))
+            ->when($onlyCheckedIn, fn ($q) => $q->whereNotNull('checked_in_at')->whereNull('left_snapshot')) // 이탈(환불) 처리된 사람은 참석 명단에서 뺀다
             ->orderByRaw('ticket_no is null')
             ->orderBy('ticket_no')
             ->orderBy('id')

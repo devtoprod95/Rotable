@@ -42,6 +42,7 @@
     .checkin-row .ck-ticket.is-m{ background:#206bc4; color:#fff; }
     .checkin-row .ck-ticket.is-f{ background:#d6336c; color:#fff; }
     .checkin-row .ck-ticket.is-none{ background:#f1f3f5; color:#868e96; font-size:.75rem; font-weight:700; }
+    .checkin-row .ck-ticket.is-left{ background:#fff0f0; color:#c92a2a; border:1px solid #ffc9c9; font-size:.8rem; font-weight:800; }
     .checkin-row .ck-ident{ flex:1 1 auto; min-width:0; }
     .checkin-row .ck-name{ font-weight:800; font-size:1.08rem; overflow-wrap:anywhere; line-height:1.3; }
     .checkin-row .ck-sub{ display:flex; flex-wrap:wrap; gap:.25rem; margin-top:.2rem; }
@@ -352,6 +353,8 @@
         var addUrl    = "{{ route('admin.rotation.event.rosters.add', ['id' => $event->id]) }}";
         var updateTpl = "{{ route('admin.rotation.event.rosters.update', ['id' => $event->id, 'rosterId' => '__RID__']) }}";
         var ticketTpl = "{{ route('admin.rotation.event.rosters.ticket', ['id' => $event->id, 'rosterId' => '__RID__']) }}";
+        var leaveTpl  = "{{ route('admin.rotation.event.rosters.leave', ['id' => $event->id, 'rosterId' => '__RID__']) }}";
+        var restoreTpl = "{{ route('admin.rotation.event.rosters.restore', ['id' => $event->id, 'rosterId' => '__RID__']) }}";
         var devSeedUrl = "{{ route('admin.rotation.event.rosters.devSeed', ['id' => $event->id]) }}";
         var devRosterUrl = "{{ route('admin.rotation.event.rosters.devSeedRosters', ['id' => $event->id]) }}";
         var devCheckInUrl = "{{ route('admin.rotation.event.rosters.devCheckIn', ['id' => $event->id]) }}";
@@ -492,26 +495,32 @@
                 pf += `<span class="badge ${r.payback.done ? 'bg-green-lt' : 'bg-orange-lt'}"><i class="ti ti-cash me-1"></i>${esc(pbText)}</span>`;
             }
 
-            // ① 번호표 박스 (성별 색)
+            // ① 번호표 박스 (성별 색). 이탈 처리된 사람은 번호 미배정이 아니라 "이탈자"로 따로 표시한다.
             var ticket = r.ticket_no
                 ? `<div class="ck-ticket ${r.gender === 'F' ? 'is-f' : 'is-m'}" aria-label="${genderText(r.gender)} ${r.ticket_no}번">`
                   + `<span class="ck-ticket-g">${genderText(r.gender)}</span><span class="ck-ticket-no">${r.ticket_no}</span></div>`
-                : `<div class="ck-ticket is-none">번호<br>미배정</div>`;
+                : (inState
+                    ? `<div class="ck-ticket is-left" aria-label="이탈자">이탈자</div>`
+                    : `<div class="ck-ticket is-none">번호<br>미배정</div>`);
 
             // 테이블 (체크인한 사람만. 미지정이면 입장등록이 막히므로 경고)
+            // 이탈(환불) 처리된 사람: 체크인은 남아 있지만 번호표·테이블이 비워진 상태
+            var isLeft = inState && !r.ticket_no;
             var tableBadge = '';
-            if(inState){
+            if(inState && !isLeft){
                 tableBadge = r.rotation_table_id
                     ? `<span class="badge bg-azure-lt"><i class="ti ti-armchair me-1"></i>${tableNoById(r.rotation_table_id)}번 테이블</span>`
                     : `<span class="badge bg-red-lt"><i class="ti ti-alert-triangle me-1"></i>테이블 미지정</span>`;
             }
 
-            // 상태: 미도착 → 참석(입장등록 대기) → 입장등록 완료
+            // 상태: 미도착 → 참석(입장등록 대기) → 입장등록 완료 / 이탈
             var status = !inState
                 ? '<span class="ck-pill is-out"><i class="ti ti-clock"></i>미도착</span>'
-                : (r.registered
-                    ? '<span class="ck-pill is-done"><i class="ti ti-user-check"></i>입장등록 완료</span>'
-                    : '<span class="ck-pill is-wait"><i class="ti ti-hourglass"></i>입장등록 대기</span>');
+                : (isLeft
+                    ? '<span class="ck-pill is-out"><i class="ti ti-door-exit"></i>이탈</span>'
+                    : (r.registered
+                        ? '<span class="ck-pill is-done"><i class="ti ti-user-check"></i>입장등록 완료</span>'
+                        : '<span class="ck-pill is-wait"><i class="ti ti-hourglass"></i>입장등록 대기</span>'));
 
             // ② 정보: 항목명 : 값
             var prof = [];
@@ -530,33 +539,45 @@
 
             // ③ 버튼: 체크인/취소(주요) · 프로필 · 번호·테이블(체크인 후, 입장등록 전) · 삭제(미도착일 때만)
             // 입장등록을 마친 사람은 체크인 취소가 막혀 있으므로(서버 거부) 버튼을 보이지 않는다.
-            var toggleBtn = (inState && r.registered) ? '' : inState
+            // 이탈 기록이 있어 원복할 수 있는 사람은 체크인 취소 대신 "이탈 원복"만 제공한다.
+            var canRestore = isLeft && !!r.can_restore;
+            var toggleBtn = ((inState && r.registered) || canRestore) ? '' : inState
                 ? `<button type="button" class="btn btn-sm btn-outline-warning btn-checkin-toggle" data-id="${r.id}"`
                   + ` aria-label="${esc(nickname)} 체크인 취소"><i class="ti ti-arrow-back-up me-1"></i>체크인 취소</button>`
                 : `<button type="button" class="btn btn-sm btn-success btn-checkin-toggle" data-id="${r.id}"`
                   + ` aria-label="${esc(nickname)} 체크인"><i class="ti ti-check me-1"></i>체크인</button>`;
             var profBtn = `<button type="button" class="btn btn-sm btn-outline-secondary btn-checkin-profile"`
                   + ` data-id="${r.id}" aria-label="${esc(nickname)} 프로필 입력·수정"><i class="ti ti-id me-1"></i>프로필</button>`;
-            var ticketBtn = (inState && !r.registered)
+            var ticketBtn = (inState && !r.registered && !isLeft)
                 ? `<button type="button" class="btn btn-sm btn-outline-primary btn-checkin-ticket"`
                   + ` data-id="${r.id}" aria-label="${esc(nickname)} 번호표 변경"><i class="ti ti-edit me-1"></i>번호·테이블</button>` : '';
             // 입장등록을 마친 사람만: 회원 상세정보 모달
-            var memberBtn = (r.registered && r.member)
+            var memberBtn = ((r.registered || isLeft) && r.member)
                 ? `<button type="button" class="btn btn-sm btn-outline-azure btn-checkin-member"`
                   + ` data-id="${r.id}" aria-label="${esc(nickname)} 회원 상세보기"><i class="ti ti-user-search me-1"></i>회원 상세보기</button>`
-                  + `<button type="button" class="btn btn-sm btn-outline-orange btn-member-login"`
-                  + ` data-member-id="${r.member.id}" aria-label="${esc(nickname)} 회원으로 로그인"><i class="ti ti-login-2 me-1"></i>회원으로 로그인</button>` : '';
+                  + (isLeft ? '' : `<button type="button" class="btn btn-sm btn-outline-orange btn-member-login"`
+                  + ` data-member-id="${r.member.id}" aria-label="${esc(nickname)} 회원으로 로그인"><i class="ti ti-login-2 me-1"></i>회원으로 로그인</button>`) : '';
             var delBtn = inState ? ''
                 : `<button type="button" class="btn btn-sm btn-outline-danger btn-checkin-del"`
                   + ` data-id="${r.id}" data-name="${esc(nickname)}" aria-label="${esc(nickname)} 명단에서 삭제">`
                   + `<i class="ti ti-trash me-1"></i>삭제</button>`;
 
+            // 참석자 이탈(환불) 처리: 환불 비율 선택 → 입금 완료 + 좌석·번호표 해제
+            var leaveBtn = (inState && !isLeft)
+                ? `<button type="button" class="btn btn-sm btn-outline-danger btn-checkin-leave"`
+                  + ` data-id="${r.id}" data-name="${esc(nickname)}" aria-label="${esc(nickname)} 환불·이탈 처리"><i class="ti ti-door-exit me-1"></i>환불·이탈</button>` : '';
+
+            // 이탈 처리 원복: 환불 입금 완료 취소 + 번호표·테이블·좌석 복구
+            var restoreBtn = canRestore
+                ? `<button type="button" class="btn btn-sm btn-warning btn-checkin-restore"`
+                  + ` data-id="${r.id}" data-name="${esc(nickname)}" aria-label="${esc(nickname)} 이탈 원복"><i class="ti ti-arrow-back-up me-1"></i>이탈 원복</button>` : '';
+
             // 모바일 2열 버튼 줄: 보조 버튼(프로필·번호·테이블·삭제)이 홀수면 마지막 버튼을 한 줄 전체로 (혼자 반쪽 차지 방지)
-            var secondaryCount = [profBtn, memberBtn, ticketBtn, delBtn].filter(function(b){ return b; }).length + (memberBtn ? 1 : 0); // memberBtn 은 버튼 2개
+            var secondaryCount = [profBtn, memberBtn, ticketBtn, leaveBtn, restoreBtn, delBtn].filter(function(b){ return b; }).length + (memberBtn && !isLeft ? 1 : 0); // 로그인 버튼이 함께 있으면 memberBtn 은 버튼 2개
 
             return `<div class="list-group-item checkin-row ${stateCls}"`
-                +      ` role="${(inState && r.registered) ? 'group' : 'button'}" tabindex="${(inState && r.registered) ? '-1' : '0'}" data-id="${r.id}"`
-                +      ` data-locked="${(inState && r.registered) ? '1' : '0'}"`
+                +      ` role="${((inState && r.registered) || canRestore) ? 'group' : 'button'}" tabindex="${((inState && r.registered) || canRestore) ? '-1' : '0'}" data-id="${r.id}"`
+                +      ` data-locked="${((inState && r.registered) || canRestore) ? '1' : '0'}"`
                 +      ` aria-pressed="${inState ? 'true' : 'false'}"`
                 +      ` aria-label="${esc(nickname)} ${esc(pfLabel)} ${inState ? '참석됨, 탭하면 취소' : '미도착, 탭하면 체크인'}">`
                 +   `<div class="ck-top">${ticket}`
@@ -564,7 +585,7 @@
                 +     `<div class="ck-status">${status}</div>`
                 +   `</div>`
                 +   `<dl class="ck-info">${info}</dl>`
-                +   `<div class="ck-actions${secondaryCount % 2 === 1 ? ' is-odd' : ''}">${toggleBtn}${profBtn}${memberBtn}${ticketBtn}${delBtn}</div>`
+                +   `<div class="ck-actions${secondaryCount % 2 === 1 ? ' is-odd' : ''}">${toggleBtn}${restoreBtn}${profBtn}${memberBtn}${ticketBtn}${leaveBtn}${delBtn}</div>`
                 + `</div>`;
         }
 
@@ -1118,6 +1139,8 @@
             if(r.checked_in){
                 // 이미 그 번호표로 입장등록했다면 취소할 수 없다. 안내 없이 아무 동작도 하지 않는다.
                 if(r.registered){ return; }
+                // 이탈 처리된 사람은 체크인 취소 대신 "이탈 원복" 버튼으로만 되돌린다.
+                if(!r.ticket_no && r.can_restore){ return; }
                 var cancel = await Swal.fire({
                     icon: 'warning',
                     title: '체크인 취소',
@@ -1246,6 +1269,58 @@
 
         // 검색 (즉시 필터)
         $('#checkinSearch').on('input', render);
+
+        // 환불·이탈 처리: 환불 비율을 고르면 페이백 입금 완료 + 좌석·번호표 해제를 한 번에 한다.
+        $(document).on('click', '.btn-checkin-leave', async function(e){
+            e.stopPropagation(); // 행 참석 토글로 번지지 않게
+            var id = $(this).data('id');
+            var nm = $(this).data('name') || '';
+            var ans = await Swal.fire({
+                title: `'${nm}' 환불·이탈 처리`,
+                html: '환불은 현금으로 직접 준 것으로 보고 <b>입금 완료</b>로 기록합니다. 좌석과 번호표가 해제되며, 메시지·투표 기록은 남습니다.',
+                input: 'radio',
+                inputOptions: { '80': '환불 80%', '100': '환불 100%', '': '환불 없이 이탈만' },
+                inputValue: '80',
+                showCancelButton: true,
+                confirmButtonText: '처리',
+                cancelButtonText: '취소'
+            });
+            if(!ans.isConfirmed){ return; }
+            $.ajax({
+                url: leaveTpl.replace('__RID__', id), type: 'POST', data: { refund_rate: ans.value },
+                success: function(res){
+                    alert(res?.msg);
+                    load();
+                },
+                error: function(xhr){ alert(xhr?.responseJSON?.error?.message ?? '오류가 발생했습니다.'); }
+            });
+        });
+        $(document).on('keydown', '.btn-checkin-leave', function(e){
+            if(e.key === 'Enter' || e.key === ' ' || e.keyCode === 13 || e.keyCode === 32){
+                e.stopPropagation();
+            }
+        });
+
+        // 이탈 원복: 환불 입금 완료를 취소하고 번호표·테이블·좌석을 이탈 전으로 되돌린다.
+        $(document).on('click', '.btn-checkin-restore', async function(e){
+            e.stopPropagation();
+            var id = $(this).data('id');
+            var nm = $(this).data('name') || '';
+            if(!(await salert({html: `'${esc(nm)}' 님의 이탈 처리를 원복할까요?<br><small class="text-secondary">환불 입금 완료가 취소되고, 번호표·테이블·좌석이 이탈 전으로 돌아갑니다.</small>`}))){ return; }
+            $.ajax({
+                url: restoreTpl.replace('__RID__', id), type: 'POST',
+                success: function(res){
+                    alert(res?.msg);
+                    load();
+                },
+                error: function(xhr){ alert(xhr?.responseJSON?.error?.message ?? '오류가 발생했습니다.'); }
+            });
+        });
+        $(document).on('keydown', '.btn-checkin-restore', function(e){
+            if(e.key === 'Enter' || e.key === ' ' || e.keyCode === 13 || e.keyCode === 32){
+                e.stopPropagation();
+            }
+        });
 
         // 추가 폼: 무료면 페이백을 "없음"으로 고정하고, 페이백을 고르면 계좌 칸을 보인다.
         function syncAddPayback(){

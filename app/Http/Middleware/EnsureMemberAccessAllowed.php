@@ -11,6 +11,7 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * 종료된 행사의 회원 접속 가능 기간(행사 일시 + EventRound::MEMBER_ACCESS_DAYS 일)이 지나면 접속을 막는다.
  * - 이미 로그인해 있던 회원도 다음 요청에서 로그아웃시키고 로그인 화면으로 보낸다.
+ * - 이탈(환불) 처리된 회원도 같은 방식으로 로그아웃시킨다.
  * - 관리자가 "회원으로 로그인"한 세션(admin_impersonating)은 확인용이므로 제한하지 않는다.
  */
 class EnsureMemberAccessAllowed
@@ -21,6 +22,15 @@ class EnsureMemberAccessAllowed
 
         if ($member === null || $request->session()->get('admin_impersonating') === true) {
             return $next($request);
+        }
+
+        // 이미 로그인해 있던 회원이 이탈 처리되면 다음 요청에서 바로 로그아웃시킨다.
+        if ($member->isLeft()) {
+            Auth::guard('web')->logout();
+            $request->session()->regenerate();
+
+            return redirect()->route('member.login')
+                ->with('error', '이탈 처리된 참가자는 입장할 수 없어요. 운영진에게 문의해 주세요.');
         }
 
         $event = $request->attributes->get('member_event') ?? EventRound::find($member->event_id);

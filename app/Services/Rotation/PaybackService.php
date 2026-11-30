@@ -460,6 +460,8 @@ class PaybackService
             'platform'       => $roster?->platform,
             'ticket_no'      => $roster?->ticket_no,
             'checked_in'     => $roster?->checked_in_at !== null,
+            // 이탈(환불) 처리된 사람: 체크인은 남아 있고 번호표가 비워진 상태
+            'is_left'        => $roster !== null && $roster->checked_in_at !== null && $roster->ticket_no === null && $roster->left_snapshot !== null,
             'is_no_show'     => $this->isNoShow($p, $started),
             'payback_rate'   => $p->payback_rate,
             'is_early_bird'  => $p->is_early_bird,

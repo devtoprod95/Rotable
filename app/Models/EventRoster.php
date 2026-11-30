@@ -26,6 +26,8 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property string|null $merit      장점 — 상세페이지 명단 표시용
  * @property int|null    $ticket_no  번호표 숫자(같은 행사·같은 성별 안에서 유일). null=미배정
  * @property int|null    $rotation_table_id 체크인 때 지정한 기준(홈) 테이블 (rotation_tables.id)
+ * @property int|null    $left_member_id    이탈 처리 당시 연결된 회원 (members.id)
+ * @property array|null  $left_snapshot     이탈 처리 직전 상태 (원복용)
  * @property \Illuminate\Support\Carbon|null $checked_in_at
  */
 class EventRoster extends Model
@@ -49,6 +51,8 @@ class EventRoster extends Model
         'pay_type',
         'ticket_no',
         'rotation_table_id',
+        'left_member_id',
+        'left_snapshot',
         'checked_in_at',
     ];
 
@@ -63,6 +67,7 @@ class EventRoster extends Model
             'height'        => 'integer',
             'birth_year'    => 'integer',
             'rotation_table_id' => 'integer',
+            'left_snapshot'     => 'array',
         ];
     }
 

@@ -82,6 +82,8 @@ class RevenueService
                 'ticket_no'      => $r->ticket_no,
                 'pay_type'       => $r->pay_type ?: EventRoster::PAY_NORMAL,
                 'checked_in'     => $r->checked_in_at !== null,
+                // 이탈(환불) 처리된 사람: 체크인은 남아 있고 번호표가 비워진 상태
+                'is_left'        => $r->checked_in_at !== null && $r->ticket_no === null && $r->left_snapshot !== null,
                 'is_no_show'     => $noShow,
                 'missing_price'  => $missing,
                 'gross'          => $gross,

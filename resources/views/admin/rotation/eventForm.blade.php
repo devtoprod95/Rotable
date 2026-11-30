@@ -91,6 +91,8 @@
     .pm-card.is-f .pm-ticket{ background:#d6336c; }
     .pm-ticket small{ font-size:.7rem; font-weight:700; opacity:.85; }
     .pm-ticket b{ font-size:1.25rem; font-weight:800; }
+    .pm-ticket.is-left b{ font-size:.85rem; }
+    .pm-card .pm-ticket.is-left{ background:#fff0f0; color:#c92a2a; border:1px solid #ffc9c9; }
     .pm-who{ flex:1 1 auto; min-width:0; }
     .pm-name{ font-weight:800; font-size:1rem; line-height:1.3; overflow-wrap:anywhere; }
     .pm-info{ margin:.65rem 0 0; padding:.5rem .65rem; background:#f8f9fa; border-radius:10px; }
@@ -525,7 +527,8 @@
                                      data-order="{{ $loop->index }}" data-received="{{ (int) $member->received_votes_count }}" data-cast="{{ (int) $member->cast_votes_count }}" data-login="{{ $member->last_login_at?->timestamp ?? 0 }}">
                                     {{-- ① 번호표 · 라벨 · 플랫폼 · 방문 횟수 --}}
                                     <div class="pm-head">
-                                        <div class="pm-ticket"><small>{{ $isFemale ? '여' : '남' }}</small><b>{{ $member->name }}</b></div>
+                                        @php $isLeftMember = str_starts_with((string) $member->name, '이탈'); @endphp
+                                        <div class="pm-ticket{{ $isLeftMember ? ' is-left' : '' }}"><small>{{ $isFemale ? '여' : '남' }}</small><b>{{ $isLeftMember ? '이탈자' : $member->name }}</b></div>
                                         <div class="pm-who">
                                             <div class="pm-name">{{ $memberLabel }}</div>
                                             <div class="d-flex flex-wrap gap-1 mt-1">
@@ -584,9 +587,11 @@
                                         <button type="button" class="btn btn-outline-azure btn-member-detail" data-member='@json($memberData)'>
                                             <i class="ti ti-id me-1"></i>상세보기 · 수정
                                         </button>
-                                        <button type="button" class="btn btn-outline-orange btn-member-login" data-member-id="{{ $member->id }}">
-                                            <i class="ti ti-login-2 me-1"></i>회원으로 로그인
-                                        </button>
+                                        @unless ($isLeftMember)
+                                            <button type="button" class="btn btn-outline-orange btn-member-login" data-member-id="{{ $member->id }}">
+                                                <i class="ti ti-login-2 me-1"></i>회원으로 로그인
+                                            </button>
+                                        @endunless
                                         @if ($isSuperAdmin && $member->phone)
                                             <a href="{{ route('admin.rotation.history.index', ['phone' => $member->phone]) }}" target="_blank" rel="noopener" class="btn btn-outline-teal">
                                                 <i class="ti ti-history me-1"></i>만남 이력

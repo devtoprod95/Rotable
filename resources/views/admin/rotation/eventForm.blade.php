@@ -500,8 +500,9 @@
                                     if ($isSuperAdmin) {
                                         $memberData['password'] = $member->password;
                                     }
-                                    $memberData['age']           = $member->birth_year ? (now()->year - $member->birth_year + 1) : null;
-                                    $memberData['last_login_at'] = $member->last_login_at?->format('Y-m-d H:i');
+                                    $memberData['age']                = $member->birth_year ? (now()->year - $member->birth_year + 1) : null;
+                                    $memberData['last_login_at']      = $member->last_login_at?->format('Y-m-d H:i');
+                                    $memberData['result_reviewed_at'] = $member->result_reviewed_at?->format('Y-m-d H:i');
                                     // 관리자 표기 라벨(`닉네임(플랫폼)_N호`) — 모달 제목/상세에서 그대로 쓴다.
                                     $memberLabel = $memberLabels[$member->id] ?? ($member->name . '호');
                                     $memberData['label'] = $memberLabel;
@@ -561,6 +562,14 @@
                                             @endif
                                         </dd></div>
                                         <div><dt>접속</dt><dd>마지막 로그인 {{ $member->last_login_at?->format('m/d H:i') ?? '기록 없음' }}</dd></div>
+                                        <div><dt>리뷰</dt><dd>
+                                            @if ($member->result_reviewed_at)
+                                                <span class="badge bg-green-lt"><i class="ti ti-photo-check me-1"></i>첨부 완료</span>
+                                                <span class="text-secondary small ms-1">{{ $member->result_reviewed_at->format('m/d H:i') }}</span>
+                                            @else
+                                                <span class="badge bg-secondary-lt">미첨부</span>
+                                            @endif
+                                        </dd></div>
                                         @if ($isSuperAdmin)
                                             <div><dt>비밀번호</dt><dd><span class="text-red fw-bold font-monospace" style="user-select:all; cursor:text;">{{ $member->password ?? '-' }}</span></dd></div>
                                         @endif

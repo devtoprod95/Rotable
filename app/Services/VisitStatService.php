@@ -114,6 +114,84 @@ class VisitStatService
     }
 
     /**
+     * 방문 횟수 구간에 해당하는 사람(전화번호) 목록. 방문 통계 표의 숫자를 눌렀을 때 보여주는 명단용.
+     *
+     * aggregate() 와 같은 기준(전화번호 단위, 대표 성별 = 가장 최근 방문 레코드, 삭제 회원 포함, created_at 컷오프)으로
+     * 골라야 표의 숫자와 명단 인원이 맞는다.
+     *
+     * @param int         $visitCount 2~5 는 정확히 그 횟수, 6 은 6번 이상
+     * @param string|null $gender     M | F | null(전체)
+     * @return list<array{phone:string, gender:string, count:int, nickname:?string, platform:?string, events:list<array{title:string, date:string}>}>
+     */
+    public function peopleByVisitCount(int $visitCount, ?string $gender = null, ?CarbonInterface $until = null): array
+    {
+        $base = Member::query()->withTrashed();
+        if ($until !== null) {
+            $base->where('members.created_at', '<', $until);
+        }
+
+        $rows = $base
+            ->with('eventRound:id,title,event_time')
+            ->orderBy('members.phone')
+            ->orderBy('members.created_at')
+            ->orderBy('members.id')
+            ->get(['members.id', 'members.event_id', 'members.phone', 'members.gender', 'members.name', 'members.platform', 'members.created_at']);
+
+        /** @var array<string, list<Member>> $byPhone */
+        $byPhone = [];
+        foreach ($rows as $row) {
+            $byPhone[(string) $row->phone][] = $row;
+        }
+
+        // 체크인 명단 닉네임: (행사, 성별, 번호표) → 닉네임. 이탈 회원은 left_member_id 로 잇는다.
+        $nickByKey    = [];
+        $nickByMember = [];
+        EventRoster::query()
+            ->get(['event_id', 'gender', 'ticket_no', 'name', 'left_member_id'])
+            ->each(function (EventRoster $r) use (&$nickByKey, &$nickByMember): void {
+                if ($r->ticket_no !== null) {
+                    $nickByKey[$r->event_id . '|' . $r->gender . '|' . (int) $r->ticket_no] = $r->name;
+                }
+                if ($r->left_member_id !== null) {
+                    $nickByMember[(int) $r->left_member_id] = $r->name;
+                }
+            });
+
+        $out = [];
+        foreach ($byPhone as $phone => $visits) {
+            $count  = count($visits);
+            $latest = $visits[$count - 1];
+
+            $matches = $visitCount >= 6 ? $count >= 6 : $count === $visitCount;
+            if (! $matches || ($gender !== null && $latest->gender !== $gender)) {
+                continue;
+            }
+
+            $nickname = $nickByMember[$latest->id]
+                ?? $nickByKey[$latest->event_id . '|' . $latest->gender . '|' . (int) $latest->name]
+                ?? null;
+
+            $out[] = [
+                'phone'    => (string) $phone,
+                'gender'   => (string) $latest->gender,
+                'count'    => $count,
+                'nickname' => $nickname,
+                'platform' => $latest->platform,
+                // 최근 행사가 위로
+                'events'   => array_values(array_map(fn (Member $m): array => [
+                    'title' => (string) ($m->eventRound?->title ?? '삭제된 행사'),
+                    'date'  => $m->eventRound?->event_time?->format('Y.m.d') ?? '',
+                ], array_reverse($visits))),
+            ];
+        }
+
+        // 방문 많은 순 → 최근 방문 순
+        usort($out, fn (array $a, array $b): int => [$b['count'], $b['events'][0]['date'] ?? ''] <=> [$a['count'], $a['events'][0]['date'] ?? '']);
+
+        return $out;
+    }
+
+    /**
      * 행사 타입별(1:1 소개팅 / 와인파티) 참여 인원 — 행사 수/총/남/여/신청 플랫폼별.
      * (참여 = 회원 레코드 1건, 총 방문 집계와 같은 단위·컷오프. 삭제된 회원도 포함해 재집계해도 같은 값)
      *

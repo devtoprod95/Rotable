@@ -95,31 +95,31 @@
                                     <th class="text-start">전체</th>
                                     <td><span class="badge bg-secondary-lt">{{ number_format($visitSnapshot->total_visits) }}명</span></td>
                                     <td>{{ number_format($visitSnapshot->visit_1) }}명</td>
-                                    <td>{{ number_format($visitSnapshot->visit_2) }}명</td>
-                                    <td>{{ number_format($visitSnapshot->visit_3) }}명</td>
-                                    <td>{{ number_format($visitSnapshot->visit_4) }}명</td>
-                                    <td>{{ number_format($visitSnapshot->visit_5) }}명</td>
-                                    <td><span class="badge bg-orange-lt">{{ number_format($visitSnapshot->visit_6_plus) }}명</span></td>
+                                    <td><button type="button" class="btn btn-link p-0 fw-bold visit-people-btn" data-visit-count="2" @disabled(! $visitSnapshot->visit_2)>{{ number_format($visitSnapshot->visit_2) }}명</button></td>
+                                    <td><button type="button" class="btn btn-link p-0 fw-bold visit-people-btn" data-visit-count="3" @disabled(! $visitSnapshot->visit_3)>{{ number_format($visitSnapshot->visit_3) }}명</button></td>
+                                    <td><button type="button" class="btn btn-link p-0 fw-bold visit-people-btn" data-visit-count="4" @disabled(! $visitSnapshot->visit_4)>{{ number_format($visitSnapshot->visit_4) }}명</button></td>
+                                    <td><button type="button" class="btn btn-link p-0 fw-bold visit-people-btn" data-visit-count="5" @disabled(! $visitSnapshot->visit_5)>{{ number_format($visitSnapshot->visit_5) }}명</button></td>
+                                    <td><button type="button" class="btn btn-link p-0 fw-bold visit-people-btn badge bg-orange-lt text-decoration-none" data-visit-count="6" @disabled(! $visitSnapshot->visit_6_plus)>{{ number_format($visitSnapshot->visit_6_plus) }}명</button></td>
                                 </tr>
                                 <tr>
                                     <th class="text-start"><span class="badge bg-blue-lt">남</span></th>
                                     <td><span class="badge bg-blue-lt">{{ number_format($visitSnapshot->total_male) }}명</span></td>
                                     <td>{{ number_format($visitSnapshot->visit_1_male) }}명</td>
-                                    <td>{{ number_format($visitSnapshot->visit_2_male) }}명</td>
-                                    <td>{{ number_format($visitSnapshot->visit_3_male) }}명</td>
-                                    <td>{{ number_format($visitSnapshot->visit_4_male) }}명</td>
-                                    <td>{{ number_format($visitSnapshot->visit_5_male) }}명</td>
-                                    <td>{{ number_format($visitSnapshot->visit_6_plus_male) }}명</td>
+                                    <td><button type="button" class="btn btn-link p-0 fw-bold visit-people-btn" data-visit-count="2" data-gender="M" @disabled(! $visitSnapshot->visit_2_male)>{{ number_format($visitSnapshot->visit_2_male) }}명</button></td>
+                                    <td><button type="button" class="btn btn-link p-0 fw-bold visit-people-btn" data-visit-count="3" data-gender="M" @disabled(! $visitSnapshot->visit_3_male)>{{ number_format($visitSnapshot->visit_3_male) }}명</button></td>
+                                    <td><button type="button" class="btn btn-link p-0 fw-bold visit-people-btn" data-visit-count="4" data-gender="M" @disabled(! $visitSnapshot->visit_4_male)>{{ number_format($visitSnapshot->visit_4_male) }}명</button></td>
+                                    <td><button type="button" class="btn btn-link p-0 fw-bold visit-people-btn" data-visit-count="5" data-gender="M" @disabled(! $visitSnapshot->visit_5_male)>{{ number_format($visitSnapshot->visit_5_male) }}명</button></td>
+                                    <td><button type="button" class="btn btn-link p-0 fw-bold visit-people-btn" data-visit-count="6" data-gender="M" @disabled(! $visitSnapshot->visit_6_plus_male)>{{ number_format($visitSnapshot->visit_6_plus_male) }}명</button></td>
                                 </tr>
                                 <tr>
                                     <th class="text-start"><span class="badge bg-pink-lt">여</span></th>
                                     <td><span class="badge bg-pink-lt">{{ number_format($visitSnapshot->total_female) }}명</span></td>
                                     <td>{{ number_format($visitSnapshot->visit_1_female) }}명</td>
-                                    <td>{{ number_format($visitSnapshot->visit_2_female) }}명</td>
-                                    <td>{{ number_format($visitSnapshot->visit_3_female) }}명</td>
-                                    <td>{{ number_format($visitSnapshot->visit_4_female) }}명</td>
-                                    <td>{{ number_format($visitSnapshot->visit_5_female) }}명</td>
-                                    <td>{{ number_format($visitSnapshot->visit_6_plus_female) }}명</td>
+                                    <td><button type="button" class="btn btn-link p-0 fw-bold visit-people-btn" data-visit-count="2" data-gender="F" @disabled(! $visitSnapshot->visit_2_female)>{{ number_format($visitSnapshot->visit_2_female) }}명</button></td>
+                                    <td><button type="button" class="btn btn-link p-0 fw-bold visit-people-btn" data-visit-count="3" data-gender="F" @disabled(! $visitSnapshot->visit_3_female)>{{ number_format($visitSnapshot->visit_3_female) }}명</button></td>
+                                    <td><button type="button" class="btn btn-link p-0 fw-bold visit-people-btn" data-visit-count="4" data-gender="F" @disabled(! $visitSnapshot->visit_4_female)>{{ number_format($visitSnapshot->visit_4_female) }}명</button></td>
+                                    <td><button type="button" class="btn btn-link p-0 fw-bold visit-people-btn" data-visit-count="5" data-gender="F" @disabled(! $visitSnapshot->visit_5_female)>{{ number_format($visitSnapshot->visit_5_female) }}명</button></td>
+                                    <td><button type="button" class="btn btn-link p-0 fw-bold visit-people-btn" data-visit-count="6" data-gender="F" @disabled(! $visitSnapshot->visit_6_plus_female)>{{ number_format($visitSnapshot->visit_6_plus_female) }}명</button></td>
                                 </tr>
                             </tbody>
                         </table>
@@ -307,7 +307,82 @@
     @endif
 </div>
 
+{{-- 방문 통계: N번 방문 인원 목록 모달 --}}
+<div class="modal fade" id="visitPeopleModal" tabindex="-1" aria-labelledby="visitPeopleModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable modal-fullscreen-sm-down">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="visitPeopleModalTitle">방문 인원</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="닫기"></button>
+            </div>
+            <div class="modal-body" id="visitPeopleBody"></div>
+        </div>
+    </div>
+</div>
+
 <script>
+    // 방문 통계: "N번 방문" 숫자를 누르면 해당 사람 목록을 모달로 보여준다. (최근 스냅샷과 같은 자정 기준)
+    (function(){
+        var url = "{{ route('admin.rotation.event.visitPeople') }}";
+        var PLATFORM_LABEL = @json(collect(\App\Models\Member::platformOptions())->pluck('label', 'id'));
+        function esc(v){ return $('<div>').text(v == null ? '' : v).html(); }
+        var visitModal = null;
+
+        $(document).on('click', '.visit-people-btn', function(){
+            var n = Number($(this).data('visit-count'));
+            var g = $(this).data('gender') || '';
+            var title = (n >= 6 ? '6번 이상' : n + '번') + ' 방문 · ' + (g === 'M' ? '남' : (g === 'F' ? '여' : '전체'));
+            $('#visitPeopleModalTitle').text(title);
+            $('#visitPeopleBody').html('<div class="text-center text-secondary py-4">불러오는 중...</div>');
+            // 다른 모달과 같은 방식으로 Modal 클래스를 찾는다. (Tabler 번들이면 window.bootstrap 이 없을 수 있음)
+            if(!visitModal){
+                var ModalClass =
+                    (window.tabler && window.tabler.Modal) ||
+                    (window.tabler && window.tabler.bootstrap && window.tabler.bootstrap.Modal) ||
+                    (window.bootstrap && window.bootstrap.Modal) ||
+                    window.Modal;
+                if(!ModalClass){ console.error('Modal 클래스를 찾을 수 없습니다.'); return; }
+                visitModal = new ModalClass(document.getElementById('visitPeopleModal'));
+            }
+            visitModal.show();
+
+            $.ajax({
+                url: url, type: 'GET', data: { visit_count: n, gender: g },
+                success: function(res){
+                    var list = (res && res.people) || [];
+                    if(!list.length){
+                        $('#visitPeopleBody').html('<div class="text-center text-secondary py-4">해당하는 사람이 없어요.</div>');
+                        return;
+                    }
+                    var html = '<div class="text-secondary small mb-2">총 <b>' + list.length + '명</b> · 방문 많은 순</div>'
+                        + '<div class="list-group list-group-flush">'
+                        + list.map(function(p){
+                            var gBadge = p.gender === 'F' ? '<span class="badge bg-pink-lt">여</span>' : '<span class="badge bg-blue-lt">남</span>';
+                            var pf = PLATFORM_LABEL[p.platform] ? '<span class="badge bg-secondary-lt">' + esc(PLATFORM_LABEL[p.platform]) + '</span>' : '';
+                            var events = (p.events || []).map(function(e){
+                                return '<span class="badge bg-light text-dark border fw-normal">' + esc(e.date) + ' ' + esc(e.title) + '</span>';
+                            }).join(' ');
+                            var history = p.history_url
+                                ? '<a href="' + esc(p.history_url) + '" target="_blank" rel="noopener" class="btn btn-sm btn-outline-teal"><i class="ti ti-history me-1"></i>만남 이력</a>' : '';
+                            return '<div class="list-group-item px-0">'
+                                + '<div class="d-flex flex-wrap align-items-center gap-2">'
+                                +   gBadge + '<b>' + esc(p.nickname || '닉네임 없음') + '</b>' + pf
+                                +   '<span class="text-secondary small">' + esc(p.phone) + '</span>'
+                                +   '<span class="badge bg-orange-lt ms-auto">' + p.count + '회</span>' + history
+                                + '</div>'
+                                + '<div class="d-flex flex-wrap gap-1 mt-2">' + events + '</div>'
+                                + '</div>';
+                        }).join('')
+                        + '</div>';
+                    $('#visitPeopleBody').html(html);
+                },
+                error: function(xhr){
+                    $('#visitPeopleBody').html('<div class="text-center text-danger py-4">' + esc(xhr?.responseJSON?.error?.message ?? '불러오지 못했습니다.') + '</div>');
+                }
+            });
+        });
+    })();
+
     $(document).ready(function(){
         var table;
 

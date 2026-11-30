@@ -290,6 +290,9 @@
             basic += gridItem('흡연 여부', smokerBadge(d.is_smoker));
             basic += gridItem('신청 플랫폼', platformBadge(d.platform));
             basic += gridItem('마지막 로그인', d.last_login_at ? esc(d.last_login_at) : '기록 없음');
+            basic += gridItem('리뷰 첨부', d.result_reviewed_at
+                ? '<span class="badge bg-green-lt"><i class="ti ti-photo-check me-1"></i>첨부 완료</span> <span class="text-secondary small">' + esc(d.result_reviewed_at) + '</span>'
+                : '<span class="badge bg-secondary-lt">미첨부</span>');
             $('#memberDetail-basic').html(basic);
 
             // 자기소개

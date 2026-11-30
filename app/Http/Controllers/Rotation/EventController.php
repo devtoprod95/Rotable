@@ -9,6 +9,7 @@ use App\Http\Requests\Admin\Rotation\EventMemberUpdateRequest;
 use App\Http\Requests\Admin\Rotation\EventStoreRequest;
 use App\Http\Requests\Admin\Rotation\EventUpdateRequest;
 use App\Http\Requests\Admin\Rotation\IdsRequest;
+use App\Http\Requests\Admin\Rotation\VisitPeopleRequest;
 use App\Models\EventRound;
 use App\Models\EventVisitSnapshot;
 use App\Models\Member;
@@ -17,6 +18,7 @@ use App\Services\Rotation\EventDevSyncService;
 use App\Services\Rotation\MemberLabelService;
 use App\Services\Rotation\MemberProfileService;
 use App\Services\Rotation\RotationService;
+use App\Services\VisitStatService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -55,6 +57,42 @@ class EventController extends RotationBaseController
             'visitSnapshot' => EventVisitSnapshot::orderByDesc('snapshot_date')->first(),
             // 운영 → 개발 DB 교체 버튼: 최고관리자 + 운영 환경 + DEV_DB_* 설정 시에만 노출
             'canSyncToDev'  => $this->canSyncToDev(),
+        ]);
+    }
+
+    /**
+     * 방문 통계 표의 "N번 방문" 숫자를 눌렀을 때 보여줄 사람 목록. (최근 스냅샷과 같은 자정 기준으로 집계해 숫자가 맞는다)
+     * 전화번호는 최고관리자에게만 전체를 보여주고, 그 외에는 가운데를 가린다.
+     */
+    public function visitPeople(VisitPeopleRequest $request, VisitStatService $visitStatService): JsonResponse
+    {
+        $snapshot = EventVisitSnapshot::orderByDesc('snapshot_date')->first();
+        $until    = $snapshot !== null
+            ? \Illuminate\Support\Carbon::parse($snapshot->snapshot_date)->addDay()->startOfDay()
+            : null;
+
+        $superAdmin = $this->isSuperAdmin();
+        $people     = array_map(function (array $p) use ($superAdmin): array {
+            $digits = preg_replace('/\D/', '', $p['phone']) ?? '';
+            if (! $superAdmin) {
+                $p['phone'] = strlen($digits) >= 8
+                    ? substr($digits, 0, 3) . '-****-' . substr($digits, -4)
+                    : '****';
+            } elseif (strlen($digits) === 11) {
+                $p['history_url'] = route('admin.rotation.history.index', ['phone' => $digits]);
+                $p['phone']       = substr($digits, 0, 3) . '-' . substr($digits, 3, 4) . '-' . substr($digits, 7);
+            }
+
+            return $p;
+        }, $visitStatService->peopleByVisitCount(
+            (int) $request->validated('visit_count'),
+            $request->validated('gender'),
+            $until,
+        ));
+
+        return response()->json([
+            'people' => $people,
+            'total'  => count($people),
         ]);
     }
 
@@ -218,8 +256,9 @@ class EventController extends RotationBaseController
             $data['password'] = $member->password;
         }
         $data['age']           = $member->birth_year ? (now()->year - $member->birth_year + 1) : null;
-        $data['last_login_at'] = $member->last_login_at?->format('Y-m-d H:i');
-        $data['label']         = $this->memberLabelService->label($labelMap, $member->gender, $member->name, $member->platform);
+        $data['last_login_at']      = $member->last_login_at?->format('Y-m-d H:i');
+        $data['result_reviewed_at'] = $member->result_reviewed_at?->format('Y-m-d H:i');
+        $data['label']              = $this->memberLabelService->label($labelMap, $member->gender, $member->name, $member->platform);
 
         return response()->json(['data' => $data]);
     }

@@ -56,6 +56,8 @@ Route::middleware('role')->group(function () {
             Route::prefix('event')->name('event.')->group(function () {
                 Route::get('/', [EventController::class, 'eventIndex'])->name('index');
                 Route::get('/list', [EventController::class, 'eventList'])->name('list');
+                // 방문 통계: 방문 횟수 구간(2~5번, 6번 이상)별 사람 목록 (모달)
+                Route::get('/visit-people', [EventController::class, 'visitPeople'])->name('visitPeople');
                 Route::get('/create', [EventController::class, 'eventCreate'])->name('create');
                 Route::post('/store', [EventController::class, 'eventStore'])->name('store');
                 Route::delete('/delete', [EventController::class, 'eventDelete'])->name('delete');

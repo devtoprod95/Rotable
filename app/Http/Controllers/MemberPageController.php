@@ -694,7 +694,8 @@ class MemberPageController extends Controller
             'partnerGender'     => $oppositeGen,
             // 리뷰 인증 게이트: 행사별 on/off + 내가 이미 인증했는지 여부.
             // (종료(X) + gate ON + 미인증 이면 결과 대신 업로드 화면을 보여준다.)
-            'reviewGateEnabled' => (bool) ($event?->review_gate_enabled ?? false),
+            // 관리자가 "회원으로 로그인"한 확인용 세션은 리뷰 없이 바로 결과를 본다. (회원의 인증 기록은 바꾸지 않는다)
+            'reviewGateEnabled' => (bool) ($event?->review_gate_enabled ?? false) && request()->session()->get('admin_impersonating') !== true,
             'reviewed'          => $me->result_reviewed_at !== null,
         ]);
     }

@@ -290,14 +290,18 @@
          이 블록부터 명단 그리드까지가 한 장(참가자 명단)으로 묶인다. --}}
     <div data-section="roster-intro" style="background:#ede9fe; border:3px solid #a78bfa; border-radius:16px; padding:24px 18px; margin-bottom:29px; text-align:center;">
         <div style="display:inline-block; background:#7c3aed; color:#ffffff; border-radius:999px; padding:6px 22px; font-size:26px; font-weight:900; margin-bottom:14px;">⚡ LIVE 모집 중</div>
-        <div style="font-family:'Jua',sans-serif; font-size:40px; font-weight:400; color:#6d28d9; letter-spacing:0.5px; line-height:1.3;">명단이 적어 보여도 걱정 마세요!</div>
+        <div style="font-family:'Jua',sans-serif; font-size:40px; font-weight:400; color:#6d28d9; letter-spacing:0.5px; line-height:1.3;">명단은 계속 업데이트되고 있어요!</div>
         <div style="font-size:30px; color:#5b21b6; margin-top:14px; line-height:1.7; word-break:keep-all;">
-            지금 이 명단은 <b style="color:#6d28d9; background:linear-gradient(transparent 55%, #ddd6fe 55%); padding:0 4px;">전체의 일부</b>일 뿐이에요.<br>
-            실제 참여 인원은 <b style="color:#be185d; background:linear-gradient(transparent 55%, #fbcfe8 55%); padding:0 4px; font-weight:900;">참여자 명단 보다 많아요.</b>
+            지금 보이는 명단은 <b style="color:#6d28d9; background:linear-gradient(transparent 55%, #ddd6fe 55%); padding:0 4px;">아래 업데이트 시간까지 신청한 분들</b>이에요.
         </div>
         <div style="background:#ffffff; border:2px dashed #a78bfa; border-radius:14px; padding:18px 14px; margin-top:18px; font-size:27px; color:#5b21b6; line-height:1.7; word-break:keep-all;">
-            💜 명단은 <b>신청 현황에 따라 실시간으로 채워지는 중</b>이에요.<br>
-            <span data-updated-at="1" style="font-size:24px; color:#7c3aed;">마지막 업데이트 : {{ now()->format('n월 j일 H:i') }} 기준</span>
+            <span data-updated-at="1" style="display:inline-block; font-size:30px; font-weight:900; color:#ffffff; background:#7c3aed; border-radius:999px; padding:6px 22px; margin-bottom:12px;">마지막 업데이트 : {{ now()->format('n월 j일 H:i') }} 기준</span><br>
+            <span style="font-size:23px; color:#6d28d9; font-weight:700;">※ 아직 <b style="color:#be185d; background:linear-gradient(transparent 60%, #fbcfe8 60%); padding:0 4px;">명단에 반영되지 않은 분</b>이 있을 수 있어요.</span><br>
+            <span style="font-size:23px; color:#6d28d9; font-weight:700;">※ 당일 참여자의 노쇼 및 기타 특이사항으로 <b style="color:#be185d; background:linear-gradient(transparent 60%, #fbcfe8 60%); padding:0 4px;">1~2명 정도 차이</b>가 발생할 수 있어요.</span>
+        </div>
+        <div style="font-size:27px; font-weight:800; color:#5b21b6; margin-top:16px; line-height:1.6; word-break:keep-all;">
+            ✅ 행사는 <b style="background:linear-gradient(transparent 55%, #ddd6fe 55%); padding:0 4px;">최소 4:4(남 4명 · 여 4명) 이상</b>으로 진행돼요.<br>
+            <span style="font-size:23px; color:#6d28d9; font-weight:700;">※ 최소 인원이 모이지 않으면 <b style="color:#be185d; background:linear-gradient(transparent 60%, #fbcfe8 60%); padding:0 4px;">행사가 취소되며 100% 환불</b>돼요.</span>
         </div>
         <div style="font-size:28px; font-weight:800; color:#be185d; margin-top:16px; line-height:1.6; word-break:keep-all;">
             🔥 자리는 <b style="background:linear-gradient(transparent 55%, #fbcfe8 55%); padding:0 4px;">선착순 마감</b>! 망설이면 마감될 수 있어요.<br>

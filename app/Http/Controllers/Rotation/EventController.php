@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Rotation;
 
-use App\Dtos\RotationTableListRequestDto;
 use App\Http\Requests\Admin\Rotation\EventDrinkSaveRequest;
 use App\Http\Requests\Admin\Rotation\EventMemberDrinkServedRequest;
 use App\Http\Requests\Admin\Rotation\EventMemberUpdateRequest;
@@ -286,48 +285,6 @@ class EventController extends RotationBaseController
     public function eventMemberDrinkServed(EventMemberDrinkServedRequest $request, int $id, int $memberId): JsonResponse
     {
         return $this->respond($this->memberProfileService->setDrinkServed($id, $memberId, $request->boolean('served')));
-    }
-
-    /**
-     * 행사 상세의 테이블 목록 (Tabulator ajax).
-     */
-    public function eventTableList(int $id): JsonResponse
-    {
-        $dto = new RotationTableListRequestDto();
-        $dto->bind([
-            'eventId' => (string) $id,
-            'page'    => $this->request->input('page', 1),
-            'size'    => $this->request->input('size', 100),
-            'sort'    => $this->request->input('sort.0', ['field' => 'table_no', 'dir' => 'asc']),
-        ]);
-
-        return response()->json($this->rotationService->tableList($dto));
-    }
-
-    /**
-     * 행사 상세에서 테이블 1개 추가.
-     */
-    public function eventTableAdd(int $id): JsonResponse
-    {
-        // 진행 중에도 남자들의 현재 자리가 유지되도록 로테이션 진행 화면과 같은 로직을 쓴다.
-        return $this->respond(app(\App\Services\Rotation\SeatingService::class)->tableAdd($id), Response::HTTP_INTERNAL_SERVER_ERROR);
-    }
-
-    /**
-     * 행사 상세에서 테이블 삭제.
-     */
-    public function eventTableDelete(IdsRequest $request, int $id): JsonResponse
-    {
-        // 로테이션 진행 화면과 같은 규칙(빈 테이블만 · 진행 중 자리 유지)으로 한 개씩 지운다. 하나라도 막히면 그 이유를 돌려준다.
-        $seating = app(\App\Services\Rotation\SeatingService::class);
-        foreach ((array) $request->validated('ids') as $tableId) {
-            $res = $seating->tableDelete($id, (int) $tableId);
-            if (($res['isSuccess'] ?? false) !== true) {
-                return $this->respond($res);
-            }
-        }
-
-        return $this->respond(helpersSuccessMessage('테이블을 삭제했습니다.'));
     }
 
     /**

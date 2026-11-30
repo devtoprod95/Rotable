@@ -104,7 +104,7 @@ class RosterController extends RotationBaseController
     private function memberTableNosFor(EventRound $event): array
     {
         $out = [];
-        foreach ($event->rotationSeats()->with('table:id,table_no')->get() as $seat) {
+        foreach ($event->rotationSeats()->registered()->with('table:id,table_no')->get() as $seat) {
             $home = $seat->table?->table_no;
             if ($home !== null && $seat->member_id !== null) {
                 $out[$seat->member_id] = (int) $home;
@@ -125,7 +125,8 @@ class RosterController extends RotationBaseController
         $memberDetails = $this->memberDetailsByTicket($id);
 
         // 페이백 정보(비율·금액·입금 상태)를 카드에 함께 보여주려고 한 번에 불러온다.
-        $rosterModels = $this->rosterService->rosterList($id)->load('payback');
+        // 테이블은 기준 좌석(seat)에만 저장하므로 함께 불러온다.
+        $rosterModels = $this->rosterService->rosterList($id)->load(['payback', 'seat:id,event_roster_id,rotation_table_id']);
         // 이탈 처리된 사람은 번호표가 비어 있으므로 보관해 둔 회원 id 로 상세 데이터를 붙인다.
         $leftDetails  = $this->memberDetailsById($id, $rosterModels->pluck('left_member_id')->filter()->map(fn ($v) => (int) $v)->values()->all());
 
@@ -155,7 +156,7 @@ class RosterController extends RotationBaseController
                 'job'               => $r->job,
                 'merit'             => $r->merit,
                 'ticket_no'         => $r->ticket_no,
-                'rotation_table_id' => $r->rotation_table_id !== null ? (int) $r->rotation_table_id : null,
+                'rotation_table_id' => $r->homeTableId(),
                 'left_member_id'    => $r->left_member_id,
                 // 이탈 처리 기록이 있어 원복할 수 있는지
                 'can_restore'       => $r->checked_in_at !== null && $r->ticket_no === null && is_array($r->left_snapshot),
@@ -413,17 +414,5 @@ class RosterController extends RotationBaseController
         }
 
         return $this->respond($this->rosterService->devCheckInAll($id));
-    }
-
-    /**
-     * [데이터 보정] 기존 좌석(rotation_seats)의 테이블을 체크인 명단(event_rosters)에 역동기화한다. (최고관리자 전용)
-     */
-    public function rosterSyncTables(int $id): JsonResponse
-    {
-        if (! $this->isSuperAdmin()) {
-            return $this->forbidden('최고관리자만 사용할 수 있습니다.');
-        }
-
-        return $this->respond($this->rosterService->syncTablesFromSeats($id));
     }
 }

@@ -239,21 +239,21 @@ class MemberAuthController extends Controller
             'inner_preference.*.in'          => '내적 조건 선택이 올바르지 않습니다.',
         ]);
 
-        // 기준(홈) 테이블은 참가자가 고르지 않고, 체크인 때 관리자가 지정한 값(roster)을 따른다.
-        // 번호표(같은 행사·같은 성별)로 지정된 테이블을 찾는다. 지정이 없으면 등록을 막는다.
-        $assignedTableId = app(RosterService::class)->tableForTicket(
+        // 기준(홈) 테이블은 참가자가 고르지 않고, 체크인 때 관리자가 지정해 만든 좌석을 따른다.
+        // 번호표(같은 행사·같은 성별)로 그 좌석을 찾는다. 좌석이 없으면 등록을 막는다.
+        $assignedSeat = app(RosterService::class)->seatForTicket(
             (int) $validated['event_id'],
             (string) $validated['gender'],
             (int) $validated['name'],
         );
-        if ($assignedTableId === null) {
+        if ($assignedSeat === null) {
             return back()->withErrors([
                 'name' => '아직 자리(테이블)가 배정되지 않았어요. 호스트에게 테이블 안내를 받은 뒤 다시 시도해 주세요.',
             ])->withInput();
         }
 
         // 회원과 기준 좌석은 한 트랜잭션으로 만든다. (좌석 생성 실패 시 좌석 없는 회원이 남지 않도록)
-        $member = DB::transaction(function () use ($validated, $drinkRequired, $assignedTableId): Member {
+        $member = DB::transaction(function () use ($validated, $drinkRequired, $assignedSeat): Member {
             $member = Member::create([
                 'event_id'   => $validated['event_id'],
                 'phone'      => $validated['phone'],
@@ -292,14 +292,16 @@ class MemberAuthController extends Controller
                 ),
             ]);
 
-            // 체크인 때 관리자가 지정한 테이블로 기준(홈) 좌석을 생성한다.
-            // 새 좌석 모델은 current_round 공식으로 턴 자리를 계산하므로,
+            // 체크인 때 만들어진 기준(홈) 좌석에 회원을 연결한다. (테이블은 좌석에만 저장한다)
+            // 좌석은 current_round 공식으로 턴 자리를 계산하므로,
             // 로테이션이 이미 시작된(S/V) 뒤 중간 입장이어도 이 좌석이 현재 턴부터 자동 반영된다.
-            RotationSeat::create([
-                'event_id'          => $validated['event_id'],
-                'member_id'         => $member->id,
-                'rotation_table_id' => $assignedTableId,
-            ]);
+            // 동시에 같은 번호표로 두 번 등록되는 경합은 members 의 번호표 유니크와 아래 잠금 재확인으로 막는다.
+            $seat = RotationSeat::whereKey($assignedSeat->id)->lockForUpdate()->first();
+            if ($seat === null || $seat->member_id !== null) {
+                throw ValidationException::withMessages(['name' => '이미 입장등록된 번호표입니다. 번호표를 다시 확인해주세요.']);
+            }
+            $seat->member_id = $member->id;
+            $seat->save();
 
             return $member;
         });

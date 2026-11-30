@@ -407,11 +407,13 @@ class RosterService
                     return helpersFailMessage('이미 입장등록한 번호표라 체크인을 취소할 수 없습니다.');
                 }
 
-                $roster->checked_in_at     = null;
-                $roster->ticket_no         = null;
-                $roster->rotation_table_id = null;  // 테이블 지정도 함께 회수
-                $roster->left_member_id    = null;  // 이탈 기록도 함께 지운다.
+                $roster->checked_in_at  = null;
+                $roster->ticket_no      = null;
+                $roster->left_member_id = null;  // 이탈 기록도 함께 지운다.
                 $roster->save();
+
+                // 테이블 지정(기준 좌석)도 함께 회수한다. (입장등록 전이라 회원이 없는 좌석이다)
+                RotationSeat::where('event_roster_id', $roster->id)->whereNull('member_id')->delete();
 
                 $res                  = helpersSuccessMessage('미도착으로 되돌렸습니다. 번호표를 회수했어요.');
                 $res['checked_in']    = false;
@@ -425,20 +427,18 @@ class RosterService
             $eventId = (int) $roster->event_id;
             $gender  = (string) $roster->gender;
 
-            // 테이블 지정(필수): 같은 행사의 테이블이어야 한다.
+            // 테이블 지정(필수): 같은 행사의 테이블이어야 한다. 이번에 지정하지 않았으면 이전 좌석의 테이블을 쓴다.
             if ($tableId !== null) {
                 $tableError = $this->tableAssignError($roster, $tableId);
                 if ($tableError !== null) {
                     return helpersFailMessage($tableError);
                 }
-
-                $roster->rotation_table_id = $tableId;
             }
-
-            // 체크인하려면 테이블이 반드시 지정되어 있어야 한다. (이번에 지정했거나, 이전에 지정된 값이 있어야 함)
-            if ($roster->rotation_table_id === null) {
+            $tableId ??= $this->homeSeatFor($roster)?->rotation_table_id;
+            if ($tableId === null) {
                 return helpersFailMessage('체크인하려면 앉을 테이블을 지정해 주세요.');
             }
+            $tableId = (int) $tableId;
 
             if ($manualTicket !== null) {
                 // 1순위: 호스트가 직접 입력한 번호
@@ -474,12 +474,15 @@ class RosterService
                 $roster->save();
             }
 
+            // 기준(홈) 좌석 생성/갱신 — 테이블은 좌석에만 저장한다.
+            $this->placeRoster($roster, $tableId);
+
             $kindLabel                = ['manual' => '직접 입력', 'auto' => '자동 배정', 'existing' => '기존 번호 유지'][$assigned];
             $res                      = helpersSuccessMessage("참석 처리했습니다. 번호표 {$roster->ticket_no}번 ({$kindLabel})");
             $res['checked_in']        = true;
             $res['checked_in_at']     = $roster->checked_in_at?->format('Y-m-d H:i');
             $res['ticket_no']         = (int) $roster->ticket_no;
-            $res['rotation_table_id'] = $roster->rotation_table_id !== null ? (int) $roster->rotation_table_id : null;
+            $res['rotation_table_id'] = $tableId;
             $res['assigned']          = $assigned;
 
             return $res;
@@ -488,6 +491,41 @@ class RosterService
         } catch (\Throwable $th) {
             return helpersFailMessage($th->getMessage());
         }
+    }
+
+    /**
+     * 이 명단 행의 기준(홈) 좌석. 명단에 연결된 좌석이 우선이고, 없으면 같은 번호표로 입장등록한 회원의 좌석.
+     */
+    private function homeSeatFor(EventRoster $roster): ?RotationSeat
+    {
+        $seat = RotationSeat::where('event_roster_id', $roster->id)->first();
+        if ($seat !== null || $roster->ticket_no === null) {
+            return $seat;
+        }
+
+        $member = $this->memberByTicket((int) $roster->event_id, (string) $roster->gender, (int) $roster->ticket_no);
+
+        return $member !== null
+            ? RotationSeat::where('event_id', $roster->event_id)->where('member_id', $member->id)->first()
+            : null;
+    }
+
+    /**
+     * 명단 행을 테이블에 앉힌다. (기준 좌석 생성/갱신 — 테이블은 좌석에만 저장한다)
+     * 이미 입장등록한 회원이 있으면 그 회원도 좌석에 연결한다.
+     */
+    private function placeRoster(EventRoster $roster, int $tableId): RotationSeat
+    {
+        $seat = $this->homeSeatFor($roster) ?? new RotationSeat(['event_id' => (int) $roster->event_id]);
+
+        $seat->event_roster_id = $roster->id;
+        if ($seat->member_id === null && $roster->ticket_no !== null) {
+            $seat->member_id = $this->memberByTicket((int) $roster->event_id, (string) $roster->gender, (int) $roster->ticket_no)?->id;
+        }
+        $seat->rotation_table_id = $tableId;
+        $seat->save();
+
+        return $seat;
     }
 
     /**
@@ -507,12 +545,13 @@ class RosterService
 
         $event = EventRound::find($eventId);
         if ($event !== null && $event->isOneToOne()) {
-            $sameGenderTaken = EventRoster::where('event_id', $eventId)
-                ->where('gender', (string) $roster->gender)
+            $ownSeatId       = $this->homeSeatFor($roster)?->id;
+            $sameGenderTaken = RotationSeat::with(['roster:id,gender', 'member:id,gender'])
+                ->where('event_id', $eventId)
                 ->where('rotation_table_id', $tableId)
-                ->where('id', '!=', $roster->id)
-                ->whereNotNull('checked_in_at')
-                ->exists();
+                ->when($ownSeatId !== null, fn ($q) => $q->where('id', '!=', $ownSeatId))
+                ->get()
+                ->contains(fn (RotationSeat $s): bool => $s->personGender() === (string) $roster->gender);
             if ($sameGenderTaken) {
                 return '1:1 소개팅은 테이블당 같은 성별 한 명만 앉을 수 있어요. 다른 테이블을 선택해 주세요.';
             }
@@ -548,13 +587,19 @@ class RosterService
                 $gender  = (string) $roster->gender;
                 $old     = (int) $roster->ticket_no;
 
-                $oldTableId   = $roster->rotation_table_id !== null ? (int) $roster->rotation_table_id : null;
+                $seat         = $this->homeSeatFor($roster);
+                $oldTableId   = $seat !== null ? (int) $seat->rotation_table_id : null;
                 $tableChanged = $tableId !== null && $tableId !== $oldTableId;
 
                 if ($tableChanged) {
                     $tableError = $this->tableAssignError($roster, $tableId);
                     if ($tableError !== null) {
                         return helpersFailMessage($tableError);
+                    }
+                    // 로테이션 진행 중 입장등록한 회원의 기준자리를 옮기면 현재 턴 자리가 즉시 바뀌어 상대가 뒤섞인다. (로테이션 진행 화면과 같은 규칙)
+                    $round = (int) EventRound::whereKey($eventId)->value('current_round');
+                    if ($seat?->member_id !== null && $round > 0) {
+                        return helpersFailMessage("로테이션이 진행 중({$round}턴)이라 입장등록한 회원의 테이블은 옮길 수 없습니다. 먼저 로테이션을 0턴으로 되돌려 주세요.");
                     }
                 }
 
@@ -568,8 +613,7 @@ class RosterService
                     }
 
                     // 번호는 그대로, 테이블만 변경
-                    $roster->rotation_table_id = $tableId;
-                    $roster->save();
+                    $this->placeRoster($roster, $tableId);
 
                     $newTableNo               = RotationTable::whereKey($tableId)->value('table_no');
                     $res                      = helpersSuccessMessage("앉을 테이블을 {$newTableNo}번으로 바꿨습니다.");
@@ -586,9 +630,6 @@ class RosterService
                 $member = $this->memberByTicket($eventId, $gender, $old);
 
                 $roster->ticket_no = $newTicket;
-                if ($tableChanged) {
-                    $roster->rotation_table_id = $tableId;
-                }
                 $roster->save();
 
                 if ($member !== null) {
@@ -596,11 +637,15 @@ class RosterService
                     $member->save();
                 }
 
+                if ($tableChanged) {
+                    $this->placeRoster($roster, $tableId);
+                }
+
                 $res                      = helpersSuccessMessage("번호표를 {$old}번 → {$newTicket}번으로 바꿨습니다."
                     . ($tableChanged ? ' (테이블도 변경)' : '')
                     . ($member ? ' (입장등록한 회원 번호도 함께 변경)' : ''));
                 $res['ticket_no']         = $newTicket;
-                $res['rotation_table_id'] = $roster->rotation_table_id !== null ? (int) $roster->rotation_table_id : null;
+                $res['rotation_table_id'] = $tableChanged ? $tableId : $oldTableId;
 
                 return $res;
             });
@@ -642,10 +687,11 @@ class RosterService
                     throw new PaymentRuleException('체크인(번호표 배정)된 참가자만 이탈 처리할 수 있습니다.');
                 }
 
-                $refundText = '환불 없이';
-                $snapshot   = [
+                $refundText  = '환불 없이';
+                $homeTableId = $this->homeSeatFor($roster)?->rotation_table_id;
+                $snapshot    = [
                     'ticket_no'         => (int) $roster->ticket_no,
-                    'table_id'          => $roster->rotation_table_id !== null ? (int) $roster->rotation_table_id : null,
+                    'table_id'          => $homeTableId !== null ? (int) $homeTableId : null,
                     'refund_rate'       => null,
                     'prev_payback_rate' => null,
                 ];
@@ -678,16 +724,18 @@ class RosterService
 
                 $ticket = (int) $roster->ticket_no;
                 $member = $this->memberByTicket($eventId, (string) $roster->gender, $ticket);
+
+                // 기준 좌석(테이블 지정)을 지운다. 명단에 연결된 좌석 + 회원 좌석 모두.
+                RotationSeat::where('event_roster_id', $roster->id)->delete();
                 if ($member !== null) {
                     RotationSeat::where('event_id', $eventId)->where('member_id', $member->id)->delete();
                     $member->name = $this->leftMemberName($member);
                     $member->save();
                 }
 
-                $roster->ticket_no         = null;
-                $roster->rotation_table_id = null;
-                $roster->left_member_id    = $member?->id;
-                $roster->left_snapshot     = $snapshot;
+                $roster->ticket_no      = null;
+                $roster->left_member_id = $member?->id;
+                $roster->left_snapshot  = $snapshot;
                 $roster->save();
 
                 return helpersSuccessMessage("{$refundText} 이탈 처리했습니다. {$ticket}번 번호표는 다시 쓸 수 있어요.");
@@ -790,26 +838,24 @@ class RosterService
                 }
                 $notes[] = $tableId !== null ? '테이블 복구' : '테이블은 비어 있어 직접 지정 필요';
 
-                // 4) 회원·좌석 복구
+                // 4) 회원 번호표 복구
                 if ($roster->left_member_id !== null) {
                     $member = Member::where('event_id', $eventId)->find($roster->left_member_id);
                     if ($member !== null) {
                         $member->name = (string) $ticket;
                         $member->save();
-                        if ($tableId !== null) {
-                            RotationSeat::updateOrCreate(
-                                ['event_id' => $eventId, 'member_id' => $member->id],
-                                ['rotation_table_id' => (int) $tableId],
-                            );
-                        }
                     }
                 }
 
-                $roster->ticket_no         = $ticket;
-                $roster->rotation_table_id = $tableId !== null ? (int) $tableId : null;
-                $roster->left_member_id    = null;
-                $roster->left_snapshot     = null;
+                $roster->ticket_no      = $ticket;
+                $roster->left_member_id = null;
+                $roster->left_snapshot  = null;
                 $roster->save();
+
+                // 5) 기준 좌석 복구 (입장등록한 회원이면 함께 연결된다)
+                if ($tableId !== null) {
+                    $this->placeRoster($roster, (int) $tableId);
+                }
 
                 return helpersSuccessMessage('이탈 처리를 원복했습니다. (' . implode(' · ', $notes) . ')');
             });
@@ -851,8 +897,8 @@ class RosterService
     }
 
     /**
-     * 체크인 명단(roster) 기준 테이블별 성비.
-     *  - 체크인되어 테이블이 지정된 행만 집계한다. (입장등록 전에도 즉시 반영)
+     * 테이블별 성비 (기준 좌석 기준).
+     *  - 체크인해 테이블이 지정된 사람(입장등록 전 포함)과 입장등록한 회원 모두 센다. 좌석이 유일한 저장소다.
      *  - 모든 테이블을 0부터 포함해 반환한다.
      *
      * @return array<int, array{table_no:int, male:int, female:int, total:int}>
@@ -863,19 +909,15 @@ class RosterService
             ->orderBy('table_no')
             ->get(['id', 'table_no']);
 
-        // 체크인 + 테이블 지정된 roster 를 테이블별 성별로 집계.
-        $rosters = EventRoster::where('event_id', $eventId)
-            ->whereNotNull('checked_in_at')
-            ->whereNotNull('rotation_table_id')
-            ->get(['gender', 'rotation_table_id']);
-
         $byTableId = [];
-        foreach ($rosters as $r) {
-            $tid = (int) $r->rotation_table_id;
-            if (! isset($byTableId[$tid])) { $byTableId[$tid] = ['M' => 0, 'F' => 0]; }
-            if ($r->gender === Member::GENDER_FEMALE) { $byTableId[$tid]['F']++; }
-            else { $byTableId[$tid]['M']++; }
-        }
+        RotationSeat::with(['roster:id,gender', 'member:id,gender'])
+            ->where('event_id', $eventId)
+            ->get()
+            ->each(function (RotationSeat $seat) use (&$byTableId): void {
+                $tid = (int) $seat->rotation_table_id;
+                $byTableId[$tid] ??= ['M' => 0, 'F' => 0];
+                $byTableId[$tid][$seat->personGender() === Member::GENDER_FEMALE ? 'F' : 'M']++;
+            });
 
         return $tables->map(function (RotationTable $t) use ($byTableId) {
             $c = $byTableId[$t->id] ?? ['M' => 0, 'F' => 0];
@@ -943,83 +985,22 @@ class RosterService
     }
 
     /**
-     * 번호표(같은 행사·같은 성별)로 체크인 때 지정된 테이블 id 를 찾는다.
-     *  - 참가자 입장등록 시, 참가자가 고르지 않고 이 값으로 좌석을 자동 생성한다.
+     * 번호표(같은 행사·같은 성별)로 체크인 때 만들어진 기준(홈) 좌석을 찾는다. (아직 회원이 연결되지 않은 좌석)
+     *  - 참가자 입장등록 시, 참가자가 테이블을 고르지 않고 이 좌석에 회원을 연결한다.
      *
-     * @return int|null  지정된 테이블 id. 없으면 null.
+     * @return RotationSeat|null  체크인 때 테이블이 지정되지 않았으면 null.
      */
-    public function tableForTicket(int $eventId, string $gender, int $ticket): ?int
+    public function seatForTicket(int $eventId, string $gender, int $ticket): ?RotationSeat
     {
-        $roster = EventRoster::where('event_id', $eventId)
+        $rosterId = EventRoster::where('event_id', $eventId)
             ->where('gender', $gender)
             ->where('ticket_no', $ticket)
             ->whereNotNull('checked_in_at')
-            ->first(['rotation_table_id']);
+            ->value('id');
 
-        return $roster?->rotation_table_id !== null ? (int) $roster->rotation_table_id : null;
-    }
-
-    /**
-     * [마이그레이션용] 기존 좌석(rotation_seats)의 테이블을 체크인 명단(event_rosters)에 역동기화한다.
-     *
-     * 옵션A 이전에 입장등록한 회원들은 event_rosters.rotation_table_id 가 비어 있다.
-     * 이미 만들어진 rotation_seats(= 실제 좌석)의 테이블을 읽어, 같은 번호표·성별의 roster 행에 채운다.
-     *  - 연결 키: member(gender, name=번호표) ↔ roster(gender, ticket_no)
-     *  - 이미 roster 에 테이블이 있으면 덮어쓰지 않는다. (수동 지정 보존)
-     *
-     * @return array{isSuccess:bool, msg?:string, updated?:int, skipped?:int}
-     */
-    public function syncTablesFromSeats(int $eventId): array
-    {
-        try {
-            // 이 행사의 좌석(회원 성별 + 번호표 + 좌석 테이블번호) 로드.
-            $seats = \App\Models\RotationSeat::with(['member:id,gender,name', 'table:id,table_no'])
-                ->where('event_id', $eventId)
-                ->get();
-
-            if ($seats->isEmpty()) {
-                return helpersFailMessage('동기화할 좌석(입장등록)이 없습니다.');
-            }
-
-            $updated = 0;
-            $skipped = 0;
-
-            DB::transaction(function () use ($eventId, $seats, &$updated, &$skipped): void {
-                foreach ($seats as $seat) {
-                    $gender   = $seat->member?->gender;
-                    $ticketNo = $seat->member?->name; // 번호표는 members.name 에 숫자 문자열로 저장
-                    $tableId  = $seat->rotation_table_id;
-
-                    if ($gender === null || $ticketNo === null || $tableId === null || ! ctype_digit((string) $ticketNo)) {
-                        $skipped++;
-                        continue;
-                    }
-
-                    // 같은 행사·성별·번호표의 roster 를 찾아, 테이블이 비어 있으면 채운다.
-                    $roster = EventRoster::where('event_id', $eventId)
-                        ->where('gender', $gender)
-                        ->where('ticket_no', (int) $ticketNo)
-                        ->first();
-
-                    if ($roster === null || $roster->rotation_table_id !== null) {
-                        $skipped++;
-                        continue;
-                    }
-
-                    $roster->rotation_table_id = (int) $tableId;
-                    $roster->save();
-                    $updated++;
-                }
-            });
-
-            $res            = helpersSuccessMessage("좌석 기준으로 명단 테이블을 동기화했습니다. 반영 {$updated}건, 건너뜀 {$skipped}건");
-            $res['updated'] = $updated;
-            $res['skipped'] = $skipped;
-
-            return $res;
-        } catch (\Throwable $th) {
-            return helpersFailMessage($th->getMessage());
-        }
+        return $rosterId !== null
+            ? RotationSeat::where('event_roster_id', $rosterId)->whereNull('member_id')->first()
+            : null;
     }
 
     /**
@@ -1073,12 +1054,11 @@ class RosterService
             return DB::transaction(function () use ($event, $eventId, $rosters, $tables, $isOne, $notCheckedIn): array {
                 // 이미 어떤 성별이 앉은 테이블 집합 (1:1 제약 판정용). [table_id => ['M'=>bool,'F'=>bool]]
                 $occupied = [];
-                \App\Models\RotationSeat::with('member:id,gender')
+                RotationSeat::with(['roster:id,gender', 'member:id,gender'])
                     ->where('event_id', $eventId)
                     ->get()
-                    ->each(function ($seat) use (&$occupied): void {
-                        $g = $seat->member?->gender;
-                        $occupied[$seat->rotation_table_id][$g] = true;
+                    ->each(function (RotationSeat $seat) use (&$occupied): void {
+                        $occupied[$seat->rotation_table_id][$seat->personGender()] = true;
                     });
 
                 // 성별별 라운드로빈 커서 (와인파티 균등 배치용)
@@ -1108,12 +1088,10 @@ class RosterService
                     }
 
                     // 배치할 테이블 선택:
-                    //  1순위) 체크인 때 관리자가 지정한 테이블(roster.rotation_table_id) — 실제 입장등록과 동일.
-                    //  2순위) 과거 데이터 등으로 지정이 없으면 라운드로빈/1:1 규칙으로 폴백.
-                    $table = null;
-                    if ($roster->rotation_table_id !== null) {
-                        $table = $tables->firstWhere('id', (int) $roster->rotation_table_id);
-                    }
+                    //  1순위) 체크인 때 만들어진 기준 좌석 — 실제 입장등록과 동일하게 그 좌석에 회원을 연결한다.
+                    //  2순위) 좌석이 없으면 라운드로빈/1:1 규칙으로 폴백해 좌석을 새로 만든다.
+                    $seat  = RotationSeat::where('event_roster_id', $roster->id)->whereNull('member_id')->first();
+                    $table = $seat !== null ? $tables->firstWhere('id', (int) $seat->rotation_table_id) : null;
                     if ($table === null) {
                         $table = $this->pickTableForSeed($tables, $gender, $isOne, $occupied, $cursor);
                     }
@@ -1140,11 +1118,10 @@ class RosterService
                         'event_drink_id' => $isOne && $drinkIds !== [] ? $drinkIds[array_rand($drinkIds)] : null,
                     ]);
 
-                    \App\Models\RotationSeat::create([
-                        'event_id'          => $eventId,
-                        'member_id'         => $member->id,
-                        'rotation_table_id' => $table->id,
-                    ]);
+                    RotationSeat::updateOrCreate(
+                        ['event_roster_id' => $roster->id],
+                        ['event_id' => $eventId, 'member_id' => $member->id, 'rotation_table_id' => $table->id],
+                    );
 
                     // 실제 입장등록과 동일하게, 음료를 골랐다면 관리자 로테이션 진행 화면에 실시간으로 알린다.
                     if ($member->event_drink_id !== null) {
@@ -1283,14 +1260,13 @@ class RosterService
                 foreach ($tables as $t) {
                     $counts[$t->id] = [Member::GENDER_MALE => 0, Member::GENDER_FEMALE => 0];
                 }
-                EventRoster::where('event_id', $eventId)
-                    ->whereNotNull('checked_in_at')
-                    ->whereNotNull('rotation_table_id')
-                    ->get(['gender', 'rotation_table_id'])
-                    ->each(function (EventRoster $r) use (&$counts): void {
-                        $g = $r->gender === Member::GENDER_FEMALE ? Member::GENDER_FEMALE : Member::GENDER_MALE;
-                        if (isset($counts[$r->rotation_table_id])) {
-                            $counts[$r->rotation_table_id][$g]++;
+                RotationSeat::with(['roster:id,gender', 'member:id,gender'])
+                    ->where('event_id', $eventId)
+                    ->get()
+                    ->each(function (RotationSeat $seat) use (&$counts): void {
+                        $g = $seat->personGender() === Member::GENDER_FEMALE ? Member::GENDER_FEMALE : Member::GENDER_MALE;
+                        if (isset($counts[$seat->rotation_table_id])) {
+                            $counts[$seat->rotation_table_id][$g]++;
                         }
                     });
 
@@ -1336,9 +1312,9 @@ class RosterService
                     if ($roster->ticket_no === null) {
                         $roster->ticket_no = $this->nextTicketNo($eventId, $gender);
                     }
-                    $roster->rotation_table_id = $tableId;
-                    $roster->checked_in_at     = now();
+                    $roster->checked_in_at = now();
                     $roster->save();
+                    $this->placeRoster($roster, (int) $tableId);
 
                     $counts[$tableId][$gender]++;
                     $checked++;

@@ -41,7 +41,7 @@
 | `EventRound` | `event_rounds` | 행사(회차). 상태: 대기(P) → 진행(S) → 투표중(V) → 종료(X) |
 | `Member` | `members` | 회차에 입장/등록한 참가자. 성별·출생연도·직업·키·MBTI 등 프로필 |
 | `RotationTable` | `rotation_tables` | 행사의 테이블(자리). 테이블 번호 보유 |
-| `RotationSeat` | `rotation_seats` | 회원의 기준(홈) 자리. 회원당 1행(여자=고정석, 남자=1턴 출발석). 턴별 자리는 저장하지 않고 `event_rounds.current_round` 로 계산 |
+| `RotationSeat` | `rotation_seats` | 기준(홈) 자리 — 테이블 정보의 유일한 저장소. 체크인하면 생기고(`event_roster_id`), 입장등록하면 회원(`member_id`)이 연결된다. 여자=고정석, 남자=1턴 출발석. 턴별 자리는 저장하지 않고 `event_rounds.current_round` 로 계산 |
 | `Vote` | `event_votes` | 비밀 투표(지목). 한 회원당 최대 3명 선택 |
 | `Message` | `messages` | 참가자 간 메시지 |
 | `AdminRequest` | `admin_requests` | 회원이 관리자에게 보낸 요청 |

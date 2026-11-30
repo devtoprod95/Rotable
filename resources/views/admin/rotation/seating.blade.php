@@ -714,7 +714,7 @@
 
         function renderTableTools(tables){
             let total = tables.length;
-            let empty = tables.filter(function(t){ return t.members.length === 0; }).length;
+            let empty = tables.filter(function(t){ return t.members.length === 0 && !Number(t.pending || 0); }).length;
             $('#tableToolsSummary').html(
                 '<i class="ti ti-armchair text-primary"></i><span>테이블 ' + total + '개</span>'
                 + (empty ? '<span class="badge bg-secondary-lt">빈 테이블 ' + empty + '개</span>' : '')
@@ -879,7 +879,9 @@
                                 + `<span class="badge bg-pink-lt ms-1">여 ${femaleN}</span>`;
 
                 // 테이블 삭제 버튼: 빈 테이블 카드 헤더에 바로 보인다. (현재 턴을 볼 때만 · 종료된 행사 불가)
-                let isEmptyTable = t.members.length === 0;
+                // 입장등록 전(체크인만 한) 사람도 자리를 차지하므로 빈 테이블이 아니다.
+                let pendingN     = Number(t.pending || 0);
+                let isEmptyTable = t.members.length === 0 && pendingN === 0;
                 let tableDelBtn  = (!isClosed && isEmptyTable && isLatestView())
                     ? `<button type="button" class="btn btn-sm btn-danger ms-2 flex-shrink-0 btn-table-delete"
                                data-table-id="${t.id}" data-table-no="${t.table_no}" title="빈 테이블 삭제" aria-label="${t.table_no}번 테이블 삭제"><i class="ti ti-trash me-1"></i>삭제</button>`
@@ -891,6 +893,7 @@
                             <div class="card-header py-2 d-flex align-items-center flex-wrap gap-1">
                                 <span class="seat-table-no">${t.table_no}번 테이블</span>
                                 ${isEmptyTable ? '<span class="badge bg-secondary-lt ms-1">빈 테이블</span>' : `<span class="text-muted ms-1">${t.members.length}명</span>`}
+                                ${pendingN ? `<span class="badge bg-yellow-lt ms-1" title="체크인했지만 아직 입장등록하지 않은 사람">입장등록 전 ${pendingN}명</span>` : ''}
                                 <span class="ms-auto">${ratioBadges}</span>
                                 ${tableDelBtn}
                             </div>

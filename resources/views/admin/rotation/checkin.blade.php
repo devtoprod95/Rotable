@@ -332,12 +332,6 @@
                             <i class="ti ti-flask me-1"></i><span>더미 입장등록</span>
                         </button>
                     @endif
-                    @if (! empty($devMode))
-                        <button type="button" class="btn btn-outline-azure" id="checkinSyncTablesBtn"
-                                title="이미 입장등록된 좌석(테이블)을 체크인 명단에 역동기화합니다 (기존 데이터 보정용)">
-                            <i class="ti ti-refresh-dot me-1"></i><span>기존 테이블 동기화</span>
-                        </button>
-                    @endif
                 </div>
             </div>
         </div>
@@ -358,7 +352,6 @@
         var devSeedUrl = "{{ route('admin.rotation.event.rosters.devSeed', ['id' => $event->id]) }}";
         var devRosterUrl = "{{ route('admin.rotation.event.rosters.devSeedRosters', ['id' => $event->id]) }}";
         var devCheckInUrl = "{{ route('admin.rotation.event.rosters.devCheckIn', ['id' => $event->id]) }}";
-        var syncTablesUrl = "{{ route('admin.rotation.event.rosters.syncTables', ['id' => $event->id]) }}";
 
         // 체크인 명단 추가 영역: 기본은 펼침. 사용자가 접으면 그 상태를 기억해 새로고침 후에도 접어 둔다.
         (function(){
@@ -930,38 +923,6 @@
                 error: function(xhr){ showError(xhr, '더미 체크인에 실패했습니다.'); }
             }).always(function(){
                 $btn.prop('disabled', false).html(original);
-            });
-        });
-
-        // [기존 데이터 보정] 좌석(rotation_seats) 테이블을 체크인 명단(event_rosters)에 역동기화
-        $('#checkinSyncTablesBtn').on('click', async function(){
-            var ok = await Swal.fire({
-                icon: 'question',
-                title: '기존 테이블 동기화',
-                html: '이미 <b>입장등록된 좌석</b>의 테이블 번호를<br>체크인 명단에 채워 넣을까요?'
-                    + '<div class="text-secondary small mt-1">명단에 이미 테이블이 지정된 경우는 건너뜁니다.</div>',
-                showCancelButton: true, reverseButtons: true,
-                confirmButtonText: '동기화', cancelButtonText: '취소',
-                confirmButtonColor: '#3085d6', cancelButtonColor: '#d33'
-            });
-            if(!ok.isConfirmed){ return; }
-
-            var $btn = $(this);
-            $btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>');
-            $.ajax({
-                url: syncTablesUrl, type: 'POST',
-                success: function(res){
-                    Swal.fire({
-                        icon: 'success',
-                        title: '동기화 완료',
-                        html: '반영 <b>' + (res?.updated ?? 0) + '건</b>, 건너뜀 ' + (res?.skipped ?? 0) + '건',
-                        confirmButtonText: '확인', confirmButtonColor: '#3085d6'
-                    });
-                    load();
-                },
-                error: function(xhr){ showError(xhr, '테이블 동기화에 실패했습니다.'); }
-            }).always(function(){
-                $btn.prop('disabled', false).html('<i class="ti ti-refresh-dot me-1"></i><span>기존 테이블 동기화</span>');
             });
         });
 

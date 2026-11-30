@@ -226,23 +226,18 @@ class MemberProfileService
             }
         }
 
-        // 1:1 소개팅: 테이블당 같은 성별 1명
+        // 1:1 소개팅: 테이블당 같은 성별 1명 (테이블은 기준 좌석에만 저장한다)
         if ($genderChanged && EventRound::whereKey($eventId)->value('type') === EventRound::TYPE_ONE) {
-            $tableId = RotationSeat::where('event_id', $eventId)->where('member_id', $member->id)->value('rotation_table_id')
-                ?? $roster?->rotation_table_id;
-            if ($tableId !== null) {
-                $seatTaken = RotationSeat::where('event_id', $eventId)
-                    ->where('rotation_table_id', $tableId)
-                    ->where('member_id', '!=', $member->id)
-                    ->whereHas('member', fn ($q) => $q->where('gender', $newGender))
-                    ->exists();
-                $rosterSeatTaken = EventRoster::where('event_id', $eventId)
-                    ->where('rotation_table_id', $tableId)
-                    ->where('gender', $newGender)
-                    ->whereNotNull('checked_in_at')
-                    ->when($roster !== null, fn ($q) => $q->where('id', '!=', $roster->id))
-                    ->exists();
-                if ($seatTaken || $rosterSeatTaken) {
+            $ownSeat = RotationSeat::where('event_id', $eventId)->where('member_id', $member->id)->first()
+                ?? ($roster !== null ? RotationSeat::where('event_roster_id', $roster->id)->first() : null);
+            if ($ownSeat !== null) {
+                $seatTaken = RotationSeat::with(['roster:id,gender', 'member:id,gender'])
+                    ->where('event_id', $eventId)
+                    ->where('rotation_table_id', $ownSeat->rotation_table_id)
+                    ->where('id', '!=', $ownSeat->id)
+                    ->get()
+                    ->contains(fn (RotationSeat $s): bool => $s->personGender() === $newGender);
+                if ($seatTaken) {
                     throw new \RuntimeException('1:1 소개팅은 테이블당 같은 성별 한 명만 앉을 수 있어요. 그 테이블에 이미 같은 성별이 있어 성별을 바꿀 수 없습니다. (테이블을 먼저 바꿔 주세요)');
                 }
             }

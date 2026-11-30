@@ -379,8 +379,10 @@ class Member extends Authenticatable
         $tableNos = array_map('intval', $tableNos);
 
         // 같은 행사의 모든 기준 좌석을 현재 턴 공식으로 돌려, 내 테이블에 앉는 인원을 센다.
+        // 입장등록한 회원의 좌석만 센다. (체크인만 한 사람은 아직 앱에 들어오지 않았다)
         $seats = RotationSeat::query()
             ->with(['member:id,gender', 'table:id,table_no'])
+            ->registered()
             ->where('event_id', $this->event_id)
             ->get();
 

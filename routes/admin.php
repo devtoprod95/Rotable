@@ -69,9 +69,6 @@ Route::middleware('role')->group(function () {
                 Route::put('/{id}', [EventController::class, 'eventUpdate'])->whereNumber('id')->name('update');
                 // 음료 선택지 설정 (1:1 소개팅)
                 Route::put('/{id}/drinks', [EventController::class, 'eventDrinkSave'])->whereNumber('id')->name('drinks.save');
-                Route::get('/{id}/tables', [EventController::class, 'eventTableList'])->whereNumber('id')->name('tables');
-                Route::post('/{id}/tables', [EventController::class, 'eventTableAdd'])->whereNumber('id')->name('tables.add');
-                Route::delete('/{id}/tables', [EventController::class, 'eventTableDelete'])->whereNumber('id')->name('tables.delete');
                 Route::get('/{id}/messages/list', [EventMessageController::class, 'eventMessageList'])->whereNumber('id')->name('messages.list');
                 Route::get('/{id}/messages/recipients', [EventMessageController::class, 'eventMessageRecipients'])->whereNumber('id')->name('messages.recipients');
                 Route::post('/{id}/messages/send', [EventMessageController::class, 'eventMessageSend'])->whereNumber('id')->name('messages.send');
@@ -92,8 +89,6 @@ Route::middleware('role')->group(function () {
                 // [개발용] 더미 체크인 명단 추가 / 미도착 전체 더미 체크인 (최고관리자 전용 · 운영 환경에선 컨트롤러가 거부)
                 Route::post('/{id}/rosters/dev-seed-rosters', [RosterController::class, 'rosterDevSeedRosters'])->whereNumber('id')->middleware('superAdmin')->name('rosters.devSeedRosters');
                 Route::post('/{id}/rosters/dev-check-in', [RosterController::class, 'rosterDevCheckIn'])->whereNumber('id')->middleware('superAdmin')->name('rosters.devCheckIn');
-                // [운영/마이그레이션용] 기존 좌석(rotation_seats) 테이블을 체크인 명단(event_rosters)에 역동기화 (최고관리자 전용)
-                Route::post('/{id}/rosters/sync-tables', [RosterController::class, 'rosterSyncTables'])->whereNumber('id')->middleware('superAdmin')->name('rosters.syncTables');
                 Route::get('/{id}/matches/list', [MatchController::class, 'eventMatchList'])->whereNumber('id')->name('matches.list');
                 // 페이백 관리 — 페이백(100%/80%) 대상 · 계좌 · 입금 처리. 참가비·할인율은 행사 정보에서 설정, 노쇼는 체크인 명단 기준
                 Route::get('/{id}/payback', [PaybackController::class, 'paybackIndex'])->whereNumber('id')->name('payback');

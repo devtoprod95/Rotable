@@ -25,7 +25,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property string|null $job        직업 — 상세페이지 명단 자동 채움용
  * @property string|null $merit      장점 — 상세페이지 명단 표시용
  * @property int|null    $ticket_no  번호표 숫자(같은 행사·같은 성별 안에서 유일). null=미배정
- * @property int|null    $rotation_table_id 체크인 때 지정한 기준(홈) 테이블 (rotation_tables.id)
+ * @property-read RotationSeat|null $seat  기준(홈) 좌석 — 테이블은 여기에만 저장한다 (체크인 시 생성)
  * @property int|null    $left_member_id    이탈 처리 당시 연결된 회원 (members.id)
  * @property array|null  $left_snapshot     이탈 처리 직전 상태 (원복용)
  * @property \Illuminate\Support\Carbon|null $checked_in_at
@@ -50,7 +50,6 @@ class EventRoster extends Model
         'platform',
         'pay_type',
         'ticket_no',
-        'rotation_table_id',
         'left_member_id',
         'left_snapshot',
         'checked_in_at',
@@ -66,8 +65,7 @@ class EventRoster extends Model
             'ticket_no'     => 'integer',
             'height'        => 'integer',
             'birth_year'    => 'integer',
-            'rotation_table_id' => 'integer',
-            'left_snapshot'     => 'array',
+            'left_snapshot' => 'array',
         ];
     }
 
@@ -82,13 +80,23 @@ class EventRoster extends Model
     }
 
     /**
-     * 체크인 때 지정한 기준(홈) 테이블.
+     * 기준(홈) 좌석. 체크인하면 생기고, 입장등록하면 회원이 연결된다. 테이블은 이 좌석에만 저장한다.
      *
-     * @return BelongsTo<RotationTable, EventRoster>
+     * @return HasOne<RotationSeat>
      */
-    public function rotationTable(): BelongsTo
+    public function seat(): HasOne
     {
-        return $this->belongsTo(RotationTable::class, 'rotation_table_id');
+        return $this->hasOne(RotationSeat::class, 'event_roster_id');
+    }
+
+    /**
+     * 기준(홈) 테이블 id. 좌석이 없으면 null. (seat 관계를 미리 불러 두면 쿼리 없이 읽는다)
+     */
+    public function homeTableId(): ?int
+    {
+        $id = $this->seat?->rotation_table_id;
+
+        return $id !== null ? (int) $id : null;
     }
 
     /**

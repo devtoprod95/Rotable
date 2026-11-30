@@ -83,8 +83,10 @@ class MemberPageController extends Controller
 
         // 이 행사의 기준(홈) 좌석 전부. (턴별 자리는 공식으로 계산)
         /** @var \Illuminate\Database\Eloquent\Collection<int, RotationSeat> $seats */
+        // 입장등록한 회원의 좌석만. (체크인만 한 사람의 좌석은 아직 회원이 없다)
         $seats = RotationSeat::query()
             ->with(['member', 'table'])
+            ->registered()
             ->where('event_id', $me->event_id)
             ->get();
 
@@ -295,6 +297,7 @@ class MemberPageController extends Controller
         /** @var \Illuminate\Database\Eloquent\Collection<int, RotationSeat> $seats */
         $seats = RotationSeat::query()
             ->with(['member:id,gender', 'table:id,table_no'])
+            ->registered()
             ->where('event_id', $eventId)
             ->get();
 

@@ -2,7 +2,6 @@
 
 namespace App\Services\Rotation;
 
-use App\Dtos\RotationTableListRequestDto;
 use App\Models\EventDrink;
 use App\Models\EventPayback;
 use App\Models\EventRound;
@@ -350,27 +349,6 @@ class RotationService
         return $event;
     }
 
-    /**
-     * 특정 행사에 테이블 1개 추가 (다음 번호).
-     */
-    public function tableAdd(int $eventId): array
-    {
-        $returnMsg = $this->returnMsg;
-
-        try {
-            DB::transaction(function () use ($eventId) {
-                $maxNo = (int) RotationTable::where('event_id', $eventId)->max('table_no');
-                RotationTable::create(['event_id' => $eventId, 'table_no' => $maxNo + 1]);
-            });
-
-            $returnMsg = helpersSuccessMessage('테이블을 추가했습니다.');
-        } catch (\Throwable $th) {
-            $returnMsg = helpersFailMessage($th->getMessage());
-        }
-
-        return $returnMsg;
-    }
-
     /* ======================================================================
      | 메시지 (누가 누구에게 보냈는지)
      * ==================================================================== */
@@ -525,45 +503,4 @@ class RotationService
 
         return $returnMsg;
     }
-
-    public function tableList(RotationTableListRequestDto $dto): LengthAwarePaginator
-    {
-        $query = RotationTable::query()->with('eventRound');
-
-        if (!empty($dto->eventId)) {
-            $query->where('event_id', $dto->eventId);
-        }
-        if (!empty($dto->searchText)) {
-            $query->where('table_no', 'like', '%' . $dto->searchText . '%');
-        }
-        if (!empty($dto->sort)) {
-            $query->orderBy($dto->sort['field'], $dto->sort['dir']);
-        }
-
-        return $query->paginate($dto->size, ['*'], 'page', $dto->page);
-    }
-
-    public function tableDelete(array $ids): array
-    {
-        $returnMsg = $this->returnMsg;
-
-        try {
-            $objs = RotationTable::whereIn('id', $ids)->get();
-            if ($objs->isEmpty()) {
-                throw new Exception('테이블을 찾을 수 없습니다.');
-            }
-
-            foreach ($objs as $obj) {
-                $obj->delete();
-            }
-
-            $returnMsg = helpersSuccessMessage();
-        } catch (\Throwable $th) {
-            $returnMsg = helpersFailMessage($th->getMessage());
-        }
-
-        return $returnMsg;
-    }
-
-
 }

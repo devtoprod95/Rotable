@@ -35,9 +35,10 @@ class DetailPageService
     public function rosterSourceEvents(int $limit = 30): array
     {
         $events = EventRound::query()
+            // 이탈(환불) 처리된 사람은 인원 수에서도 뺀다. (명단 불러오기와 같은 기준)
             ->withCount([
-                'rosters as roster_total',
-                'rosters as roster_filled' => fn ($q) => $q->where(function ($w) {
+                'rosters as roster_total'  => fn ($q) => $q->notLeft(),
+                'rosters as roster_filled' => fn ($q) => $q->notLeft()->where(function ($w) {
                     $w->whereNotNull('height')->orWhereNotNull('birth_year')->orWhereNotNull('job');
                 }),
             ])
@@ -67,8 +68,10 @@ class DetailPageService
             return null;
         }
 
+        // 이탈(환불) 처리된 사람은 체크인 여부와 상관없이 상세페이지 인원 데이터에서 뺀다. (원복하면 번호표가 돌아와 다시 포함)
         $rosters = EventRoster::where('event_id', $eventId)
-            ->when($onlyCheckedIn, fn ($q) => $q->whereNotNull('checked_in_at')->whereNull('left_snapshot')) // 이탈(환불) 처리된 사람은 참석 명단에서 뺀다
+            ->notLeft()
+            ->when($onlyCheckedIn, fn ($q) => $q->whereNotNull('checked_in_at'))
             ->orderByRaw('ticket_no is null')
             ->orderBy('ticket_no')
             ->orderBy('id')
@@ -201,9 +204,10 @@ class DetailPageService
         $events = EventRound::query()
             ->where('status', '!=', EventRound::STATUS_PENDING)
             ->where('event_time', '<=', now())
+            // 이탈(환불) 처리된 회원(번호표가 "이탈..." 로 바뀐 회원)은 참여 인원에서 뺀다.
             ->withCount([
-                'members as male_count'   => fn ($q) => $q->where('gender', Member::GENDER_MALE),
-                'members as female_count' => fn ($q) => $q->where('gender', Member::GENDER_FEMALE),
+                'members as male_count'   => fn ($q) => $q->where('gender', Member::GENDER_MALE)->where('name', 'not like', '이탈%'),
+                'members as female_count' => fn ($q) => $q->where('gender', Member::GENDER_FEMALE)->where('name', 'not like', '이탈%'),
             ])
             ->orderByDesc('event_time')
             ->orderByDesc('id')

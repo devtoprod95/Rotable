@@ -171,6 +171,10 @@
                             <button type="button" class="btn btn-outline-secondary btn-sm d-none" id="rotateBackBtn">
                                 <i class="ti ti-arrow-back-up me-1"></i>이전 턴으로 되돌리기
                             </button>
+                            {{-- 시작 전(0턴)으로 바로 되돌리기. 2턴 이상 진행했을 때만 노출 (1턴이면 '이전 턴으로'와 같다) --}}
+                            <button type="button" class="btn btn-outline-danger btn-sm d-none" id="rotateResetBtn">
+                                <i class="ti ti-player-skip-back me-1"></i>시작 전으로 되돌리기
+                            </button>
                             {{-- 종료 되돌리기 (실수로 매칭을 종료했을 때). 종료(X) 상태에서만 노출 --}}
                             <button type="button" class="btn btn-outline-dark btn-sm d-none" id="reopenBtn">
                                 <i class="ti ti-lock-open me-1"></i>종료 되돌리기
@@ -227,6 +231,7 @@
         const deleteUrl  = "{{ route('admin.rotation.seating.delete') }}";
         const rotateUrl  = "{{ route('admin.rotation.seating.rotate') }}";
         const rotateBackUrl = "{{ route('admin.rotation.seating.rotateBack') }}";
+        const rotateResetUrl = "{{ route('admin.rotation.seating.rotateReset') }}";
         const rotationLimitUrl = "{{ route('admin.rotation.seating.rotationLimit') }}";
         const autoArrangeUrl   = "{{ route('admin.rotation.seating.autoArrange') }}";
         const tableDeleteUrl   = "{{ route('admin.rotation.seating.tableDelete') }}";
@@ -390,6 +395,7 @@
             syncVoteProgress(meta);
             let $rotate = $('#rotateBtn').addClass('d-none');
             let $rotateBack = $('#rotateBackBtn').addClass('d-none');
+            let $rotateReset = $('#rotateResetBtn').addClass('d-none');
             let $finish = $('#finishBtn').addClass('d-none');
             let $closeVoting = $('#closeVotingBtn').addClass('d-none');
             let $closed = $('#closedBtn').addClass('d-none');
@@ -497,6 +503,9 @@
             // (투표중/종료는 위에서 이미 return 되므로 여기까지 오지 않는다)
             if(currentRound >= 1){
                 $rotateBack.removeClass('d-none');
+            }
+            if(currentRound >= 2){
+                $rotateReset.removeClass('d-none');
             }
         }
 
@@ -929,6 +938,24 @@
 
             $.ajax({
                 url: rotateBackUrl,
+                type: 'POST',
+                data: { event_id: $('#eventSelect').val() },
+                success: function(res){
+                    applyStatusFromResponse(res);
+                    viewRound = null;
+                    $.when(loadData()).always(function(){ alert(res?.msg); });
+                },
+                error: function(xhr){ alert(xhr?.responseJSON?.error?.message ?? '오류가 발생했습니다.'); }
+            });
+        });
+
+        // 시작 전으로 되돌리기: 현재 턴을 바로 0턴(대기)으로. 좌석·메시지·투표는 그대로 남는다.
+        $('#rotateResetBtn').on('click', async function(){
+            if(!(await salert({html: '로테이션을 <b>시작 전(0턴)으로 바로 되돌리시겠습니까?</b><br>'
+                + '<small class="text-secondary">현재 ' + currentRound + '턴 → 0턴. 자리 배정·메시지·투표는 그대로 남고, 로테이션 횟수는 초기화됩니다.</small>'}))) return;
+
+            $.ajax({
+                url: rotateResetUrl,
                 type: 'POST',
                 data: { event_id: $('#eventSelect').val() },
                 success: function(res){

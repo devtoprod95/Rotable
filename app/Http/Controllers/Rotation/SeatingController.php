@@ -156,6 +156,14 @@ class SeatingController extends RotationBaseController
     }
 
     /**
+     * 시작 전으로 되돌리기: 현재 턴을 바로 0턴(대기)으로. (좌석·메시지·투표는 그대로 둔다)
+     */
+    public function seatingRotateReset(SeatingEventRequest $request): JsonResponse
+    {
+        return $this->respond($this->seatingService->rotateBack($this->eventId($request), true), Response::HTTP_INTERNAL_SERVER_ERROR);
+    }
+
+    /**
      * 매칭(투표) 시작: 진행(S) → 매칭중(V). (와인파티)
      */
     public function seatingFinish(SeatingEventRequest $request): JsonResponse

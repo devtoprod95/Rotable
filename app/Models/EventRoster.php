@@ -122,6 +122,25 @@ class EventRoster extends Model
     }
 
     /**
+     * 이탈(환불) 처리 여부. 체크인은 남아 있는데 번호표가 비워진 상태로 판단한다.
+     * (체크인하면 번호표가 반드시 배정되고, 체크인 취소 시에는 체크인 시각도 함께 지워지므로 이 조합은 이탈뿐이다)
+     */
+    public function isLeft(): bool
+    {
+        return $this->checked_in_at !== null && $this->ticket_no === null;
+    }
+
+    /**
+     * 이탈(환불) 처리된 사람을 뺀다. (isLeft() 와 같은 기준)
+     *
+     * @param \Illuminate\Database\Eloquent\Builder<EventRoster> $query
+     */
+    public function scopeNotLeft(\Illuminate\Database\Eloquent\Builder $query): void
+    {
+        $query->where(fn ($q) => $q->whereNull('checked_in_at')->orWhereNotNull('ticket_no'));
+    }
+
+    /**
      * 체크인(참석) 여부.
      */
     public function isCheckedIn(): bool

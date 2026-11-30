@@ -642,10 +642,11 @@ class SeatingService
      * - current_round 가 0 이면(아직 시작 전) 되돌릴 턴이 없다.
      * - 매칭중(V)/종료(X) 상태에서는 되돌리지 않는다. (매칭 단계로 넘어간 뒤이므로)
      * - 1→0 으로 되돌리면 로테이션 시작 전으로 간주해 상태를 대기(P)로 되돌린다.
+     * - $toStart 가 true 면 한 턴씩이 아니라 바로 시작 전(0턴)으로 되돌린다. (좌석·메시지·투표는 그대로)
      *
      * @return array{isSuccess:bool, message?:string, data?:array{round_no:int, is_last:bool, max_round:int}}
      */
-    public function rotateBack(int $eventId): array
+    public function rotateBack(int $eventId, bool $toStart = false): array
     {
         $returnMsg = $this->returnMsg;
 
@@ -653,7 +654,7 @@ class SeatingService
             $tableCount = RotationTable::where('event_id', $eventId)->count();
 
             $maxRound = 0;
-            $result   = DB::transaction(function () use ($eventId, $tableCount, &$maxRound) {
+            $result   = DB::transaction(function () use ($eventId, $tableCount, $toStart, &$maxRound) {
                 /** @var EventRound $event */
                 $event = EventRound::lockForUpdate()->find($eventId);
                 if ($event === null) {
@@ -669,7 +670,7 @@ class SeatingService
                     throw new Exception('되돌릴 턴이 없습니다. (아직 로테이션 시작 전)');
                 }
 
-                $prev                 = $current - 1;
+                $prev                 = $toStart ? 0 : $current - 1;
                 $event->current_round = $prev;
 
                 // 1 → 0 이면 로테이션 시작 전으로 되돌아가므로 상태를 대기(P)로.

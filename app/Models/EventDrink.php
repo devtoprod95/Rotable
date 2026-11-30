@@ -26,7 +26,7 @@ class EventDrink extends Model
      *
      * @var list<string>
      */
-    public const DEFAULT_NAMES = ['아메리카노(ICE)', '아메리카노(HOT)', '물(ICE)', '물(HOT)', '캐모마일(ICE)', '캐모마일(HOT)'];
+    public const DEFAULT_NAMES = ['아메리카노(ICE)', '아메리카노(HOT)', '물(ICE)', '물(HOT)', '캐모마일(HOT)'];
 
     /** @var list<string> */
     protected $fillable = [

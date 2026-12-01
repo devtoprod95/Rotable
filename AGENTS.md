@@ -1,3 +1,26 @@
+# 프로젝트 규칙 파일 (MUST — 작업 전에 먼저 읽기)
+
+이 프로젝트의 상세 규칙 원본은 `.kiro/steering/` 에 있다. (Kiro 는 자동으로 읽고, Codex 등 다른 에이전트는 아래 파일을 직접 읽어야 한다)
+작업을 시작하기 전에 `.kiro/steering/*.md` 를 **모두 읽고** 그대로 따른다. 이 파일은 위치만 안내하고 내용은 복사하지 않는다.
+
+| 파일 | 내용 |
+|---|---|
+| `.kiro/steering/single-source-of-truth.md` | 데이터 단일 저장 원칙 + 이 프로젝트의 단일 저장소 목록 (테이블 배정 = `rotation_seats` 등) |
+| `.kiro/steering/table-naming.md` | DB 테이블 도메인 prefix 규칙 (`event_`, `rotation_`) |
+| `.kiro/steering/code-style.md` | 배열 `=>` · 대입 `=` 세로 정렬 |
+| `.kiro/steering/verification.md` | 코드 변경 후 빌드·테스트·린트를 자동으로 돌리지 않는다. 요청받을 때만 실행. DB 관련 명령은 승인 후에만 |
+| `.kiro/steering/worklog.md` | 작업 기록은 `docs/worklog/YYYY-MM-DD.md`, 요청받을 때만 작성. push 도 요청받을 때만 |
+
+전역 규칙(모든 프로젝트 공통)도 함께 따른다. 원본은 `~/.kiro/steering/*.md` 이며 모두 읽는다.
+
+| 파일 | 내용 |
+|---|---|
+| `~/.kiro/steering/single-source-of-truth.md` | 데이터 단일 저장 원칙 (전역) |
+| `~/.kiro/steering/code-alignment.md` | `=>` · `=` · JS 객체 값 세로 정렬 |
+| `~/.kiro/steering/php-verification.md` | 이 환경에는 `php` 가 없다. `php -l` 등으로 검증하지 말고 수정한 코드를 직접 읽어 확인한다 |
+
+규칙이 충돌하면 이 프로젝트의 `.kiro/steering/` 규칙이 우선한다.
+
 <laravel-boost-guidelines>
 === foundation rules ===
 

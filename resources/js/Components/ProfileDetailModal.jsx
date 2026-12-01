@@ -1,13 +1,10 @@
+import { useEffect, useRef, useState } from 'react';
 import useBodyScrollLock from '@/useBodyScrollLock';
+import ProfileSpecs from '@/Components/ProfileSpecs';
 
 /** 다중 선택 값(배열)을 "A, B" 문구로. 비어 있으면 null. */
 function listText(list) {
     return Array.isArray(list) && list.length > 0 ? list.join(', ') : null;
-}
-
-function birthYearText(birthYear) {
-    if (!birthYear) return null;
-    return `${String(birthYear).slice(-2)}년생`;
 }
 
 /**
@@ -23,17 +20,21 @@ export default function ProfileDetailModal({ member, tone, onClose, badge = null
     // 모달이 열려 있는 동안 배경 스크롤을 잠근다. (공용 훅)
     useBodyScrollLock(true);
 
-    if (!member) return null;
+    // 스크롤 안내: 본문이 넘치고 아직 끝까지 내리지 않았으면 아래쪽에 그라데이션 + "아래로 더 보기"를 보여준다.
+    const bodyRef = useRef(null);
+    const [moreBelow, setMoreBelow] = useState(false);
+    const checkScroll = () => {
+        const el = bodyRef.current;
+        if (!el) return;
+        setMoreBelow(el.scrollHeight - el.scrollTop - el.clientHeight > 8);
+    };
+    useEffect(() => {
+        checkScroll();
+        window.addEventListener('resize', checkScroll);
+        return () => window.removeEventListener('resize', checkScroll);
+    }, [member]);
 
-    // 기본 스펙 칩: 출생연도·직업·키는 체크인 명단에서 온 값(입장등록 폼에는 없음)이라 맨 앞에 두고,
-    // 나머지는 입장등록 폼의 순서(지역/거주지 → MBTI)를 따른다.
-    const specs = [
-        birthYearText(member.birth_year),
-        member.job,
-        member.height ? `${member.height}cm` : null,
-        member.region,
-        member.mbti,
-    ].filter(Boolean);
+    if (!member) return null;
 
     // 추가 정보 항목 (값이 있을 때만 노출) — 입장등록 폼과 같은 순서:
     // 종교 → 주량 → 평균 음주 횟수 → 친구 약속 빈도 → 애완동물 → 이상형 → 외적/내적 조건 → 나의 장점 → 취미 → TMI → 흡연
@@ -60,7 +61,7 @@ export default function ProfileDetailModal({ member, tone, onClose, badge = null
             onClick={onClose}
         >
             <div
-                className="flex max-h-[calc(100dvh-2rem)] w-full max-w-md flex-col overflow-hidden rounded-3xl bg-white shadow-2xl"
+                className="flex max-h-full w-full max-w-md flex-col overflow-hidden rounded-3xl bg-white shadow-2xl"
                 onClick={(e) => e.stopPropagation()}
             >
                 {/* 헤더 */}
@@ -94,18 +95,10 @@ export default function ProfileDetailModal({ member, tone, onClose, badge = null
                     )}
                 </div>
 
-                <div className="overflow-y-auto px-5 py-4">
-                    {/* 기본 스펙 */}
-                    <div className="flex flex-wrap gap-1.5">
-                        {specs.map((s, i) => (
-                            <span
-                                key={i}
-                                className="rounded-md border border-secondary-200 bg-white px-2 py-0.5 text-xs font-medium text-gray-600"
-                            >
-                                {s}
-                            </span>
-                        ))}
-                    </div>
+                <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+                <div ref={bodyRef} onScroll={checkScroll} className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-5 py-4">
+                    {/* 기본 정보: 직업 · 나이 · 키 · MBTI (홈 카드·매칭·메시지와 같은 컴포넌트) */}
+                    <ProfileSpecs member={member} tone={tone} variant="detail" />
 
                     {/* 추가 정보 */}
                     {extras.length > 0 ? (
@@ -126,6 +119,15 @@ export default function ProfileDetailModal({ member, tone, onClose, badge = null
                             추가로 공유된 소개가 아직 없어요.
                         </div>
                     )}
+                </div>
+                {/* 스크롤 안내 (더 내릴 내용이 있을 때만) — 표시만 하고 클릭 동작은 없다 */}
+                {moreBelow && (
+                    <div className="pointer-events-none absolute inset-x-0 bottom-0 flex h-16 items-end justify-center bg-gradient-to-t from-white via-white/80 to-transparent pb-2">
+                        <span className="flex animate-bounce items-center gap-1 rounded-full bg-secondary-800/85 px-3 py-1 text-[11px] font-bold text-white shadow">
+                            아래로 더 보기 ↓
+                        </span>
+                    </div>
+                )}
                 </div>
             </div>
         </div>

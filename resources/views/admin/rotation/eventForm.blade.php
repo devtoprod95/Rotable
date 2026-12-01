@@ -95,7 +95,17 @@
     .pm-card .pm-ticket.is-left{ background:#fff0f0; color:#c92a2a; border:1px solid #ffc9c9; }
     .pm-who{ flex:1 1 auto; min-width:0; }
     .pm-name{ font-weight:800; font-size:1rem; line-height:1.3; overflow-wrap:anywhere; }
-    .pm-info{ margin:.65rem 0 0; padding:.5rem .65rem; background:#f8f9fa; border-radius:10px; }
+    /* 핵심 프로필 칸: 직업은 한 줄 전체, 나이·키·MBTI 는 3칸. 성별 색으로 살짝 물들인다. */
+    .pm-spec{ display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:.35rem; margin-top:.65rem; }
+    .pm-spec-item{ display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.05rem; min-height:56px; padding:.35rem .3rem;
+                   border:1px solid #d6e4f5; border-radius:10px; background:#f3f8fe; text-align:center; }
+    .pm-card.is-f .pm-spec-item{ border-color:#f6cfdc; background:#fff5f8; }
+    .pm-spec-item.is-job{ grid-column:1 / -1; flex-direction:row; justify-content:flex-start; gap:.5rem; min-height:44px; padding:.4rem .65rem; text-align:left; }
+    .pm-spec-label{ font-size:.7rem; font-weight:700; color:#868e96; white-space:nowrap; }
+    .pm-spec-val{ font-size:1.02rem; font-weight:800; color:#1f2937; line-height:1.2; overflow-wrap:anywhere; }
+    .pm-spec-item.is-job .pm-spec-val{ font-size:.98rem; }
+    .pm-spec-sub{ font-size:.72rem; font-weight:700; color:#6b7280; }
+    .pm-info{ margin:.5rem 0 0; padding:.5rem .65rem; background:#f8f9fa; border-radius:10px; }
     .pm-info > div{ display:flex; gap:.5rem; font-size:.86rem; line-height:1.6; }
     .pm-info dt{ flex:0 0 52px; color:#868e96; font-weight:700; margin:0; }
     .pm-info dd{ flex:1 1 auto; margin:0; color:#343a40; overflow-wrap:anywhere; }
@@ -512,12 +522,9 @@
                                     $isFemale    = $member->gender === 'F';
                                     $phoneRaw    = preg_replace('/\D+/', '', (string) $member->phone);
                                     $phoneShown  = strlen($phoneRaw) === 11 ? preg_replace('/(\d{3})(\d{4})(\d{4})/', '$1-$2-$3', $phoneRaw) : $member->phone;
-                                    $profile     = array_filter([
-                                        $member->birth_year ? ($member->birth_year % 100 < 10 ? '0' : '') . ($member->birth_year % 100) . '년생 (' . (now()->year - $member->birth_year + 1) . '세)' : null,
-                                        $member->job,
-                                        $member->height ? $member->height . 'cm' : null,
-                                        $member->mbti,
-                                    ]);
+                                    // 핵심 프로필(년생·나이 / 직업 / 키 / MBTI)은 한 줄 나열 대신 칸으로 나눠 보여준다.
+                                    $birthLabel  = $member->birth_year ? sprintf('%02d년생', $member->birth_year % 100) : null;
+                                    $ageLabel    = $member->birth_year ? (now()->year - $member->birth_year + 1) . '세' : null;
                                     $lifestyle   = array_filter([
                                         $member->drink_capacity ? '🍶 ' . $member->drink_capacity : null,
                                         $member->drink_frequency ? '🍻 ' . $member->drink_frequency : null,
@@ -546,9 +553,29 @@
                                         </div>
                                     </div>
 
-                                    {{-- ② 정보: 항목명 : 값 --}}
+                                    {{-- ② 핵심 프로필: 직업(한 줄 전체) + 나이 · 키 · MBTI 칸 --}}
+                                    <div class="pm-spec">
+                                        <div class="pm-spec-item is-job">
+                                            <span class="pm-spec-label">직업</span>
+                                            <span class="pm-spec-val">{{ $member->job ?: '-' }}</span>
+                                        </div>
+                                        <div class="pm-spec-item">
+                                            <span class="pm-spec-label">나이</span>
+                                            <span class="pm-spec-val">{{ $birthLabel ?? '-' }}</span>
+                                            @if ($ageLabel)<span class="pm-spec-sub">{{ $ageLabel }}</span>@endif
+                                        </div>
+                                        <div class="pm-spec-item">
+                                            <span class="pm-spec-label">키</span>
+                                            <span class="pm-spec-val">{{ $member->height ? $member->height . 'cm' : '-' }}</span>
+                                        </div>
+                                        <div class="pm-spec-item">
+                                            <span class="pm-spec-label">MBTI</span>
+                                            <span class="pm-spec-val">{{ $member->mbti ? strtoupper($member->mbti) : '-' }}</span>
+                                        </div>
+                                    </div>
+
+                                    {{-- ③ 정보: 항목명 : 값 --}}
                                     <dl class="pm-info">
-                                        <div><dt>프로필</dt><dd>{{ $profile ? implode(' · ', $profile) : '-' }}</dd></div>
                                         <div><dt>지역</dt><dd>{{ $member->region ?: '-' }}
                                             @if (! is_null($member->is_smoker))
                                                 <span class="badge {{ $member->is_smoker ? 'bg-red-lt' : 'bg-green-lt' }} ms-1">{{ $member->is_smoker ? '흡연' : '비흡연' }}</span>

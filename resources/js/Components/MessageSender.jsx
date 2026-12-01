@@ -3,27 +3,11 @@ import { createPortal } from 'react-dom';
 import { useForm } from '@inertiajs/react';
 import useBodyScrollLock from '@/useBodyScrollLock';
 import ProfileDetailModal from '@/Components/ProfileDetailModal';
-
-function birthYearText(birthYear) {
-    if (!birthYear) return null;
-    return `${String(birthYear).slice(-2)}년생`;
-}
-
-function memberSpecs(member) {
-    return [
-        birthYearText(member.birth_year),
-        member.job,
-        member.height ? `${member.height}cm` : null,
-        member.mbti,
-        member.region,
-        member.is_smoker ? '흡연' : '비흡연',
-    ].filter(Boolean);
-}
+import ProfileSpecs from '@/Components/ProfileSpecs';
 
 /** 이성 회원 한 명. 전달 버튼을 이름 바로 오른쪽에 붙인다. */
 function PartnerRow({ member, tone, onSelect, onDetail, disabled }) {
     const toneCls = tone === 'female' ? 'border-rose-100 bg-rose-50' : 'border-sky-100 bg-sky-50';
-    const specs = memberSpecs(member);
 
     return (
         <div className={`rounded-xl border p-3 ${toneCls}`}>
@@ -49,16 +33,8 @@ function PartnerRow({ member, tone, onSelect, onDetail, disabled }) {
                     💌 전달
                 </button>
             </div>
-            <div className="mt-1.5 flex flex-wrap gap-1">
-                {specs.map((s, i) => (
-                    <span
-                        key={i}
-                        className="rounded-md border border-secondary-200 bg-white px-1.5 py-0.5 text-[11px] font-medium text-gray-600"
-                    >
-                        {s}
-                    </span>
-                ))}
-            </div>
+            {/* 기본 프로필 (홈 카드·상세 모달과 같은 컴포넌트) */}
+            <ProfileSpecs member={member} tone={tone} variant="compact" />
         </div>
     );
 }

@@ -65,6 +65,8 @@ class HandleInertiaRequests extends Middleware
                     'phone'    => $member->phone,
                     'gender'   => $member->gender,
                     'event_id' => $member->event_id,
+                    // 홈 'MBTI 궁합' 버튼에서 내 MBTI 와 상대 MBTI 를 비교하는 데 쓴다.
+                    'mbti'     => $member->mbti,
                 ] : null,
             ],
             // 상단 카운트다운용 - 종료된 행사의 접속 가능 마감 시각(ISO 8601)과 서버 현재 시각(ms). 제한이 없으면 null.

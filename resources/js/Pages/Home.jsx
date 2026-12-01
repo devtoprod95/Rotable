@@ -2,7 +2,9 @@ import { Head, router, usePage } from '@inertiajs/react';
 import { useEffect, useMemo, useState } from 'react';
 import AppLayout from '@/Layouts/AppLayout';
 import { SendModal } from '@/Components/MessageSender';
+import MbtiMatchModal, { normalizeMbti } from '@/Components/MbtiMatchModal';
 import ProfileDetailModal from '@/Components/ProfileDetailModal';
+import ProfileSpecs from '@/Components/ProfileSpecs';
 import { requestReload, useRealtimeEvent } from '@/realtime';
 
 const ROUND_STATUS = {
@@ -11,11 +13,6 @@ const ROUND_STATUS = {
     V: { label: '매칭중', cls: 'bg-pink-100 text-pink-700' },
     X: { label: '종료', cls: 'bg-secondary-700 text-white' },
 };
-
-function birthYearText(birthYear) {
-    if (!birthYear) return null;
-    return `${String(birthYear).slice(-2)}년생`;
-}
 
 /**
  * 한 명의 회원 칩 (members 전체 정보 노출).
@@ -34,16 +31,8 @@ function MemberChip({
     onToggleSelect,
     votedBadge = false,
     onDetail,
+    onMbti,
 }) {
-    const specs = [
-        birthYearText(member.birth_year),
-        member.job,
-        member.height ? `${member.height}cm` : null,
-        member.mbti,
-        member.region,
-        member.is_smoker ? '흡연' : '비흡연',
-    ].filter(Boolean);
-
     const toneCls =
         tone === 'female'
             ? 'border-rose-100 bg-rose-50'
@@ -90,6 +79,20 @@ function MemberChip({
                         ℹ️ 상세
                     </span>
                 )}
+                {/* MBTI 궁합 (내 MBTI 와 상대 MBTI 가 모두 있을 때만) */}
+                {onMbti && normalizeMbti(member.mbti) && (
+                    <span
+                        role="button"
+                        tabIndex={0}
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            onMbti(member);
+                        }}
+                        className="flex shrink-0 items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-bold text-primary transition hover:bg-primary/20"
+                    >
+                        🔮 MBTI 케미
+                    </span>
+                )}
                 {/* 종료 후: 내가 선택했던 상대 표시 */}
                 {!selectable && votedBadge && (
                     <span className="inline-flex items-center gap-0.5 rounded-full bg-primary px-2 py-0.5 text-[10px] font-extrabold text-white shadow-sm">
@@ -119,16 +122,8 @@ function MemberChip({
                     </span>
                 )}
             </div>
-            <div className="mt-1.5 flex flex-wrap gap-1">
-                {specs.map((s, i) => (
-                    <span
-                        key={i}
-                        className="rounded-md border border-secondary-200 bg-white px-1.5 py-0.5 text-[11px] font-medium text-gray-600"
-                    >
-                        {s}
-                    </span>
-                ))}
-            </div>
+            {/* 직업(굵게) + 나이·키·MBTI·지역·흡연 아이콘 칩 (상세 모달과 같은 컴포넌트) */}
+            <ProfileSpecs member={member} tone={tone} variant="compact" />
         </Wrapper>
     );
 }
@@ -147,6 +142,7 @@ function RoundSection({
     onToggleSelect,
     votedIds = [],
     onDetail,
+    onMbti,
 }) {
     const tone = partnerGender === 'F' ? 'female' : 'male';
     const partners = round.partners ?? [];
@@ -187,6 +183,7 @@ function RoundSection({
                                 onToggleSelect={onToggleSelect}
                                 votedBadge={!selectable && votedIds.includes(m.id)}
                                 onDetail={onDetail}
+                                onMbti={onMbti}
                             />
                         ))}
                     </div>
@@ -225,6 +222,10 @@ export default function Home() {
 
     // 상대 프로필 상세 모달 대상 (null 이면 닫힘)
     const [detailMember, setDetailMember] = useState(null);
+
+    // MBTI 궁합 모달 대상 (null 이면 닫힘). 내 MBTI 가 없으면 버튼 자체를 숨긴다.
+    const [mbtiMember, setMbtiMember] = useState(null);
+    const myMbti = normalizeMbti(auth?.user?.mbti);
 
     // ── 1:1 매칭 선택 상태 ──
     const [selected, setSelected] = useState(() => myVotedIds.map(Number));
@@ -400,6 +401,7 @@ export default function Home() {
                                 onToggleSelect={toggleSelect}
                                 votedIds={isOneToOne ? myVotedIds.map(Number) : []}
                                 onDetail={(m) => setDetailMember(m)}
+                                onMbti={myMbti ? (m) => setMbtiMember(m) : null}
                             />
                         ))}
                     </div>
@@ -458,6 +460,16 @@ export default function Home() {
                     member={detailMember}
                     tone={tone}
                     onClose={() => setDetailMember(null)}
+                />
+            )}
+
+            {/* MBTI 궁합 모달 (홈 전용) */}
+            {mbtiMember && (
+                <MbtiMatchModal
+                    member={mbtiMember}
+                    myMbti={myMbti}
+                    tone={tone}
+                    onClose={() => setMbtiMember(null)}
                 />
             )}
         </AppLayout>

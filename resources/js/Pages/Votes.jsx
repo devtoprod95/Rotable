@@ -4,11 +4,7 @@ import AppLayout from '@/Layouts/AppLayout';
 import Placeholder from '@/Components/Placeholder';
 import ProfileDetailModal from '@/Components/ProfileDetailModal';
 import { requestReload, useRealtimeEvent } from '@/realtime';
-
-function birthYearText(birthYear) {
-    if (!birthYear) return null;
-    return `${String(birthYear).slice(-2)}년생`;
-}
+import ProfileSpecs from '@/Components/ProfileSpecs';
 
 /**
  * 매칭 후보 카드. 홈(Home.jsx)의 MemberChip과 동일한 UI 위에
@@ -41,15 +37,6 @@ function CandidateCard({ candidate, tone, selected, disabled, closed, onToggle, 
             done();
         }
     };
-
-    const specs = [
-        birthYearText(candidate.birth_year),
-        candidate.job,
-        candidate.height ? `${candidate.height}cm` : null,
-        candidate.mbti,
-        candidate.region,
-        candidate.is_smoker ? '흡연' : '비흡연',
-    ].filter(Boolean);
 
     const toneCls =
         tone === 'female' ? 'border-rose-100 bg-rose-50' : 'border-sky-100 bg-sky-50';
@@ -126,16 +113,8 @@ function CandidateCard({ candidate, tone, selected, disabled, closed, onToggle, 
                 )}
             </div>
 
-            <div className="mt-1.5 flex flex-wrap gap-1">
-                {specs.map((s, i) => (
-                    <span
-                        key={i}
-                        className="rounded-md border border-secondary-200 bg-white px-1.5 py-0.5 text-[11px] font-medium text-gray-600"
-                    >
-                        {s}
-                    </span>
-                ))}
-            </div>
+            {/* 기본 프로필 (홈 카드·상세 모달과 같은 컴포넌트) */}
+            <ProfileSpecs member={candidate} tone={tone} variant="compact" />
 
             {/* 종료 후 연락처 공개:
                 - 와인파티: 상호 매칭된 상대만 (서버가 phone 을 내려줌)

@@ -47,10 +47,12 @@
                 ['icon' => '🍪', 'title' => '다과 및 음료 제공', 'desc' => '행사 중 즐길 수 있는 다과와 음료를 제공해요'],
                 ['icon' => '✍️', 'title' => '글작성 X', 'desc' => '종이·설문 없이 스마트폰 터치 몇 번이면 끝'],
                 ['icon' => '📱', 'title' => '상대 정보 다시보기', 'desc' => '"누구였지?" 걱정 끝, 폰에서 바로 확인'],
+                ['icon' => '🔮', 'title' => 'MBTI 케미', 'desc' => '나와 상대의 MBTI로 재미로 보는 케미 점수와 좋은 점·아쉬운 점을 확인해요'],
                 ['icon' => '💌', 'title' => '연락처 공유', 'desc' => '서로 선택해 매칭이 성사되면, 두 사람의 연락처가 쌍방으로 공유돼요'],
                 ['icon' => '💘', 'title' => '매칭 안 돼도 연락처', 'desc' => '매칭이 안 되더라도, 상대가 나를 선택했다면 그 상대의 연락처를 받을 수 있어요'],
                 ['icon' => '📊', 'title' => '받은 표 수 확인', 'desc' => '결과 발표 때 내가 몇 표 받았는지 공개'],
                 ['icon' => '🤍', 'title' => '100% 비밀 투표', 'desc' => '서로 선택한 경우에만 매칭 사실 공유'],
+                ['icon' => '💌', 'title' => '어필', 'desc' => '매칭이 안 됐다면, 결과 발표 후 마음에 남은 분께 내 번호표가 보이는 어필을 딱 한 번 전할 수 있어요'],
             ],
         ],
     ][$type];
@@ -490,20 +492,6 @@
                     </div>
                 </div>
             @endforeach
-            @if ($type === 'solo')
-                {{-- 어필: 한 열 전체를 쓰는 카드 (1:1 소개팅 전용) — 위 포인트 카드와 같은 색·모양 --}}
-                <div style="width:100%; box-sizing:border-box; padding:10px;">
-                    <div style="border:1px solid #f3d6e6; border-radius:14px; background:#fdf2f8; padding:24px 16px; text-align:center; box-sizing:border-box;">
-                        <div style="font-size:52px; line-height:1;">💌</div>
-                        <div style="font-size:30px; font-weight:900; color:#be185d; margin-top:14px; word-break:keep-all;">아쉽게 매칭이 안 됐을 때도 설렘은 계속돼요 — 어필</div>
-                        <div style="font-size:28px; font-weight:800; color:#4b5563; margin-top:10px; line-height:1.6; word-break:keep-all;">
-                            <b style="color:#be185d; background:linear-gradient(transparent 55%, #fbcfe8 55%); padding:0 4px;">매칭이 성사되지 않았다면</b>, 결과 발표 후<br>
-                            마음에 남은 분께 내 번호표가 보이는 어필을 딱 한 번 전할 수 있어요.<br>
-                            용기 낸 한 번이 뜻밖의 인연이 될지도 몰라요 💗
-                        </div>
-                    </div>
-                </div>
-            @endif
         </div>
     </div>
 
@@ -563,12 +551,22 @@
         $soloShots = [
             ['file' => 'solo_home.png',  'step' => 'STEP 1', 'title' => '내 상대 · 현재 자리', 'desc' => '지금 내 앞에 앉은 상대가 누구인지 폰에 바로! 상대 프로필을 확인하며 1:1 대화에 집중해요.'],
             ['file' => 'solo_match.png', 'step' => 'STEP 2', 'title' => '비밀 투표(매칭 선택)', 'desc' => '마음에 든 상대를 티 안 나게 조용히 선택. 100% 비공개라 솔직하게 고를 수 있어요.'],
-            ['file' => 'solo_last.jpg',  'step' => 'STEP 3', 'title' => '어필 · 마지막 한 번의 설렘', 'desc' => '아쉽게 매칭이 안 됐을 때도 괜찮아요. 마음에 남은 상대에게 내 번호표가 보이는 어필을 딱 한 번 전해보세요. 용기 낸 한 번이 인연이 될지도 몰라요 💗'],
+            ['file' => 'solo_mbti.png',  'step' => 'STEP 3', 'title' => 'MBTI 케미', 'desc' => '나와 상대의 MBTI로 재미로 보는 케미 점수! 연인으로서 좋은 점과 아쉬운 점을 가볍게 확인해요.'],
+            ['file' => 'solo_last.jpg',  'step' => 'STEP 4', 'title' => '어필 · 마지막 한 번의 설렘', 'desc' => '아쉽게 매칭이 안 됐을 때도 괜찮아요. 마음에 남은 상대에게 내 번호표가 보이는 어필을 딱 한 번 전해보세요. 용기 낸 한 번이 인연이 될지도 몰라요 💗'],
         ];
         $soloShots = array_values(array_filter($soloShots, fn ($s) => file_exists(public_path('images/' . $s['file']))));
+        // 2열 카드의 이미지 박스 높이: 같은 줄 두 장 중 세로가 낮은(세로/가로 비율이 작은) 이미지 기준으로 맞춘다.
+        // (object-fit:contain 이라 두 이미지의 보이는 높이가 같아진다. 비율을 못 읽으면 기본 9:16)
+        $soloRatios = array_map(function ($s) {
+            $dim = @getimagesize(public_path('images/' . $s['file']));
+            return ($dim && $dim[0] > 0) ? $dim[1] / $dim[0] * 100 : 177.78;
+        }, $soloShots);
+        $soloRowRatio = fn (int $idx): float => round(min(array_slice($soloRatios, intdiv($idx, 2) * 2, 2)), 2);
         $soloTones = [
             ['bd' => '#bae6fd', 'bg' => '#f0f9ff', 'badge' => '#0284c7'], // 스카이
             ['bd' => '#fbcfe8', 'bg' => '#fdf2f8', 'badge' => '#db2777'], // 핑크
+            ['bd' => '#ddd6fe', 'bg' => '#f5f3ff', 'badge' => '#7c3aed'], // 보라
+            ['bd' => '#fde68a', 'bg' => '#fffbeb', 'badge' => '#d97706'], // 앰버
         ];
     @endphp
     @if (count($soloShots) > 0)
@@ -618,8 +616,8 @@
                         <div style="position:absolute; top:-14px; left:16px; background:{{ $tone['badge'] }}; color:#ffffff; font-family:'Jua',sans-serif; font-size:24px; font-weight:400; line-height:1; padding:9px 18px; border-radius:999px; letter-spacing:0.5px;">
                             {{ $shot['step'] }}
                         </div>
-                        {{-- 이미지: 고정 비율 박스(9:16). html2canvas 호환 위해 padding-top 비율 트릭 사용. --}}
-                        <div style="position:relative; width:100%; padding-top:177.78%; margin-top:12px; border:1px solid #e5e7eb; border-radius:12px; overflow:hidden; background:#ffffff;">
+                        {{-- 이미지: 같은 줄의 낮은 이미지 비율 박스. html2canvas 호환 위해 padding-top 비율 트릭 사용. --}}
+                        <div style="position:relative; width:100%; padding-top:{{ $soloRowRatio($idx) }}%; margin-top:12px; border:1px solid #e5e7eb; border-radius:12px; overflow:hidden; background:#ffffff;">
                             <img src="{{ asset('images/' . $shot['file']) }}" alt="{{ $shot['title'] }}"
                                  style="position:absolute; top:0; left:0; width:100%; height:100%; object-fit:contain;">
                         </div>

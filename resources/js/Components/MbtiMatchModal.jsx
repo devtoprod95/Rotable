@@ -140,6 +140,20 @@ const SUMMARIES = {
     ],
 };
 
+/** 점수 구간 한마디 (5점 단위). 점수 아래에 따로 표시한다. 요약 문구(SUMMARIES)는 10점 단위 4구간. */
+const TIERS = [
+    [95, '💖 운명 같은 커플'],
+    [90, '💘 천생연분'],
+    [85, '💞 찰떡 케미'],
+    [80, '😊 잘 맞는 편'],
+    [75, '🙂 꽤 잘 어울려요'],
+    [70, '🌱 맞춰가면 좋은 사이'],
+    [65, '🧩 서로 채워주는 사이'],
+    [0,  '✨ 서로 다른 매력'],
+];
+
+const tierLabel = (score) => TIERS.find(([min]) => score >= min)[1];
+
 function summary(score, myGender) {
     return SUMMARIES[myGender].find(([min]) => score >= min)[1];
 }
@@ -174,11 +188,17 @@ export function MbtiChemiResult({ mine, partner, myGender, partnerName }) {
                 <div className="text-3xl font-extrabold text-primary">
                     {score}<span className="text-base text-secondary-400"> / 100점</span>
                 </div>
-                {best && (
-                    <span className="mt-1 inline-block rounded-full bg-primary px-2 py-0.5 text-[11px] font-bold text-white">
-                        ✨ 찰떡궁합으로 꼽히는 조합
+                {/* 점수 구간 한마디 (항상) + 찰떡궁합 조합 배지 (해당할 때만) */}
+                <div className="mt-1.5 flex flex-wrap items-center justify-center gap-1">
+                    <span className="inline-block rounded-full border border-primary/30 bg-white px-2.5 py-0.5 text-xs font-extrabold text-primary">
+                        {tierLabel(score)}
                     </span>
-                )}
+                    {best && (
+                        <span className="inline-block rounded-full bg-primary px-2 py-0.5 text-[11px] font-bold text-white">
+                            ✨ 찰떡궁합으로 꼽히는 조합
+                        </span>
+                    )}
+                </div>
                 <p className="mt-2 text-left text-sm leading-relaxed text-secondary-700">{withName(summary(score, myGender), partnerName)}</p>
             </div>
 

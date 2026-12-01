@@ -119,19 +119,27 @@
     .rv-pcol.is-m .rv-pcol-head{ background:#206bc4; }
     .rv-pcol.is-f .rv-pcol-head{ background:#d6336c; }
     .rv-pcol-head small{ font-weight:700; opacity:.9; }
-    .rv-pcol-body{ padding:.25rem .75rem; }
+    /* 참가자 행 레이아웃은 화면 폭이 아니라 이 열(컨테이너) 폭으로 정한다. (남/여 2열·1열 어디서든 같은 모양) */
+    .rv-pcol-body{ padding:.25rem .75rem; container-type:inline-size; }
     .rv-search{ min-height:42px; }
-    .rv-person{ display:flex; flex-wrap:wrap; align-items:center; gap:.5rem .75rem; padding:.6rem .25rem; border-bottom:1px solid #f1f3f5; }
+    /* 참가자 행: 칸 위치를 grid 로 고정해 배지(rv-pbadges)가 길어져도 줄바꿈은 이름 칸 안에서만 일어난다.
+       좁은 열: [번호|이름·배지|금액] / [결제 유형·페이백(전체 폭)]
+       넓은 열: [번호|이름·배지|금액|결제 유형·페이백] 한 줄 */
+    .rv-person{ display:grid; grid-template-columns:auto minmax(0, 1fr) auto; grid-template-areas:"no who money" "ctrl ctrl ctrl";
+                align-items:center; gap:.5rem .75rem; padding:.6rem .25rem; border-bottom:1px solid #f1f3f5; }
+    @container (min-width: 560px){
+        .rv-person{ grid-template-columns:auto minmax(0, 1fr) 110px 228px; grid-template-areas:"no who money ctrl"; }
+    }
     .rv-person:last-child{ border-bottom:0; }
-    .rv-pno{ flex:0 0 auto; min-width:40px; height:36px; padding:0 .35rem; border-radius:9px; background:#206bc4; color:#fff; font-weight:800; display:inline-flex; align-items:center; justify-content:center; }
+    .rv-pno{ grid-area:no; min-width:40px; height:36px; padding:0 .35rem; border-radius:9px; background:#206bc4; color:#fff; font-weight:800; display:inline-flex; align-items:center; justify-content:center; }
     .rv-pno.is-f{ background:#d6336c; }
     .rv-pno.is-left{ background:#fff0f0; color:#c92a2a; border:1px solid #ffc9c9; font-size:.75rem; }
-    .rv-pwho{ flex:1 1 180px; min-width:0; }
+    .rv-pwho{ grid-area:who; min-width:0; }
     .rv-pwho .rv-pname{ font-weight:800; overflow-wrap:anywhere; }
     .rv-pwho .rv-pbadges{ display:flex; flex-wrap:wrap; gap:.25rem; margin-top:.15rem; }
-    .rv-pmoney{ flex:0 0 auto; text-align:right; font-size:.85rem; line-height:1.35; }
+    .rv-pmoney{ grid-area:money; text-align:right; font-size:.85rem; line-height:1.35; }
     .rv-pmoney b{ font-size:1rem; }
-    .rv-pctrl{ flex:0 0 auto; display:flex; flex-direction:column; gap:.3rem; width:228px; }
+    .rv-pctrl{ grid-area:ctrl; display:flex; flex-direction:column; gap:.3rem; min-width:0; }
     .rv-pbrate{ min-height:38px; font-size:.85rem; font-weight:700; }
     .rv-seg{ flex:0 0 auto; display:grid; grid-template-columns:repeat(3, 1fr); gap:.25rem; width:100%; }
     .rv-seg button{ min-height:38px; border-radius:9px; border:1px solid #dee2e6; background:#fff; color:#495057; font-weight:700; font-size:.85rem; padding:0 .25rem; }
@@ -140,8 +148,6 @@
     .rv-seg button.is-on[data-type="F"]{ background:#0ca678; border-color:#0ca678; color:#fff; }
     .rv-seg button:disabled{ opacity:.6; }
     @media (max-width: 575.98px){
-        .rv-pmoney{ flex:1 1 auto; text-align:left; order:3; }
-        .rv-pctrl{ order:4; width:100%; }
         .rv-pbrate{ min-height:42px; }
         .rv-seg button{ min-height:42px; }
     }

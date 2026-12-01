@@ -148,6 +148,60 @@ function summary(score, myGender) {
 const withName = (text, name) => text.replaceAll('{p}', name);
 
 /**
+ * MBTI 케미 결과(안내 문구 · 점수 · 지표별 좋은 점 / 아쉬운 점).
+ * 홈 MBTI 케미 모달과 공개 MBTI 케미 페이지가 같이 쓴다. (계산·표시를 한 곳에서 관리)
+ *
+ * @param {string}  mine        내 MBTI (정규화된 값)
+ * @param {string}  partner     상대 MBTI (정규화된 값)
+ * @param {'M'|'F'} myGender    내 성별
+ * @param {string}  partnerName 문구에 들어갈 상대 호칭 (받침 있는 말: "12호님", "상대방")
+ */
+export function MbtiChemiResult({ mine, partner, myGender, partnerName }) {
+    const { score, best, items } = mbtiCompatibility(mine, partner, myGender);
+
+    return (
+        <>
+            {/* 안내 문구 (최상단) */}
+            <p className="rounded-2xl bg-amber-50 p-3 text-center text-[11px] leading-relaxed text-amber-700">
+                재미로만 보는 궁합이에요!<br />
+                참고만 하고 진지하게 생각하지 마세요 😉<br />
+                진짜 궁합은 직접 대화해 보면서 알아가는 거예요.
+            </p>
+
+            {/* 점수 */}
+            <div className="mt-3 rounded-2xl border border-primary/20 bg-primary/5 p-4 text-center">
+                <div className="text-[11px] font-bold text-secondary-400">MBTI 궁합 점수</div>
+                <div className="text-3xl font-extrabold text-primary">
+                    {score}<span className="text-base text-secondary-400"> / 100점</span>
+                </div>
+                {best && (
+                    <span className="mt-1 inline-block rounded-full bg-primary px-2 py-0.5 text-[11px] font-bold text-white">
+                        ✨ 찰떡궁합으로 꼽히는 조합
+                    </span>
+                )}
+                <p className="mt-2 text-left text-sm leading-relaxed text-secondary-700">{withName(summary(score, myGender), partnerName)}</p>
+            </div>
+
+            {/* 지표별 좋은 점 / 아쉬운 점 */}
+            <div className="mt-3 space-y-2">
+                {items.map((item) => (
+                    <div key={item.title} className="rounded-2xl border border-secondary-100 bg-secondary-50 p-3">
+                        <div className="flex items-center gap-1.5 text-xs font-bold text-secondary-500">
+                            {item.title}
+                            <span className="rounded-full bg-white px-1.5 py-0.5 text-[10px] text-secondary-400">
+                                나 {item.myLetter} · {partnerName} {item.partnerLetter}
+                            </span>
+                        </div>
+                        <p className="mt-1.5 text-sm leading-relaxed text-secondary-700">👍 <b className="text-secondary-800">좋은 점</b> {withName(item.good, partnerName)}</p>
+                        <p className="mt-1 text-sm leading-relaxed text-secondary-500">🤏 <b className="text-secondary-600">아쉬운 점</b> {withName(item.bad, partnerName)}</p>
+                    </div>
+                ))}
+            </div>
+        </>
+    );
+}
+
+/**
  * MBTI 궁합 모달 (홈 전용). 내 성별·MBTI 와 상대 MBTI 로 점수와 좋은 점 / 아쉬운 점을 보여준다.
  *
  * @param {object}  member  상대 회원 정보 (transformMember 결과)
@@ -189,8 +243,6 @@ export default function MbtiMatchModal({ member, myMbti, tone, onClose }) {
     const headCls     = tone === 'female' ? 'bg-rose-50' : 'bg-sky-100';
     const partnerName = `${member.name}호님`;
 
-    const { score, best, items } = mbtiCompatibility(mine, partner, myGender);
-
     return (
         <div
             className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
@@ -222,43 +274,7 @@ export default function MbtiMatchModal({ member, myMbti, tone, onClose }) {
 
                 <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
                 <div ref={bodyRef} onScroll={checkScroll} className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-5 py-4">
-                    {/* 안내 문구 (최상단) */}
-                    <p className="rounded-2xl bg-amber-50 p-3 text-center text-[11px] leading-relaxed text-amber-700">
-                        재미로만 보는 궁합이에요!<br />
-                        참고만 하고 진지하게 생각하지 마세요 😉<br />
-                        진짜 궁합은 직접 대화해 보면서 알아가는 거예요.
-                    </p>
-
-                    {/* 점수 */}
-                    <div className="mt-3 rounded-2xl border border-primary/20 bg-primary/5 p-4 text-center">
-                        <div className="text-[11px] font-bold text-secondary-400">MBTI 궁합 점수</div>
-                        <div className="text-3xl font-extrabold text-primary">
-                            {score}<span className="text-base text-secondary-400"> / 100점</span>
-                        </div>
-                        {best && (
-                            <span className="mt-1 inline-block rounded-full bg-primary px-2 py-0.5 text-[11px] font-bold text-white">
-                                ✨ 찰떡궁합으로 꼽히는 조합
-                            </span>
-                        )}
-                        <p className="mt-2 text-left text-sm leading-relaxed text-secondary-700">{withName(summary(score, myGender), partnerName)}</p>
-                    </div>
-
-                    {/* 지표별 좋은 점 / 아쉬운 점 */}
-                    <div className="mt-3 space-y-2">
-                        {items.map((item) => (
-                            <div key={item.title} className="rounded-2xl border border-secondary-100 bg-secondary-50 p-3">
-                                <div className="flex items-center gap-1.5 text-xs font-bold text-secondary-500">
-                                    {item.title}
-                                    <span className="rounded-full bg-white px-1.5 py-0.5 text-[10px] text-secondary-400">
-                                        나 {item.myLetter} · {partnerName} {item.partnerLetter}
-                                    </span>
-                                </div>
-                                <p className="mt-1.5 text-sm leading-relaxed text-secondary-700">👍 <b className="text-secondary-800">좋은 점</b> {withName(item.good, partnerName)}</p>
-                                <p className="mt-1 text-sm leading-relaxed text-secondary-500">🤏 <b className="text-secondary-600">아쉬운 점</b> {withName(item.bad, partnerName)}</p>
-                            </div>
-                        ))}
-                    </div>
-
+                    <MbtiChemiResult mine={mine} partner={partner} myGender={myGender} partnerName={partnerName} />
                 </div>
                 {/* 스크롤 안내 (더 내릴 내용이 있을 때만) — 누르면 아래로 이동 */}
                 {moreBelow && (

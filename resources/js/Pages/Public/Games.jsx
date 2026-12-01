@@ -115,6 +115,17 @@ const GAMES = [
         tone: "from-yellow-50 to-amber-50 border-yellow-200",
         ready: true,
     },
+    {
+        slug: "mbti-chemi",
+        category: "dating",
+        title: "MBTI 케미",
+        players: "1인 이상",
+        emoji: "🔮",
+        desc: "내 성별·MBTI와 상대 MBTI를 고르면 재미로 보는 케미 점수와 좋은 점·아쉬운 점을 알려줘요.",
+        spice: 1,
+        tone: "from-purple-50 to-pink-50 border-purple-200",
+        ready: true,
+    },
 
     // ===== 술게임 (🔞 성인) =====
     {

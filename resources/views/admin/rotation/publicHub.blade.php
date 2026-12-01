@@ -80,6 +80,18 @@
                         </a>
                     </div>
 
+                    {{-- MBTI 케미 (공개) --}}
+                    <div class="col-12 col-sm-6 col-lg-4">
+                        <a href="{{ route('public.games.show', ['slug' => 'mbti-chemi']) }}" target="_blank" rel="noopener" class="pub-card">
+                            <div class="pub-card__ico">🔮</div>
+                            <div class="pub-card__title">MBTI 케미</div>
+                            <div class="pub-card__desc">
+                                내 성별·MBTI와 상대 MBTI를 골라, 홈 'MBTI 케미'와 같은 점수·좋은 점/아쉬운 점을 확인하는 페이지예요.
+                            </div>
+                            <span class="pub-card__go text-primary">열기 <i class="ti ti-external-link"></i></span>
+                        </a>
+                    </div>
+
                     {{-- 안내 슬라이드 (공개) --}}
                     <div class="col-12 col-sm-6 col-lg-4">
                         <div class="pub-card">

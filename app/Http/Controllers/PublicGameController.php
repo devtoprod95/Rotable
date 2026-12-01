@@ -68,6 +68,7 @@ class PublicGameController extends Controller
             'liar-game'    => 'Public/LiarGame',
             'connect-four' => 'Public/ConnectFour',
             'world-cup'    => 'Public/WorldCup',
+            'mbti-chemi'   => 'Public/MbtiChemi',
             // 술게임 (🔞 성인)
             'drink-balance' => 'Public/DrinkBalance',
             'kings-game'    => 'Public/KingsGame',

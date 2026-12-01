@@ -20,7 +20,8 @@
     /* 상단 현황 */
     .ck-head .ck-updated{ white-space:nowrap; }
     .ck-stats{ display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:.5rem; }
-    @media (min-width: 768px){ .ck-stats{ grid-template-columns:repeat(4, minmax(0, 1fr)); } }
+    @media (min-width: 768px){ .ck-stats{ grid-template-columns:repeat(3, minmax(0, 1fr)); } }
+    @media (min-width: 1200px){ .ck-stats{ grid-template-columns:repeat(6, minmax(0, 1fr)); } }
     .ck-stat-tile{ border-radius:12px; padding:.6rem .75rem; background:#f8f9fa; border-left:4px solid #adb5bd; }
     .ck-stat-tile .ck-stat-name{ font-size:.8rem; font-weight:700; color:#495057; }
     .ck-stat-tile .ck-stat-num{ font-size:1.9rem; font-weight:800; line-height:1.15; }
@@ -29,6 +30,8 @@
     .ck-stat-tile.is-in{ border-left-color:#2fb344; background:#ebf9ee; } .ck-stat-tile.is-in .ck-stat-num{ color:#2fb344; }
     .ck-stat-tile.is-out{ border-left-color:#adb5bd; } .ck-stat-tile.is-out .ck-stat-num{ color:#6c757d; }
     .ck-stat-tile.is-reg{ border-left-color:#0ca678; background:#e6f7f2; } .ck-stat-tile.is-reg .ck-stat-num{ color:#0ca678; }
+    .ck-stat-tile.is-noshow{ border-left-color:#e03131; background:#fff5f5; } .ck-stat-tile.is-noshow .ck-stat-num{ color:#e03131; }
+    .ck-stat-tile.is-left{ border-left-color:#ae3ec9; background:#f8f0fc; } .ck-stat-tile.is-left .ck-stat-num{ color:#ae3ec9; }
     .ck-head-actions{ display:grid; grid-template-columns:1fr 1fr; gap:.5rem; }
     .ck-head-actions .btn{ width:100%; min-height:44px; display:inline-flex; align-items:center; justify-content:center; white-space:nowrap; }
     @media (min-width: 768px){
@@ -65,7 +68,7 @@
     .checkin-row .ck-actions .btn{ min-height:38px; }
     .checkin-row .ck-actions .btn-checkin-del{ margin-left:auto; }
     /* 남/여 목록 머리: 현황 숫자를 항목명과 함께 3칸으로 */
-    .ck-col-stats{ display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:.4rem; width:100%; }
+    .ck-col-stats{ display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); gap:.3rem; width:100%; }
     .ck-col-stats > div{ background:rgba(255,255,255,.75); border-radius:10px; padding:.35rem .25rem; text-align:center; }
     .ck-col-stats .ck-stat-label{ font-size:.72rem; color:#495057; font-weight:700; }
     .ck-col-stats .ck-stat-val{ font-size:1.15rem; font-weight:800; line-height:1.2; }
@@ -102,7 +105,8 @@
                 <span class="text-secondary small ck-updated" id="lastUpdated" aria-live="polite"></span>
             </div>
             <div class="card-body">
-                {{-- 현황: 항목명 · 큰 숫자 · 보조 설명 (모바일 2×2 / PC 4칸) --}}
+                {{-- 현황: 항목명 · 큰 숫자 · 보조 설명 (모바일 2칸 / 태블릿 3칸 / PC 6칸)
+                     분류: 체크인(이탈 제외) · 미도착(체크인 전) · 노쇼(종료까지 미체크인) · 이탈(체크인 후 이탈 처리) --}}
                 <div class="ck-stats" aria-live="polite">
                     <div class="ck-stat-tile is-total">
                         <div class="ck-stat-name">신청 명단</div>
@@ -110,9 +114,9 @@
                         <div class="ck-stat-desc">체크인 명단 전체</div>
                     </div>
                     <div class="ck-stat-tile is-in">
-                        <div class="ck-stat-name">참석</div>
+                        <div class="ck-stat-name">체크인</div>
                         <div class="ck-stat-num" id="statIn">0</div>
-                        <div class="ck-stat-desc">참석률 <span id="statInRate">0</span>%</div>
+                        <div class="ck-stat-desc">체크인율 <span id="statInRate">0</span>% · 이탈 제외</div>
                     </div>
                     <div class="ck-stat-tile is-out">
                         <div class="ck-stat-name">미도착</div>
@@ -122,10 +126,20 @@
                     <div class="ck-stat-tile is-reg">
                         <div class="ck-stat-name">입장등록</div>
                         <div class="ck-stat-num" id="statReg">0</div>
-                        <div class="ck-stat-desc">참석 중 <span id="statRegWait">0</span>명 대기</div>
+                        <div class="ck-stat-desc">체크인 중 <span id="statRegWait">0</span>명 대기</div>
+                    </div>
+                    <div class="ck-stat-tile is-noshow">
+                        <div class="ck-stat-name">노쇼</div>
+                        <div class="ck-stat-num" id="statNoShow">0</div>
+                        <div class="ck-stat-desc">종료까지 체크인 안 함</div>
+                    </div>
+                    <div class="ck-stat-tile is-left">
+                        <div class="ck-stat-name">이탈</div>
+                        <div class="ck-stat-num" id="statLeft">0</div>
+                        <div class="ck-stat-desc">체크인 후 이탈 처리</div>
                     </div>
                 </div>
-                <div class="progress progress-sm mt-2" role="progressbar" aria-label="참석 진행률">
+                <div class="progress progress-sm mt-2" role="progressbar" aria-label="체크인 진행률">
                     <div class="progress-bar bg-success" id="statInBar" style="width:0%"></div>
                 </div>
 
@@ -263,7 +277,7 @@
         <div id="checkinSearchHint" class="rounded border bg-white px-3 py-2" style="font-size:.88rem; line-height:1.7; color:#495057;">
             <div><i class="ti ti-hand-finger me-1"></i>카드나 <b>체크인</b> 버튼을 누르면 번호표 입력창이 떠요.</div>
             <div><i class="ti ti-point me-1"></i>번호를 입력하면 그 번호로, <b>비워두면 자동 배정</b>돼요.</div>
-            <div><i class="ti ti-point me-1"></i>상태: <b>미도착</b> → <b>입장등록 대기</b>(체크인 완료) → <b>입장등록 완료</b></div>
+            <div><i class="ti ti-point me-1"></i>상태: <b>미도착</b> → <b>입장등록 대기</b>(체크인 완료) → <b>입장등록 완료</b> · 종료까지 안 오면 <b>노쇼</b>, 체크인 후 빠지면 <b>이탈</b></div>
         </div>
     </div>
 
@@ -277,9 +291,11 @@
                          data-bs-toggle="collapse" data-bs-target="#maleCollapse" aria-expanded="true" aria-controls="maleCollapse">
                         <h3 class="card-title mb-0 d-flex align-items-center gap-1">👨 남 <span class="text-secondary fw-normal fs-5">· 명단 <span id="maleTotal">0</span>명</span> <i class="ti ti-chevron-down ck-chevron" aria-hidden="true"></i></h3>
                         <div class="ck-col-stats">
-                            <div><div class="ck-stat-label">참석</div><div class="ck-stat-val text-blue"><span id="maleIn">0</span></div></div>
+                            <div><div class="ck-stat-label">체크인</div><div class="ck-stat-val text-blue"><span id="maleIn">0</span></div></div>
                             <div><div class="ck-stat-label">입장등록</div><div class="ck-stat-val text-teal"><span id="maleReg">0</span></div></div>
                             <div><div class="ck-stat-label">미도착</div><div class="ck-stat-val text-secondary"><span id="maleOut">0</span></div></div>
+                            <div><div class="ck-stat-label">노쇼</div><div class="ck-stat-val text-red"><span id="maleNoShow">0</span></div></div>
+                            <div><div class="ck-stat-label">이탈</div><div class="ck-stat-val text-purple"><span id="maleLeft">0</span></div></div>
                         </div>
                     </div>
                     <div class="collapse show" id="maleCollapse">
@@ -295,9 +311,11 @@
                          data-bs-toggle="collapse" data-bs-target="#femaleCollapse" aria-expanded="true" aria-controls="femaleCollapse">
                         <h3 class="card-title mb-0 d-flex align-items-center gap-1">👩 여 <span class="text-secondary fw-normal fs-5">· 명단 <span id="femaleTotal">0</span>명</span> <i class="ti ti-chevron-down ck-chevron" aria-hidden="true"></i></h3>
                         <div class="ck-col-stats">
-                            <div><div class="ck-stat-label">참석</div><div class="ck-stat-val text-pink"><span id="femaleIn">0</span></div></div>
+                            <div><div class="ck-stat-label">체크인</div><div class="ck-stat-val text-pink"><span id="femaleIn">0</span></div></div>
                             <div><div class="ck-stat-label">입장등록</div><div class="ck-stat-val text-teal"><span id="femaleReg">0</span></div></div>
                             <div><div class="ck-stat-label">미도착</div><div class="ck-stat-val text-secondary"><span id="femaleOut">0</span></div></div>
+                            <div><div class="ck-stat-label">노쇼</div><div class="ck-stat-val text-red"><span id="femaleNoShow">0</span></div></div>
+                            <div><div class="ck-stat-label">이탈</div><div class="ck-stat-val text-purple"><span id="femaleLeft">0</span></div></div>
                         </div>
                     </div>
                     <div class="collapse show" id="femaleCollapse">
@@ -334,7 +352,7 @@
                             <i class="ti ti-checks me-1"></i><span>더미 체크인</span>
                         </button>
                         <button type="button" class="btn btn-outline-warning" id="checkinDevSeedBtn"
-                                title="참석(체크인)한 사람 기준으로 입장등록 더미 데이터를 생성합니다 (개발용)">
+                                title="체크인한 사람 기준으로 입장등록 더미 데이터를 생성합니다 (개발용)">
                             <i class="ti ti-flask me-1"></i><span>더미 입장등록</span>
                         </button>
                     @endif
@@ -447,19 +465,34 @@
             return n;
         }
 
+        // 명단 분류 집계 (상단 현황 · 남/여 열 공통). 한 사람은 아래 중 정확히 한 곳에만 들어간다.
+        //  - 체크인: 체크인했고 이탈하지 않음 (그중 입장등록 완료 / 대기로 다시 나뉜다)
+        //  - 미도착: 아직 체크인 전 (행사 진행 중)
+        //  - 노쇼: 종료(X)될 때까지 체크인 안 함 (서버 is_no_show)
+        //  - 이탈: 체크인 후 이탈 처리 (서버 is_left = EventRoster::isLeft())
+        function classify(rows){
+            var c = { total: rows.length, attend: 0, reg: 0, wait: 0, out: 0, noShow: 0, left: 0 };
+            rows.forEach(function(r){
+                if(r.is_left){ c.left++; }
+                else if(r.checked_in){ c.attend++; if(r.registered){ c.reg++; } else { c.wait++; } }
+                else if(r.is_no_show){ c.noShow++; }
+                else { c.out++; }
+            });
+            return c;
+        }
+
         function renderStats(){
-            var total = rosters.length;
-            var inCnt = rosters.filter(function(r){ return r.checked_in; }).length;
-            var regCnt = rosters.filter(function(r){ return r.registered; }).length;
-            var rate = total > 0 ? Math.round(inCnt * 100 / total) : 0;
-            $('#statTotal').text(total);
-            $('#statIn').text(inCnt);
-            $('#statOut').text(total - inCnt);
-            $('#statReg').text(regCnt);
+            var c    = classify(rosters);
+            var rate = c.total > 0 ? Math.round(c.attend * 100 / c.total) : 0;
+            $('#statTotal').text(c.total);
+            $('#statIn').text(c.attend);
+            $('#statOut').text(c.out);
+            $('#statReg').text(c.reg);
+            $('#statNoShow').text(c.noShow);
+            $('#statLeft').text(c.left);
             $('#statInRate').text(rate);
             $('#statInBar').css('width', rate + '%');
-            // 입장등록 대기 = 참석했지만 아직 입장등록 전
-            $('#statRegWait').text(rosters.filter(function(r){ return r.checked_in && !r.registered; }).length);
+            $('#statRegWait').text(c.wait);
         }
 
         // 정렬: ① 미배정(아직 체크인 안 함·노쇼) → ② 이탈자(체크인 후 번호표 해제) → ③ 체크인 완료(번호 순) → 닉네임 순
@@ -517,7 +550,7 @@
                     : `<span class="badge bg-red-lt"><i class="ti ti-alert-triangle me-1"></i>테이블 미지정</span>`;
             }
 
-            // 상태: 미도착 → 참석(입장등록 대기) → 입장등록 완료 / 이탈
+            // 상태: 미도착 → 체크인(입장등록 대기) → 입장등록 완료 / 이탈
             var status = !inState
                 ? (r.is_no_show
                     ? '<span class="ck-pill is-noshow"><i class="ti ti-user-x"></i>노쇼</span>'
@@ -573,7 +606,7 @@
                   + ` data-id="${r.id}" data-name="${esc(nickname)}" aria-label="${esc(nickname)} 명단에서 삭제">`
                   + `<i class="ti ti-trash me-1"></i>삭제</button>`;
 
-            // 참석자 이탈(환불) 처리: 환불 비율 선택 → 입금 완료 + 좌석·번호표 해제
+            // 체크인한 사람 이탈(환불) 처리: 환불 비율 선택 → 입금 완료 + 좌석·번호표 해제
             var leaveBtn = (inState && !isLeft)
                 ? `<button type="button" class="btn btn-sm btn-outline-danger btn-checkin-leave"`
                   + ` data-id="${r.id}" data-name="${esc(nickname)}" aria-label="${esc(nickname)} 환불·이탈 처리"><i class="ti ti-door-exit me-1"></i>환불·이탈</button>` : '';
@@ -590,7 +623,7 @@
                 +      ` role="${toggleLocked ? 'group' : 'button'}" tabindex="${toggleLocked ? '-1' : '0'}" data-id="${r.id}"`
                 +      ` data-locked="${toggleLocked ? '1' : '0'}"`
                 +      ` aria-pressed="${inState ? 'true' : 'false'}"`
-                +      ` aria-label="${esc(nickname)} ${esc(pfLabel)} ${inState ? '참석됨, 탭하면 취소' : '미도착, 탭하면 체크인'}">`
+                +      ` aria-label="${esc(nickname)} ${esc(pfLabel)} ${inState ? '체크인됨, 탭하면 취소' : '미도착, 탭하면 체크인'}">`
                 +   `<div class="ck-top">${ticket}`
                 +     `<div class="ck-ident"><div class="ck-name">${name}</div><div class="ck-sub">${pf}${tableBadge}</div></div>`
                 +     `<div class="ck-status">${status}</div>`
@@ -600,14 +633,16 @@
                 + `</div>`;
         }
 
-        function fillColumn(listSel, emptySel, inSel, totalSel, regSel, rows){
-            var inCnt = rows.filter(function(r){ return r.checked_in; }).length;
-            var regCnt = rows.filter(function(r){ return r.registered; }).length;
-            // 미도착 칸: "#maleIn" → "#maleOut"
-            $(inSel.replace(/In$/, 'Out')).text(rows.length - inCnt);
-            $(inSel).text(inCnt);
-            $(regSel).text(regCnt);
-            $(totalSel).text(rows.length);
+        function fillColumn(prefix, rows){
+            var c = classify(rows);
+            $('#' + prefix + 'In').text(c.attend);
+            $('#' + prefix + 'Reg').text(c.reg);
+            $('#' + prefix + 'Out').text(c.out);
+            $('#' + prefix + 'NoShow').text(c.noShow);
+            $('#' + prefix + 'Left').text(c.left);
+            $('#' + prefix + 'Total').text(c.total);
+            var listSel  = '#' + prefix + 'List';
+            var emptySel = '#' + prefix + 'Empty';
             if(rows.length === 0){
                 $(listSel).empty();
                 $(emptySel).show();
@@ -624,8 +659,8 @@
             var males   = rows.filter(function(r){ return r.gender !== 'F'; }); // 성별은 M/F 필수, 그 외는 남으로 귀속
             var females = rows.filter(function(r){ return r.gender === 'F'; });
 
-            fillColumn('#maleList',   '#maleEmpty',   '#maleIn',   '#maleTotal',   '#maleReg',   males);
-            fillColumn('#femaleList', '#femaleEmpty', '#femaleIn', '#femaleTotal', '#femaleReg', females);
+            fillColumn('male',   males);
+            fillColumn('female', females);
         }
 
         // 목록 조회. 동시에 여러 번 요청되지 않도록 진행 중이면 건너뛴다.
@@ -687,17 +722,17 @@
         // 수동 새로고침 버튼
         $('#checkinRefreshBtn').on('click', load);
 
-        // [개발용] 더미 입장등록: 참석(체크인)한 사람 기준으로 회원·좌석을 생성한다.
+        // [개발용] 더미 입장등록: 체크인한 사람 기준으로 회원·좌석을 생성한다.
         $('#checkinDevSeedBtn').on('click', async function(){
             var inCnt = rosters.filter(function(r){ return r.checked_in; }).length;
             if(inCnt === 0){
-                await salert({ text: '참석(체크인)한 사람이 없습니다. 먼저 체크인을 진행해 주세요.', cancel: false });
+                await salert({ text: '체크인한 사람이 없습니다. 먼저 체크인을 진행해 주세요.', cancel: false });
                 return;
             }
             var ok = await Swal.fire({
                 icon: 'question',
                 title: '더미 입장등록 생성',
-                html: '현재 <b>참석(체크인) ' + inCnt + '명</b> 기준으로<br>입장등록(회원) 더미 데이터를 생성할까요?'
+                html: '현재 <b>체크인 ' + inCnt + '명</b> 기준으로<br>입장등록(회원) 더미 데이터를 생성할까요?'
                     + '<div class="text-secondary small mt-1">이미 입장등록된 번호는 건너뜁니다. (개발용)</div>',
                 showCancelButton: true, reverseButtons: true,
                 confirmButtonText: '생성', cancelButtonText: '취소',
@@ -1109,7 +1144,7 @@
             return t ? t.table_no : '';
         }
 
-        // 행 탭: 미도착이면 번호표 입력(비우면 자동) 후 체크인, 참석이면 확인 후 취소(번호표 회수)
+        // 행 탭: 미도착이면 번호표 입력(비우면 자동) 후 체크인, 체크인 상태면 확인 후 취소(번호표 회수)
         async function toggle(id){
             if(IS_CLOSED){ return; } // 종료된 행사는 체크인 처리하지 않는다.
             var r = findRoster(id);
@@ -1124,7 +1159,7 @@
                 var cancel = await Swal.fire({
                     icon: 'warning',
                     title: '체크인 취소',
-                    html: '<b>' + esc(nick) + '</b> 님의 참석을 취소하고<br>번호표(' + genderText(r.gender) + ' ' + (r.ticket_no || '-') + '번)를 회수할까요?',
+                    html: '<b>' + esc(nick) + '</b> 님의 체크인을 취소하고<br>번호표(' + genderText(r.gender) + ' ' + (r.ticket_no || '-') + '번)를 회수할까요?',
                     showCancelButton: true, reverseButtons: true,
                     confirmButtonText: '취소하기', cancelButtonText: '닫기',
                     confirmButtonColor: '#d33', cancelButtonColor: '#6c757d'
@@ -1233,7 +1268,7 @@
             });
         }
         $(document).on('click', '.btn-checkin-del', async function(e){
-            e.stopPropagation(); // 행 참석 토글로 번지지 않게
+            e.stopPropagation(); // 행 체크인 토글로 번지지 않게
             var id = $(this).data('id');
             var nm = $(this).data('name') || '';
             if(await salert({text: `'${nm}' 을(를) 명단에서 삭제하시겠습니까?`})){
@@ -1252,7 +1287,7 @@
 
         // 환불·이탈 처리: 환불 비율을 고르면 페이백 입금 완료 + 좌석·번호표 해제를 한 번에 한다.
         $(document).on('click', '.btn-checkin-leave', async function(e){
-            e.stopPropagation(); // 행 참석 토글로 번지지 않게
+            e.stopPropagation(); // 행 체크인 토글로 번지지 않게
             var id = $(this).data('id');
             var nm = $(this).data('name') || '';
             var ans = await Swal.fire({
@@ -1385,7 +1420,7 @@
 
         // 프로필(닉네임·플랫폼·키·년생·직업·장점) 입력/수정
         $(document).on('click', '.btn-checkin-profile', async function(e){
-            e.stopPropagation(); // 행 참석 토글로 번지지 않게
+            e.stopPropagation(); // 행 체크인 토글로 번지지 않게
             var id = $(this).data('id');
             var r  = rosters.find(function(x){ return x.id === id; });
             if(!r){ return; }
@@ -1540,7 +1575,7 @@
                     + '<div style="text-align:left;font-size:.85rem;color:#475569;font-weight:700;margin:8px 0 4px;">대상</div>'
                     + '<select id="swal-ri-scope" class="swal2-select" style="width:100%;margin:0;">'
                     +   '<option value="all">전체 신청자 (' + rosters.length + '명)</option>'
-                    +   '<option value="in">참석(체크인)한 사람만 (' + arrived + '명)</option>'
+                    +   '<option value="in">체크인한 사람만 (' + arrived + '명)</option>'
                     + '</select>'
                     + '<div style="text-align:left;font-size:.85rem;color:#475569;font-weight:700;margin:12px 0 4px;">함께 넣을 행사 (2열)</div>'
                     + '<select id="swal-ri-event2" class="swal2-select" style="width:100%;margin:0;">' + eventOpts + '</select>'
@@ -1558,7 +1593,7 @@
                     +   '<label style="display:flex;align-items:center;gap:8px;margin:6px 0;font-size:.92rem;font-weight:700;color:#374151;cursor:pointer;"><input type="radio" name="swal-ri-extra" value="2" checked style="width:18px;height:18px;"> 모집중 2자리 추가</label>'
                     + '</div>',
                 didOpen: function(){
-                    // 대상(전체/참석자만)·2열 선택에 따라 모집중 선택 가능 여부와 안내 문구를 바꾼다.
+                    // 대상(전체/체크인한 사람만)·2열 선택에 따라 모집중 선택 가능 여부와 안내 문구를 바꾼다.
                     //  - 남/여 중 많은 쪽이 10명 미만: 10줄까지 자동으로 채우므로 선택 불가(안내만)
                     //  - 10명 이상: 추가 안 함 / 1자리 / 2자리 선택
                     var MIN_ROWS = 10;

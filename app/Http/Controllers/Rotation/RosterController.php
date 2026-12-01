@@ -164,6 +164,8 @@ class RosterController extends RotationBaseController
                 'can_restore'       => $r->checked_in_at !== null && $r->ticket_no === null && is_array($r->left_snapshot),
                 'checked_in'        => $r->checked_in_at !== null,
                 'is_no_show'        => $isClosed && $r->checked_in_at === null,
+                // 이탈(환불) 처리 여부 — 판정은 EventRoster::isLeft() 한 곳에서만 한다.
+                'is_left'           => $r->isLeft(),
                 'checked_in_at'     => $r->checked_in_at?->format('Y-m-d H:i'),
                 // 입장등록 여부: 이 번호표(같은 성별)로 가입한 회원이 있는지
                 'registered'        => $regKey !== null && isset($registered[$regKey]),

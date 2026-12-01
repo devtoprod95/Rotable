@@ -400,6 +400,11 @@ class RosterService
         try {
             $roster = EventRoster::findOrFail($rosterId);
 
+            // 종료(X)된 행사는 체크인/체크인 취소를 막는다. (노쇼·참석 기록이 확정된 상태)
+            if (EventRound::whereKey($roster->event_id)->value('status') === EventRound::STATUS_CLOSED) {
+                return helpersFailMessage('종료된 행사는 체크인하거나 체크인을 취소할 수 없습니다.');
+            }
+
             // 참석 → 미도착 (취소)
             if ($roster->checked_in_at !== null) {
                 if ($roster->ticket_no !== null
@@ -673,10 +678,8 @@ class RosterService
     public function rosterLeave(int $eventId, int $rosterId, ?int $refundRate, ?int $adminId): array
     {
         try {
-            $event = EventRound::findOrFail($eventId);
-            if ($event->status === EventRound::STATUS_CLOSED) {
-                return helpersFailMessage('종료된 행사는 이탈 처리할 수 없습니다.');
-            }
+            // 이탈 사실을 행사가 끝난 뒤에 알게 될 수도 있으므로, 종료(X)된 행사에서도 처리할 수 있다.
+            EventRound::findOrFail($eventId);
 
             return DB::transaction(function () use ($eventId, $rosterId, $refundRate, $adminId): array {
                 $roster = EventRoster::where('event_id', $eventId)->lockForUpdate()->find($rosterId);
@@ -780,10 +783,8 @@ class RosterService
     public function rosterRestore(int $eventId, int $rosterId): array
     {
         try {
-            $event = EventRound::findOrFail($eventId);
-            if ($event->status === EventRound::STATUS_CLOSED) {
-                return helpersFailMessage('종료된 행사는 이탈 원복을 할 수 없습니다.');
-            }
+            // 종료 후 이탈 처리를 허용하므로 원복도 종료(X)된 행사에서 할 수 있다.
+            EventRound::findOrFail($eventId);
 
             return DB::transaction(function () use ($eventId, $rosterId): array {
                 $roster = EventRoster::where('event_id', $eventId)->lockForUpdate()->find($rosterId);

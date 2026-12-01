@@ -123,6 +123,8 @@ class RosterController extends RotationBaseController
         $registered = $this->rosterService->registeredTickets($id);
         // 입장등록 완료자의 회원 상세 모달용 데이터 ("성별|번호" => 회원 배열)
         $memberDetails = $this->memberDetailsByTicket($id);
+        // 종료(X)된 행사에서 끝까지 체크인하지 않은 사람은 노쇼로 표시한다.
+        $isClosed = EventRound::whereKey($id)->value('status') === EventRound::STATUS_CLOSED;
 
         // 페이백 정보(비율·금액·입금 상태)를 카드에 함께 보여주려고 한 번에 불러온다.
         // 테이블은 기준 좌석(seat)에만 저장하므로 함께 불러온다.
@@ -130,7 +132,7 @@ class RosterController extends RotationBaseController
         // 이탈 처리된 사람은 번호표가 비어 있으므로 보관해 둔 회원 id 로 상세 데이터를 붙인다.
         $leftDetails  = $this->memberDetailsById($id, $rosterModels->pluck('left_member_id')->filter()->map(fn ($v) => (int) $v)->values()->all());
 
-        $rosters = $rosterModels->map(function (EventRoster $r) use ($registered, $memberDetails, $leftDetails): array {
+        $rosters = $rosterModels->map(function (EventRoster $r) use ($registered, $memberDetails, $leftDetails, $isClosed): array {
             $regKey = $r->ticket_no !== null ? ($r->gender . '|' . (int) $r->ticket_no) : null;
 
             return [
@@ -161,6 +163,7 @@ class RosterController extends RotationBaseController
                 // 이탈 처리 기록이 있어 원복할 수 있는지
                 'can_restore'       => $r->checked_in_at !== null && $r->ticket_no === null && is_array($r->left_snapshot),
                 'checked_in'        => $r->checked_in_at !== null,
+                'is_no_show'        => $isClosed && $r->checked_in_at === null,
                 'checked_in_at'     => $r->checked_in_at?->format('Y-m-d H:i'),
                 // 입장등록 여부: 이 번호표(같은 성별)로 가입한 회원이 있는지
                 'registered'        => $regKey !== null && isset($registered[$regKey]),

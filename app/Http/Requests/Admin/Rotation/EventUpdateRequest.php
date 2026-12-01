@@ -18,6 +18,10 @@ class EventUpdateRequest extends ApiFormRequest
     protected function prepareForValidation(): void
     {
         $this->prepareFeeFields();
+        // 앞뒤 공백만 다른 행사명은 같은 이름으로 본다.
+        if (is_string($this->input('title'))) {
+            $this->merge(['title' => trim($this->input('title'))]);
+        }
     }
 
     /**
@@ -26,7 +30,8 @@ class EventUpdateRequest extends ApiFormRequest
     public function rules(): array
     {
         return array_merge([
-            'title'               => 'required|string|max:255',
+            // 행사명은 중복될 수 없다. (자기 자신은 제외)
+            'title'               => ['required', 'string', 'max:255', Rule::unique('event_rounds', 'title')->ignore((int) $this->route('id'))],
             'type'                => ['required', Rule::in([EventRound::TYPE_WINE, EventRound::TYPE_ONE])],
             'event_time'          => 'required|date',
             'review_gate_enabled' => 'nullable|boolean',
@@ -39,6 +44,8 @@ class EventUpdateRequest extends ApiFormRequest
      */
     public function messages(): array
     {
-        return $this->feeMessages();
+        return array_merge([
+            'title.unique' => '이미 같은 이름의 행사가 있습니다. 다른 행사명을 입력해 주세요.',
+        ], $this->feeMessages());
     }
 }

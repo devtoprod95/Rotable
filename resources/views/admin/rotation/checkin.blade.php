@@ -12,7 +12,10 @@
     .checkin-row[data-locked="1"]:active{ background:inherit; }
     .checkin-row:focus-visible{ outline:3px solid #3b82f6; outline-offset:-3px; }
     .checkin-in{ background:#ecfdf5 !important; border-left:4px solid #34d399; }
+    /* 상태별 카드 색: 미배정=색 없음 / 노쇼=빨강 / 이탈자=보라 / 체크인 완료=초록 */
     .checkin-out{ background:#ffffff; border-left:4px solid transparent; }
+    .checkin-noshow{ background:#ffe3e3 !important; border-left:6px solid #e03131; }
+    .checkin-left{ background:#f8f0fc !important; border-left:4px solid #ae3ec9; }
 
     /* 상단 현황 */
     .ck-head .ck-updated{ white-space:nowrap; }
@@ -42,13 +45,16 @@
     .checkin-row .ck-ticket.is-m{ background:#206bc4; color:#fff; }
     .checkin-row .ck-ticket.is-f{ background:#d6336c; color:#fff; }
     .checkin-row .ck-ticket.is-none{ background:#f1f3f5; color:#868e96; font-size:.75rem; font-weight:700; }
-    .checkin-row .ck-ticket.is-left{ background:#fff0f0; color:#c92a2a; border:1px solid #ffc9c9; font-size:.8rem; font-weight:800; }
+    .checkin-row .ck-ticket.is-noshow{ background:#e03131; color:#fff; font-size:.85rem; font-weight:800; }
+    .checkin-row .ck-ticket.is-left{ background:#f3d9fa; color:#862e9c; border:1px solid #e599f7; font-size:.8rem; font-weight:800; }
     .checkin-row .ck-ident{ flex:1 1 auto; min-width:0; }
     .checkin-row .ck-name{ font-weight:800; font-size:1.08rem; overflow-wrap:anywhere; line-height:1.3; }
     .checkin-row .ck-sub{ display:flex; flex-wrap:wrap; gap:.25rem; margin-top:.2rem; }
     .checkin-row .ck-status{ flex:0 0 auto; text-align:right; }
     .checkin-row .ck-pill{ display:inline-flex; align-items:center; gap:.25rem; border-radius:999px; padding:.3rem .65rem; font-size:.8rem; font-weight:700; white-space:nowrap; }
     .checkin-row .ck-pill.is-out{ background:#f1f3f5; color:#495057; }
+    .checkin-row .ck-pill.is-noshow{ background:#e03131; color:#fff; }
+    .checkin-row .ck-pill.is-left{ background:#f3d9fa; color:#862e9c; }
     .checkin-row .ck-pill.is-wait{ background:#fff3bf; color:#8a6d00; }
     .checkin-row .ck-pill.is-done{ background:#0ca678; color:#fff; }
     .checkin-row .ck-info{ margin:.6rem 0 0; padding:.5rem .65rem; background:rgba(0,0,0,.025); border-radius:10px; }
@@ -412,6 +418,8 @@
         var TABLES = @json($tables->map(fn($t) => ['id' => $t->id, 'table_no' => $t->table_no])->values());
         // 1:1 소개팅 여부 — true 면 테이블당 같은 성별 1명 제약(이미 찬 테이블은 드롭다운에서 숨김)
         var IS_ONE_TO_ONE = @json($event->isOneToOne());
+        // 종료(X)된 행사 — 체크인/체크인 취소를 막는다. (카드를 눌러도 아무 동작 안 함, 버튼도 숨김)
+        var IS_CLOSED = @json($event->status === \App\Models\EventRound::STATUS_CLOSED);
 
         // 플랫폼 표시 라벨/색상 (문토/프립)
         var PLATFORM_LABEL = @json(collect($platformOptions)->pluck('label', 'id'));
@@ -454,13 +462,13 @@
             $('#statRegWait').text(rosters.filter(function(r){ return r.checked_in && !r.registered; }).length);
         }
 
-        // 정렬: ① 미도착(아직 체크인 안 한 사람) 먼저 → ② 번호표 있는 사람 먼저(번호 순) → ③ 닉네임 순
+        // 정렬: ① 미배정(아직 체크인 안 함·노쇼) → ② 이탈자(체크인 후 번호표 해제) → ③ 체크인 완료(번호 순) → 닉네임 순
         function byTicketThenName(a, b){
-            // ① 미도착 우선 (checked_in=false 가 위로)
-            var ar = a.checked_in ? 1 : 0;
-            var br = b.checked_in ? 1 : 0;
+            function rank(r){ return !r.checked_in ? 0 : (!r.ticket_no ? 1 : 2); }
+            var ar = rank(a);
+            var br = rank(b);
             if(ar !== br){ return ar - br; }
-            // ② 번호표 순 (미배정은 뒤)
+            // 번호표 순 (미배정은 뒤)
             var ta = a.ticket_no == null ? Infinity : a.ticket_no;
             var tb = b.ticket_no == null ? Infinity : b.ticket_no;
             if(ta !== tb){ return ta < tb ? -1 : 1; }
@@ -472,7 +480,8 @@
         function hhmm(v){ return v ? String(v).slice(-5) : ''; }
         function row(r){
             var inState = r.checked_in;
-            var stateCls = inState ? 'checkin-in' : 'checkin-out';
+            // 이탈자(체크인 후 번호표 해제)는 체크인 완료(초록)와 다른 색으로 구분한다.
+            var stateCls = !inState ? (r.is_no_show ? 'checkin-noshow' : 'checkin-out') : (r.ticket_no ? 'checkin-in' : 'checkin-left');
             var nickname = r.name || '닉네임 없음';
             var name = r.name ? esc(r.name) : '<span class="text-secondary">닉네임 없음</span>';
             var pfLabel = PLATFORM_LABEL[r.platform] || r.platform || '';
@@ -494,7 +503,9 @@
                   + `<span class="ck-ticket-g">${genderText(r.gender)}</span><span class="ck-ticket-no">${r.ticket_no}</span></div>`
                 : (inState
                     ? `<div class="ck-ticket is-left" aria-label="이탈자">이탈자</div>`
-                    : `<div class="ck-ticket is-none">번호<br>미배정</div>`);
+                    : (r.is_no_show
+                        ? `<div class="ck-ticket is-noshow" aria-label="노쇼">노쇼</div>`
+                        : `<div class="ck-ticket is-none">번호<br>미배정</div>`));
 
             // 테이블 (체크인한 사람만. 미지정이면 입장등록이 막히므로 경고)
             // 이탈(환불) 처리된 사람: 체크인은 남아 있지만 번호표·테이블이 비워진 상태
@@ -508,9 +519,11 @@
 
             // 상태: 미도착 → 참석(입장등록 대기) → 입장등록 완료 / 이탈
             var status = !inState
-                ? '<span class="ck-pill is-out"><i class="ti ti-clock"></i>미도착</span>'
+                ? (r.is_no_show
+                    ? '<span class="ck-pill is-noshow"><i class="ti ti-user-x"></i>노쇼</span>'
+                    : '<span class="ck-pill is-out"><i class="ti ti-clock"></i>미도착</span>')
                 : (isLeft
-                    ? '<span class="ck-pill is-out"><i class="ti ti-door-exit"></i>이탈</span>'
+                    ? '<span class="ck-pill is-left"><i class="ti ti-door-exit"></i>이탈</span>'
                     : (r.registered
                         ? '<span class="ck-pill is-done"><i class="ti ti-user-check"></i>입장등록 완료</span>'
                         : '<span class="ck-pill is-wait"><i class="ti ti-hourglass"></i>입장등록 대기</span>'));
@@ -537,7 +550,9 @@
             // 입장등록을 마친 사람은 체크인 취소가 막혀 있으므로(서버 거부) 버튼을 보이지 않는다.
             // 이탈 기록이 있어 원복할 수 있는 사람은 체크인 취소 대신 "이탈 원복"만 제공한다.
             var canRestore = isLeft && !!r.can_restore;
-            var toggleBtn = ((inState && r.registered) || canRestore) ? '' : inState
+            // 체크인 토글이 막힌 카드: 입장등록 완료 · 원복 대상 이탈자 · 종료된 행사
+            var toggleLocked = (inState && r.registered) || canRestore || IS_CLOSED;
+            var toggleBtn = toggleLocked ? '' : inState
                 ? `<button type="button" class="btn btn-sm btn-outline-warning btn-checkin-toggle" data-id="${r.id}"`
                   + ` aria-label="${esc(nickname)} 체크인 취소"><i class="ti ti-arrow-back-up me-1"></i>체크인 취소</button>`
                 : `<button type="button" class="btn btn-sm btn-success btn-checkin-toggle" data-id="${r.id}"`
@@ -572,8 +587,8 @@
             var secondaryCount = [profBtn, memberBtn, ticketBtn, leaveBtn, restoreBtn, delBtn].filter(function(b){ return b; }).length + (memberBtn && !isLeft ? 1 : 0); // 로그인 버튼이 함께 있으면 memberBtn 은 버튼 2개
 
             return `<div class="list-group-item checkin-row ${stateCls}"`
-                +      ` role="${((inState && r.registered) || canRestore) ? 'group' : 'button'}" tabindex="${((inState && r.registered) || canRestore) ? '-1' : '0'}" data-id="${r.id}"`
-                +      ` data-locked="${((inState && r.registered) || canRestore) ? '1' : '0'}"`
+                +      ` role="${toggleLocked ? 'group' : 'button'}" tabindex="${toggleLocked ? '-1' : '0'}" data-id="${r.id}"`
+                +      ` data-locked="${toggleLocked ? '1' : '0'}"`
                 +      ` aria-pressed="${inState ? 'true' : 'false'}"`
                 +      ` aria-label="${esc(nickname)} ${esc(pfLabel)} ${inState ? '참석됨, 탭하면 취소' : '미도착, 탭하면 체크인'}">`
                 +   `<div class="ck-top">${ticket}`
@@ -1096,6 +1111,7 @@
 
         // 행 탭: 미도착이면 번호표 입력(비우면 자동) 후 체크인, 참석이면 확인 후 취소(번호표 회수)
         async function toggle(id){
+            if(IS_CLOSED){ return; } // 종료된 행사는 체크인 처리하지 않는다.
             var r = findRoster(id);
             if(!r){ return; }
             var nick = r.name || '닉네임 없음';

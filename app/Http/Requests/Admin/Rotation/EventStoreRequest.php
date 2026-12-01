@@ -18,6 +18,10 @@ class EventStoreRequest extends ApiFormRequest
     protected function prepareForValidation(): void
     {
         $this->prepareFeeFields();
+        // 앞뒤 공백만 다른 행사명은 같은 이름으로 본다.
+        if (is_string($this->input('title'))) {
+            $this->merge(['title' => trim($this->input('title'))]);
+        }
     }
 
     /**
@@ -26,7 +30,8 @@ class EventStoreRequest extends ApiFormRequest
     public function rules(): array
     {
         return array_merge([
-            'title'               => 'required|string|max:255',
+            // 행사명은 중복될 수 없다. (행사 선택·명단 불러오기 등에서 이름으로 구분한다)
+            'title'               => ['required', 'string', 'max:255', Rule::unique('event_rounds', 'title')],
             'type'                => ['required', Rule::in([EventRound::TYPE_WINE, EventRound::TYPE_ONE])],
             'event_time'          => 'required|date',
             'table_count'         => 'required|integer|min:1|max:100',
@@ -41,6 +46,7 @@ class EventStoreRequest extends ApiFormRequest
     public function messages(): array
     {
         return array_merge([
+            'title.unique'         => '이미 같은 이름의 행사가 있습니다. 다른 행사명을 입력해 주세요.',
             'table_count.required' => '테이블 수를 1개 이상 입력해주세요.',
             'table_count.min'      => '테이블 수를 1개 이상 입력해주세요.',
             'table_count.max'      => '테이블 수는 최대 100개까지 입력할 수 있습니다.',

@@ -10,14 +10,15 @@
 <style>
     /* 합계 타일 */
     .pb-stats{ display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:.5rem; }
-    @media (min-width: 768px){ .pb-stats{ grid-template-columns:repeat(4, minmax(0, 1fr)); } }
+    @media (min-width: 768px){ .pb-stats{ grid-template-columns:repeat(3, minmax(0, 1fr)); } }
+    /* 모바일 2열: 마지막(전체) 칸은 한 줄 전체 */
+    @media (max-width: 767.98px){ .pb-stats .pb-tile.is-total{ grid-column:1 / -1; } }
     .pb-tile{ border-radius:12px; padding:.6rem .75rem; background:#f8f9fa; border-left:4px solid #adb5bd; }
     .pb-tile .pb-name{ font-size:.8rem; font-weight:700; color:#495057; }
     .pb-tile .pb-num{ font-size:clamp(1.15rem, 5vw, 1.6rem); font-weight:800; line-height:1.2; overflow-wrap:anywhere; }
     .pb-tile .pb-desc{ font-size:.78rem; color:#868e96; }
     .pb-tile.is-wait{ border-left-color:#f76707; background:#fff4e6; } .pb-tile.is-wait .pb-num{ color:#d9480f; }
     .pb-tile.is-done{ border-left-color:#2fb344; background:#ebf9ee; } .pb-tile.is-done .pb-num{ color:#2fb344; }
-    .pb-tile.is-noshow{ border-left-color:#d63939; background:#fdecec; } .pb-tile.is-noshow .pb-num{ color:#d63939; }
     .pb-tile.is-total{ border-left-color:#495057; }
 
     /* 접기/펼치기 카드 머리 */
@@ -83,7 +84,6 @@
     .pb-amount{ flex:0 0 auto; text-align:right; }
     .pb-amount .pb-pay{ font-size:1.25rem; font-weight:800; color:#d9480f; white-space:nowrap; }
     .pb-card.is-done .pb-amount .pb-pay{ color:#2fb344; }
-    .pb-card.is-noshow .pb-amount .pb-pay{ color:#adb5bd; text-decoration:line-through; }
     .pb-amount .pb-calc{ font-size:.75rem; color:#868e96; white-space:nowrap; }
     .pb-info{ margin:.6rem 0 0; padding:.5rem .65rem; background:#f8f9fa; border-radius:10px; }
     .pb-info > div{ display:flex; gap:.5rem; font-size:.86rem; line-height:1.6; align-items:center; }
@@ -186,11 +186,6 @@
                         <div class="pb-num" id="sumDoneAmount">0원</div>
                         <div class="pb-desc"><span id="sumDoneCount">0</span>명</div>
                     </div>
-                    <div class="pb-tile is-noshow">
-                        <div class="pb-name">노쇼</div>
-                        <div class="pb-num"><span id="sumNoShowCount">0</span>명</div>
-                        <div class="pb-desc">체크인 안 함 · 합계에서 제외</div>
-                    </div>
                     <div class="pb-tile is-total">
                         <div class="pb-name">페이백 대상</div>
                         <div class="pb-num"><span id="sumTotalCount">0</span>명</div>
@@ -268,8 +263,6 @@
                         <label class="btn btn-outline-orange" for="pbFilterWait">입금 대기</label>
                         <input type="radio" class="btn-check" name="pbFilter" id="pbFilterDone" value="done" autocomplete="off">
                         <label class="btn btn-outline-green" for="pbFilterDone">입금 완료</label>
-                        <input type="radio" class="btn-check" name="pbFilter" id="pbFilterNoShow" value="noshow" autocomplete="off">
-                        <label class="btn btn-outline-red" for="pbFilterNoShow">노쇼</label>
                     </div>
                     <button type="button" class="btn btn-success px-4" id="pbAddBtn"><i class="ti ti-plus me-1"></i>대상 추가</button>
                 </div>
@@ -338,14 +331,12 @@
             $('#sumWaitCount').text(s.waiting_count || 0);
             $('#sumDoneAmount').text(won(s.done_sum));
             $('#sumDoneCount').text(s.done_count || 0);
-            $('#sumNoShowCount').text(s.no_show_count || 0);
             $('#sumTotalCount').text(s.total_count || 0);
         }
 
         function matchFilter(r, f){
-            if(f === 'wait'){ return !r.is_done && !r.is_no_show; }
+            if(f === 'wait'){ return !r.is_done; } // 노쇼도 입금 전이면 입금 대기 (노쇼 배지로 구분)
             if(f === 'done'){ return r.is_done; }
-            if(f === 'noshow'){ return r.is_no_show; }
             return true;
         }
 
@@ -359,9 +350,10 @@
                     : '<div class="pb-ticket is-none">번호<br>미배정</div>');
             var badges = '<span class="badge ' + (r.payback_rate === 100 ? 'bg-purple-lt' : 'bg-blue-lt') + '">' + esc(RATE_LABEL[r.payback_rate] || (r.payback_rate + '%')) + '</span>'
                 + (r.is_early_bird ? '<span class="badge bg-pink-lt">얼리버드</span>' : '<span class="badge bg-secondary-lt">정가</span>')
+                // 노쇼 여부와 입금 상태는 따로 보여준다. (노쇼여도 입금할 수 있다)
+                + (r.is_no_show ? '<span class="badge bg-red text-white"><i class="ti ti-user-x me-1"></i>노쇼</span>' : '')
                 + (r.is_done ? '<span class="badge bg-green text-white"><i class="ti ti-check me-1"></i>입금 완료</span>'
-                    : (r.is_no_show ? '<span class="badge bg-red text-white"><i class="ti ti-user-x me-1"></i>노쇼</span>'
-                        : '<span class="badge bg-orange-lt">입금 대기</span>'))
+                    : '<span class="badge bg-orange-lt">입금 대기</span>')
                 + (r.is_left ? '<span class="badge bg-red-lt"><i class="ti ti-door-exit me-1"></i>이탈</span>'
                     : (r.checked_in ? '<span class="badge bg-teal-lt">체크인</span>' : ''));
 
@@ -381,7 +373,7 @@
 
             var toggle = r.is_done
                 ? '<button type="button" class="btn btn-outline-secondary btn-transfer" data-id="' + r.id + '" data-done="0"><i class="ti ti-arrow-back-up me-1"></i>완료 취소</button>'
-                : '<button type="button" class="btn btn-success btn-transfer" data-id="' + r.id + '" data-done="1"' + (r.is_no_show ? ' disabled title="노쇼는 입금 완료할 수 없어요"' : '') + '><i class="ti ti-check me-1"></i>입금 완료</button>';
+                : '<button type="button" class="btn btn-success btn-transfer" data-id="' + r.id + '" data-done="1"><i class="ti ti-check me-1"></i>입금 완료</button>';
 
             return '<div class="pb-card ' + cls + '">'
                 + '<div class="pb-head">' + tick
@@ -398,7 +390,7 @@
 
         // 플랫폼별 묶음. 묶음 머리에 그 플랫폼의 입금 대기 금액을 보여준다.
         function section(platformId, label, rows){
-            var wait    = rows.filter(function(r){ return !r.is_done && !r.is_no_show; });
+            var wait    = rows.filter(function(r){ return !r.is_done; });
             var waitSum = wait.reduce(function(sum, r){ return sum + (Number(r.payback_amount) || 0); }, 0);
             var headCls = platformId === 'munto' ? 'is-munto' : (platformId === 'frip' ? 'is-frip' : 'is-etc');
             return '<div class="pb-section">'
@@ -647,7 +639,11 @@
             var text = done
                 ? who(it) + '님에게 ' + won(it.payback_amount) + '을 입금 완료로 표시할까요?'
                 : who(it) + '님의 입금 완료를 취소할까요?';
-            if(!(await salert({text: text, icon: 'question'}))){ return; }
+            // 노쇼는 보통 돌려주지 않으므로, 입금할 때는 한 번 더 알린다. (입금 완료하면 매출에서 페이백으로 차감된다)
+            if(done && it.is_no_show){
+                text = who(it) + '님은 노쇼(체크인 안 함)예요. 그래도 ' + won(it.payback_amount) + '을 입금 완료로 표시할까요? (매출에서 페이백으로 차감돼요)';
+            }
+            if(!(await salert({text: text, icon: done && it.is_no_show ? 'warning' : 'question'}))){ return; }
             var $btn = $(this).prop('disabled', true);
             $.ajax({
                 url: TRANSFER_TPL.replace('__PID__', it.id), type: 'PATCH', data: { done: done ? 1 : 0 },

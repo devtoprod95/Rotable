@@ -54,15 +54,13 @@ class PaybackService
             'waiting_sum'   => 0,
             'done_count'    => 0,
             'done_sum'      => 0,
-            'no_show_count' => 0,
         ];
         foreach ($items as $row) {
             if ($row['is_done']) {
                 $summary['done_count']++;
                 $summary['done_sum'] += $row['payback_amount'];
-            } elseif ($row['is_no_show']) {
-                $summary['no_show_count']++;
             } else {
+                // 노쇼도 입금 전이면 입금 대기에 포함한다. (노쇼여도 입금할 수 있다)
                 $summary['waiting_count']++;
                 $summary['waiting_sum'] += $row['payback_amount'];
             }
@@ -207,7 +205,7 @@ class PaybackService
     }
 
     /**
-     * 입금 완료 / 완료 취소. 노쇼는 입금 완료로 바꿀 수 없다.
+     * 입금 완료 / 완료 취소. 노쇼여도 입금 완료로 기록할 수 있다. (노쇼 여부와 입금 상태는 따로 본다)
      */
     public function setTransferred(int $eventId, int $paybackId, bool $done, ?int $adminId): array
     {
@@ -224,9 +222,6 @@ class PaybackService
                 }
 
                 if ($done) {
-                    if ($this->isNoShow($payback, $this->isStarted($event))) {
-                        return helpersFailMessage('노쇼(체크인 안 함)인 사람은 입금 완료로 바꿀 수 없습니다. 실제 참석했다면 체크인 화면에서 먼저 체크인해 주세요.');
-                    }
                     $payback->status         = EventPayback::STATUS_DONE;
                     $payback->transferred_at = now();
                     $payback->transferred_by = $adminId;
@@ -486,11 +481,12 @@ class PaybackService
     }
 
     /**
-     * 노쇼 여부: 행사가 시작됐는데 체크인하지 않았으면 노쇼. (입금 완료된 건은 노쇼로 보지 않는다)
+     * 노쇼 여부: 행사가 시작됐는데 체크인하지 않았으면 노쇼. 입금 상태와는 상관없다.
+     * (노쇼여도 입금할 수 있고, 매출은 입금 완료된 페이백을 노쇼여도 차감한다)
      */
     private function isNoShow(EventPayback $p, bool $started): bool
     {
-        return $started && ! $p->isTransferred() && $p->roster?->checked_in_at === null;
+        return $started && $p->roster?->checked_in_at === null;
     }
 
     /**

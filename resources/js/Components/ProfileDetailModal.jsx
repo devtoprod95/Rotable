@@ -28,6 +28,13 @@ export default function ProfileDetailModal({ member, tone, onClose, badge = null
         if (!el) return;
         setMoreBelow(el.scrollHeight - el.scrollTop - el.clientHeight > 8);
     };
+    // "더 있어요" 버튼: 보이는 높이의 70% 만큼 내리되, 남은 내용이 그보다 적으면 맨 아래(최대 스크롤 위치)까지만 내린다.
+    const scrollMore = () => {
+        const el = bodyRef.current;
+        if (!el) return;
+        const maxTop = el.scrollHeight - el.clientHeight;
+        el.scrollTo({ top: Math.min(el.scrollTop + el.clientHeight * 0.7, maxTop), behavior: 'smooth' });
+    };
     useEffect(() => {
         checkScroll();
         window.addEventListener('resize', checkScroll);
@@ -120,12 +127,16 @@ export default function ProfileDetailModal({ member, tone, onClose, badge = null
                         </div>
                     )}
                 </div>
-                {/* 스크롤 안내 (더 내릴 내용이 있을 때만) — 표시만 하고 클릭 동작은 없다 */}
+                {/* 스크롤 안내 (더 내릴 내용이 있을 때만) — 누르면 아래로 이동 */}
                 {moreBelow && (
                     <div className="pointer-events-none absolute inset-x-0 bottom-0 flex h-16 items-end justify-center bg-gradient-to-t from-white via-white/80 to-transparent pb-2">
-                        <span className="flex animate-bounce items-center gap-1 rounded-full bg-secondary-800/85 px-3 py-1 text-[11px] font-bold text-white shadow">
-                            스크롤하면 더 있어요 ↓
-                        </span>
+                        <button
+                            type="button"
+                            onClick={scrollMore}
+                            className="pointer-events-auto flex animate-bounce items-center gap-1 rounded-full bg-secondary-800/85 px-3 py-1 text-[11px] font-bold text-white shadow"
+                        >
+                            아래로 더 보기 ↓
+                        </button>
                     </div>
                 )}
                 </div>

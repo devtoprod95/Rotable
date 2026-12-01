@@ -124,7 +124,7 @@ export default function ProfileDetailModal({ member, tone, onClose, badge = null
                 {moreBelow && (
                     <div className="pointer-events-none absolute inset-x-0 bottom-0 flex h-16 items-end justify-center bg-gradient-to-t from-white via-white/80 to-transparent pb-2">
                         <span className="flex animate-bounce items-center gap-1 rounded-full bg-secondary-800/85 px-3 py-1 text-[11px] font-bold text-white shadow">
-                            아래로 더 보기 ↓
+                            ⌄ 스크롤하면 더 있어요
                         </span>
                     </div>
                 )}

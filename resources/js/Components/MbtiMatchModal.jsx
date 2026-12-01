@@ -217,7 +217,8 @@ export default function MbtiMatchModal({ member, myMbti, tone, onClose }) {
                 <div ref={bodyRef} onScroll={checkScroll} className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-5 py-4">
                     {/* 안내 문구 (최상단) */}
                     <p className="rounded-2xl bg-amber-50 p-3 text-center text-[11px] leading-relaxed text-amber-700">
-                        재미로만 보는 궁합이에요! 참고만 하고 진지하게 생각하지 마세요 😉<br />
+                        재미로만 보는 궁합이에요!<br />
+                        참고만 하고 진지하게 생각하지 마세요 😉<br />
                         진짜 궁합은 직접 대화해 보면서 알아가는 거예요.
                     </p>
 
@@ -256,7 +257,7 @@ export default function MbtiMatchModal({ member, myMbti, tone, onClose }) {
                 {moreBelow && (
                     <div className="pointer-events-none absolute inset-x-0 bottom-0 flex h-16 items-end justify-center bg-gradient-to-t from-white via-white/80 to-transparent pb-2">
                         <span className="flex animate-bounce items-center gap-1 rounded-full bg-secondary-800/85 px-3 py-1 text-[11px] font-bold text-white shadow">
-                            아래로 더 보기 ↓
+                            ⌄ 스크롤하면 더 있어요
                         </span>
                     </div>
                 )}

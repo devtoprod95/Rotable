@@ -310,6 +310,8 @@ class MemberAuthController extends Controller
         $member->forceFill(['last_login_at' => now()])->saveQuietly();
         $request->session()->regenerate();
         $request->session()->forget('admin_impersonating');
+        // 로그인 유지 시간은 마지막 활동이 아니라 이 시각부터 센다. (EnsureMemberAccessAllowed)
+        $request->session()->put(\App\Http\Middleware\EnsureMemberAccessAllowed::LOGIN_AT_KEY, now()->timestamp);
 
         // 음료를 골랐다면 관리자 로테이션 진행 화면에 실시간으로 알린다.
         if ($member->event_drink_id !== null) {
@@ -395,6 +397,8 @@ class MemberAuthController extends Controller
         $member->forceFill(['last_login_at' => now()])->saveQuietly();
         $request->session()->regenerate();
         $request->session()->forget('admin_impersonating');
+        // 로그인 유지 시간은 마지막 활동이 아니라 이 시각부터 센다. (EnsureMemberAccessAllowed)
+        $request->session()->put(\App\Http\Middleware\EnsureMemberAccessAllowed::LOGIN_AT_KEY, now()->timestamp);
 
         return redirect()->intended(route('home'));
     }

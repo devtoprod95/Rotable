@@ -32,6 +32,7 @@ This project has domain-specific skills available in `**/skills/**`. You MUST ac
 - Use descriptive names for variables and methods. For example, `isRegisteredForDiscounts`, not `discount()`.
 - Check for existing components to reuse before writing a new one.
 - **DB 테이블 네이밍 (MUST):** 도메인 테이블은 반드시 그 도메인을 나타내는 prefix를 붙인다. prefix는 프로젝트의 도메인 언어를 따르며 특정 단어에 종속되지 않는다(예: 커머스면 `order_`/`catalog_`, 결제면 `payment_`). 단수형·도메인 불명확 테이블명(`votes`, `logs` 등) 금지. 모델은 `protected $table`에 prefix 테이블명을 명시한다. 상세 규칙과 현재 프로젝트 적용 예시는 `.kiro/steering/table-naming.md` 참고.
+- **데이터 단일 저장 (MUST):** 같은 사실은 DB·코드에서 한 곳에만 저장하고 나머지는 참조한다. 같은 값을 두 테이블에 나눠 저장하거나 "A를 바꾸면 B도 바꾸는" 동기화 코드를 만들지 않는다. 필요해 보이면 먼저 저장소를 합치는 방안을 사용자에게 제안한다. 상세 규칙과 이 프로젝트의 단일 저장소 목록은 `.kiro/steering/single-source-of-truth.md` 참고.
 
 ## Verification Scripts
 

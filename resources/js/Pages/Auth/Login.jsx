@@ -5,6 +5,7 @@ import TextField from '@/Components/TextField';
 import SelectField from '@/Components/SelectField';
 import AuthErrorModal from '@/Components/AuthErrorModal';
 import LoadingOverlay from '@/Components/LoadingOverlay';
+import OnlineBanner from '@/Components/OnlineBanner';
 
 /**
  * 개발 편의용 자동 입력 값. (production 이 아닐 때만 사용)
@@ -50,7 +51,9 @@ export default function Login() {
             <LoadingOverlay show={processing} message="입장 중…" />
             <Head title="Rotable" />
             <div className="flex flex-1 flex-col bg-secondary-50 p-6">
-                <div className="m-auto w-full max-w-md rounded-3xl border border-secondary-100 bg-white p-8 shadow-2xl shadow-black/5 sm:p-10">
+                <div className="m-auto w-full max-w-md">
+                <OnlineBanner className="mb-4" />
+                <div className="w-full rounded-3xl border border-secondary-100 bg-white p-8 shadow-2xl shadow-black/5 sm:p-10">
                     <div className="flex items-center justify-center gap-3">
                         <Link href="/" className="flex items-center gap-2">
                             <img src="/images/logo-sm.png" alt="Rotable" width="44" height="44" decoding="async" className="h-11 w-11 object-contain" />
@@ -143,6 +146,7 @@ export default function Login() {
                     </p>
                     </>
                     )}
+                </div>
                 </div>
             </div>
 

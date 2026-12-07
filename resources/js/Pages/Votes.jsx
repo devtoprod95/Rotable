@@ -5,6 +5,7 @@ import Placeholder from '@/Components/Placeholder';
 import ProfileDetailModal from '@/Components/ProfileDetailModal';
 import { requestReload, useRealtimeEvent } from '@/realtime';
 import ProfileSpecs from '@/Components/ProfileSpecs';
+import OnlineBanner from '@/Components/OnlineBanner';
 
 /**
  * 매칭 후보 카드. 홈(Home.jsx)의 MemberChip과 동일한 UI 위에
@@ -434,6 +435,8 @@ export default function Votes() {
 
             {/* 투표중: 컨텐츠 높이만큼만 차지. 종료: 화면을 채워 위로 메시지를 중앙 배치. */}
             <div className={'flex flex-col bg-gray-50 px-4 py-5 ' + (isClosed ? 'min-h-full flex-1 ' : '') + (canVote ? 'pb-20' : '')}>
+                <OnlineBanner className="mb-4" />
+
                 {!isClosed && (
                     <>
                         <h1 className="text-xl font-extrabold">매칭하기 💝</h1>

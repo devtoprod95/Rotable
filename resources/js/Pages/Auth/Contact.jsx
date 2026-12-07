@@ -1,6 +1,7 @@
 import { Head, Link } from '@inertiajs/react';
 import AppLayout from '@/Layouts/AppLayout';
 import ContactForm from '@/Components/ContactForm';
+import OnlineBanner from '@/Components/OnlineBanner';
 
 /**
  * 문의하기 전용 페이지.
@@ -11,7 +12,9 @@ export default function Contact() {
         <AppLayout bottomNav={false} headerAction={false}>
             <Head title="문의하기 · Rotable" />
             <div className="flex flex-1 flex-col bg-secondary-50 p-6">
-                <div className="m-auto w-full max-w-md rounded-3xl border border-secondary-100 bg-white p-8 shadow-2xl shadow-black/5 sm:p-10">
+                <div className="m-auto w-full max-w-md">
+                <OnlineBanner className="mb-4" />
+                <div className="w-full rounded-3xl border border-secondary-100 bg-white p-8 shadow-2xl shadow-black/5 sm:p-10">
                     <div className="flex items-center justify-center gap-3">
                         <Link href="/" className="flex items-center gap-2">
                             <img src="/images/logo-sm.png" alt="Rotable" width="44" height="44" decoding="async" className="h-11 w-11 object-contain" />
@@ -31,6 +34,7 @@ export default function Contact() {
                         <Link href="/login" className="font-semibold text-primary">입장</Link>
                         {' 하러 가기'}
                     </p>
+                </div>
                 </div>
             </div>
         </AppLayout>

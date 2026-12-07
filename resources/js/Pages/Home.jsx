@@ -5,6 +5,7 @@ import { SendModal } from '@/Components/MessageSender';
 import MbtiMatchModal, { normalizeMbti } from '@/Components/MbtiMatchModal';
 import ProfileDetailModal from '@/Components/ProfileDetailModal';
 import ProfileSpecs from '@/Components/ProfileSpecs';
+import OnlineBanner from '@/Components/OnlineBanner';
 import { requestReload, useRealtimeEvent } from '@/realtime';
 
 const ROUND_STATUS = {
@@ -297,6 +298,8 @@ export default function Home() {
                     (showSelectBar ? 'pb-24' : '')
                 }
             >
+                <OnlineBanner className="mb-4" />
+
                 {eventTitle && (
                     <div className="mb-2 flex flex-wrap items-center gap-1.5">
                         <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">

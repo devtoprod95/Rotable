@@ -25,7 +25,7 @@ enum Menu: string
                 'name'     => '행사',
                 'icon'     => 'calendar-event',
                 'pattern'  => 'admin.rotation*',
-                // 시간 순서: 행사 운영(목록 → 상세 → 체크인 → 로테이션 진행) → 홍보 → 안내 → 분석·도구
+                // 시간 순서: 행사 운영(목록 → 상세 → 체크인 → 로테이션 진행) → 홍보(공개 페이지 포함) → 안내 → 기타(이모지·QR) → 분석·도구
                 'children' => [
                     [
                         // 행사 목록 → 행사 상세 → 체크인 → 로테이션 진행 (행사 하나를 만들고 당일 운영하는 흐름)
@@ -47,23 +47,30 @@ enum Menu: string
                     ],
                     [
                         'name'     => '홍보',
-                        'pattern'  => ['admin.rotation.detail*', 'admin.rotation.qr*', 'admin.rotation.invite*'],
+                        'pattern'  => ['admin.rotation.detail*', 'admin.rotation.invite*', 'admin.rotation.public-hub*'],
                         'children' => [
                             ['name' => '상세페이지 제작', 'route' => 'admin.rotation.detail.index', 'pattern' => 'admin.rotation.detail*'],
                             ['name' => '초대 멘트', 'route' => 'admin.rotation.invite', 'pattern' => 'admin.rotation.invite*'],
-                            ['name' => 'QR코드 설정', 'route' => 'admin.rotation.qr.index', 'pattern' => 'admin.rotation.qr*'],
+                            ['name' => '공개 페이지', 'route' => 'admin.rotation.public-hub', 'pattern' => 'admin.rotation.public-hub*'],
                         ],
                     ],
                     [
                         'name'     => '안내',
-                        'pattern'  => 'admin.rotation.guide*',
+                        'pattern'  => ['admin.rotation.guide.index*', 'admin.rotation.guide.notice*', 'admin.rotation.guide.script*'],
                         'children' => [
                             ['name' => '안내 슬라이드', 'route' => 'admin.rotation.guide.index', 'pattern' => 'admin.rotation.guide.index*'],
                             ['name' => '채팅방 공지', 'route' => 'admin.rotation.guide.notice', 'pattern' => 'admin.rotation.guide.notice*'],
                             ['name' => '발표 멘트 편집', 'route' => 'admin.rotation.guide.script', 'pattern' => 'admin.rotation.guide.script*'],
                         ],
                     ],
-                    ['name' => '공개 페이지', 'route' => 'admin.rotation.public-hub', 'pattern' => 'admin.rotation.public-hub*'],
+                    [
+                        'name'     => '기타',
+                        'pattern'  => ['admin.rotation.guide.emoji*', 'admin.rotation.qr*'],
+                        'children' => [
+                            ['name' => '이모지 모음', 'route' => 'admin.rotation.guide.emoji', 'pattern' => 'admin.rotation.guide.emoji*'],
+                            ['name' => 'QR코드 설정', 'route' => 'admin.rotation.qr.index', 'pattern' => 'admin.rotation.qr*'],
+                        ],
+                    ],
                     [
                         'name'     => '분석·도구',
                         'pattern'  => ['admin.rotation.history*', 'admin.rotation.bep*', 'admin.rotation.split*'],

@@ -94,6 +94,14 @@ class GuideController extends RotationBaseController
     }
 
     /**
+     * 이모지 모음 — 자주 쓰는 이모지를 눌러 바로 복사한다. (저장 데이터 없음)
+     */
+    public function emoji(): View
+    {
+        return view('admin.rotation.emoji');
+    }
+
+    /**
      * 관리자 사용 설명서 — 서비스 순서도, 상태 전이, 로테이션/매칭 로직, 화면별 사용법.
      */
     public function manual(): View

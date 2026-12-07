@@ -179,6 +179,8 @@ Route::middleware('role')->group(function () {
                     ->name('index');
                 // 채팅방 공지 문구 — 행사 시간/타입에 맞춰 자동 생성, 복사해서 채팅방에 붙여넣기
                 Route::get('/notice', [GuideController::class, 'guideNotice'])->name('notice');
+                // 이모지 모음 — 자주 쓰는 이모지를 눌러 바로 복사
+                Route::get('/emoji', [GuideController::class, 'emoji'])->name('emoji');
                 // 호스트 발표 멘트 편집 — 유형별 대본을 섹션 단위로 편집/저장(DB)
                 Route::get('/script', [GuideController::class, 'scriptIndex'])->name('script');
                 Route::post('/script', [GuideController::class, 'scriptSave'])->name('script.save');

@@ -104,6 +104,10 @@ Route::middleware(['auth:web', \App\Http\Middleware\EnsureMemberAccessAllowed::c
     Route::post('/votes', [MemberPageController::class, 'saveVotes'])
         ->middleware('throttle:20,1')
         ->name('votes.save');
+    // 1:1 애프터 선택 — 마지막 턴에 이성 1명 확정(수정 불가). 마감 후 상호 선택하면 번호 공개
+    Route::post('/after', [MemberPageController::class, 'saveAfter'])
+        ->middleware('throttle:10,1')
+        ->name('after.save');
     // 매칭 결과 리뷰 인증 이미지 업로드 — 종료(X) + 리뷰 게이트 ON 일 때, 결과를 보기 전에 올린다.
     // 이미지 "형식"만 검증하고(진위 미검사) 저장한 뒤, 결과 게이트 통과 플래그(result_reviewed_at)를 기록한다.
     Route::post('/votes/review', [MemberPageController::class, 'submitReview'])

@@ -33,6 +33,9 @@ function MemberChip({
     votedBadge = false,
     onDetail,
     onMbti,
+    afterSelectable = false,
+    afterChosen = false,
+    onAfter,
 }) {
     const toneCls =
         tone === 'female'
@@ -100,6 +103,25 @@ function MemberChip({
                         💘 내가 선택함
                     </span>
                 )}
+                {/* 애프터: 선택 가능한 기간엔 버튼, 이미 고른 상대면 배지 */}
+                {afterSelectable && onAfter && (
+                    <span
+                        role="button"
+                        tabIndex={0}
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            onAfter(member);
+                        }}
+                        className="flex shrink-0 items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-700 transition hover:bg-amber-200"
+                    >
+                        ☕ 애프터
+                    </span>
+                )}
+                {afterChosen && (
+                    <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-extrabold text-white shadow-sm">
+                        ☕ 애프터 선택
+                    </span>
+                )}
                 {onSend && (
                     <button
                         type="button"
@@ -144,6 +166,9 @@ function RoundSection({
     votedIds = [],
     onDetail,
     onMbti,
+    afterOpen = false,
+    afterChosenId = null,
+    onAfter,
 }) {
     const tone = partnerGender === 'F' ? 'female' : 'male';
     const partners = round.partners ?? [];
@@ -185,6 +210,9 @@ function RoundSection({
                                 votedBadge={!selectable && votedIds.includes(m.id)}
                                 onDetail={onDetail}
                                 onMbti={onMbti}
+                                afterSelectable={afterOpen}
+                                afterChosen={afterChosenId === m.id}
+                                onAfter={onAfter}
                             />
                         ))}
                     </div>
@@ -213,6 +241,8 @@ export default function Home() {
         matchSelectable = false,
         myVotedIds = [],
         maxVotes = 3,
+        // 1:1 애프터 상태 (1:1 아니면 null)
+        after = null,
     } = usePage().props;
 
     const tone = partnerGender === 'F' ? 'female' : 'male';
@@ -267,16 +297,58 @@ export default function Home() {
         );
     };
 
+    // ── 1:1 애프터(1명 확정, 수정 불가) ──
+    const [afterTarget, setAfterTarget] = useState(null); // 확인 모달 대상
+    const [afterSaving, setAfterSaving] = useState(false);
+    const [phoneCopied, setPhoneCopied] = useState(false);
+
+    const confirmAfter = () => {
+        if (!afterTarget || afterSaving) {
+            return;
+        }
+        setAfterSaving(true);
+        router.post(
+            '/after',
+            { target_id: afterTarget.id },
+            {
+                preserveScroll: true,
+                onSuccess: () => setAfterTarget(null),
+                onFinish: () => setAfterSaving(false),
+            },
+        );
+    };
+
+    const copyAfterPhone = (phone) => {
+        const done = () => {
+            setPhoneCopied(true);
+            setTimeout(() => setPhoneCopied(false), 1800);
+        };
+        if (navigator.clipboard && window.isSecureContext) {
+            navigator.clipboard.writeText(phone).then(done).catch(done);
+        } else {
+            const ta = document.createElement('textarea');
+            ta.value = phone;
+            ta.style.position = 'fixed';
+            ta.style.left = '-9999px';
+            document.body.appendChild(ta);
+            ta.select();
+            try { document.execCommand('copy'); } catch (err) {}
+            document.body.removeChild(ta);
+            done();
+        }
+    };
+
     // ── 실시간: 관리자가 로테이션 진행/매칭 시작·종료 시 홈을 부분 리로드 ──
     // (채널 구독은 AppShell 이 하고, 여기서는 이벤트만 받는다. 재조회는 nav 갱신과 합쳐 한 번만 나간다)
     // 좌석/턴이 갱신되면 홈 데이터만 다시 받아온다. 로테이션 시작(P→S) 시 와인파티 '💌 전달' 버튼이
     // 바로 보이도록 canSendMessage/sendLimit 도 함께 갱신한다.
+    // 애프터는 마지막 턴 도달/관리자 마감(RotationUpdated)으로 열리고 닫히므로 after 도 함께 갱신한다.
     useRealtimeEvent('rotation.updated', () => {
-        requestReload(['rotations', 'eventStatus', 'matchSelectable', 'myVotedIds', 'canSendMessage', 'sendLimit']);
+        requestReload(['rotations', 'eventStatus', 'matchSelectable', 'myVotedIds', 'canSendMessage', 'sendLimit', 'after']);
     });
     // 매칭이 종료되면 상태만 갱신(선택 UI가 닫히고 "매칭 결과" 탭에서 결과 확인).
     useRealtimeEvent('event.closed', () => {
-        requestReload(['eventStatus', 'matchSelectable']);
+        requestReload(['eventStatus', 'matchSelectable', 'after']);
     });
     // 관리자가 '매칭 시작(V)'하면 선택 UI가 열리도록 상태를 갱신한다. (와인파티는 V 에서도 메시지 전송 가능)
     useRealtimeEvent('event.voting.opened', () => {
@@ -373,6 +445,64 @@ export default function Home() {
                     </div>
                 )}
 
+                {/* 1:1 애프터 안내/결과 */}
+                {isOneToOne && after && (
+                    <>
+                        {after.open && (
+                            <div className="mt-2.5 rounded-2xl border border-amber-200 bg-amber-50 p-3.5 text-xs leading-relaxed text-amber-800">
+                                <p className="text-sm font-extrabold">☕ 애프터 신청이 열렸어요</p>
+                                <p className="mt-1">
+                                    마지막 로테이션이에요. 만난 상대 카드의 <b>☕ 애프터</b> 버튼으로
+                                    <b> 딱 1명</b>만 선택할 수 있어요.
+                                </p>
+                                <p className="mt-1">
+                                    <b>한 번 선택하면 바꿀 수 없어요.</b> 서로 선택한 경우에만 번호가 공개돼요.
+                                </p>
+                                <p className="mt-1">
+                                    매칭과는 별개로 <b>바로 알려드려요.</b> 소개팅이 끝나고 <b>커피나 식사를 함께할 상대가 있을 때만</b> 선택해 주세요.
+                                </p>
+                            </div>
+                        )}
+
+                        {!after.open && after.chosen_id && !after.closed && (
+                            <div className="mt-2.5 rounded-2xl border border-amber-200 bg-amber-50 p-3.5 text-xs leading-relaxed text-amber-800">
+                                <p className="text-sm font-extrabold">☕ 애프터 선택을 완료했어요</p>
+                                <p className="mt-1">결과는 운영진이 발표하면 이 화면에서 확인할 수 있어요.</p>
+                            </div>
+                        )}
+
+                        {after.closed && after.result?.matched && after.result.partner && (
+                            <div className="relative mt-2.5 rounded-2xl border border-rose-200 bg-gradient-to-br from-rose-50 to-pink-50 p-4 text-center shadow-sm">
+                                <p className="text-2xl">☕💘</p>
+                                <p className="mt-1 text-base font-extrabold text-rose-600">
+                                    {after.result.partner.name}호님과 서로 애프터를 선택했어요!
+                                </p>
+                                <p className="mt-1 text-xs text-rose-500/90">먼저 연락해서 식사나 카페에 함께 가보세요 ☕🍽️</p>
+                                <button
+                                    type="button"
+                                    onClick={() => copyAfterPhone(after.result.partner.phone)}
+                                    className="mt-3 rounded-xl bg-white px-4 py-2 text-lg font-extrabold text-rose-600 shadow-sm ring-1 ring-rose-100"
+                                >
+                                    {after.result.partner.phone}
+                                </button>
+                                <p className="mt-1 text-[10px] text-gray-400">누르면 자동 복사돼요</p>
+                                {phoneCopied && (
+                                    <span className="pointer-events-none absolute right-3 top-3 rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-white shadow-lg">
+                                        복사되었습니다!
+                                    </span>
+                                )}
+                            </div>
+                        )}
+
+                        {after.closed && after.result && !after.result.matched && (
+                            <div className="mt-2.5 rounded-2xl border border-gray-200 bg-white p-3.5 text-center text-xs leading-relaxed text-gray-500">
+                                <p className="text-sm font-extrabold text-secondary-700">☕ 애프터 결과</p>
+                                <p className="mt-1">이번에는 서로 연결되지 않았어요.🍀</p>
+                            </div>
+                        )}
+                    </>
+                )}
+
                 {/* 와인파티 메시지 전송 횟수 안내 */}
                 {!isOneToOne && canSendMessage && sendLimit && (
                     <div className="mt-2">
@@ -405,6 +535,9 @@ export default function Home() {
                                 votedIds={isOneToOne ? myVotedIds.map(Number) : []}
                                 onDetail={(m) => setDetailMember(m)}
                                 onMbti={myMbti ? (m) => setMbtiMember(m) : null}
+                                afterOpen={!!after?.open}
+                                afterChosenId={after?.chosen_id ?? null}
+                                onAfter={(m) => setAfterTarget(m)}
                             />
                         ))}
                     </div>
@@ -455,6 +588,52 @@ export default function Home() {
                     remaining={remaining}
                     onClose={() => setTarget(null)}
                 />
+            )}
+
+            {/* 애프터 확정 확인 모달 (선택 후 수정 불가) */}
+            {afterTarget && (
+                <div
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-6"
+                    onClick={() => !afterSaving && setAfterTarget(null)}
+                >
+                    <div
+                        className="w-full max-w-[340px] rounded-3xl bg-white p-5 text-center shadow-xl"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <p className="text-3xl">☕</p>
+                        <p className="mt-2 text-base font-extrabold text-secondary-800">
+                            {afterTarget.name}호님께 애프터를 신청할까요?
+                        </p>
+                        <p className="mt-2 text-xs leading-relaxed text-gray-500">
+                            애프터는 <b className="text-rose-500">딱 1명</b>만 선택할 수 있고,
+                            <br />
+                            <b className="text-rose-500"> 한 번 선택하면 바꿀 수 없어요.</b>
+                            <br />
+                            서로 선택한 경우에만 번호가 공개돼요.
+                            <br />
+                            매칭과는 별개로 바로 알려드려요. 소개팅이 끝나고{' '}
+                            <b className="text-rose-500">커피나 식사를 함께할 상대가 있을 때만</b> 선택해 주세요.
+                        </p>
+                        <div className="mt-4 flex gap-2">
+                            <button
+                                type="button"
+                                onClick={() => setAfterTarget(null)}
+                                disabled={afterSaving}
+                                className="flex-1 rounded-2xl bg-secondary-100 py-3 text-sm font-bold text-secondary-600 disabled:opacity-50"
+                            >
+                                취소
+                            </button>
+                            <button
+                                type="button"
+                                onClick={confirmAfter}
+                                disabled={afterSaving}
+                                className="flex-1 rounded-2xl bg-primary py-3 text-sm font-bold text-white disabled:opacity-50"
+                            >
+                                {afterSaving ? '저장 중...' : '확정하기'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
             )}
 
             {/* 상대 프로필 상세 모달 */}

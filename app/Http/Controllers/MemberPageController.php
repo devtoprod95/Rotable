@@ -10,6 +10,7 @@ use App\Models\Message;
 use App\Models\RotationSeat;
 use App\Models\RotationTable;
 use App\Models\Vote;
+use App\Services\Rotation\AfterService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -195,6 +196,10 @@ class MemberPageController extends Controller
             'matchSelectable' => $event !== null && $event->isMatchSelectable(),
             'myVotedIds'      => $myVotedIds,
             'maxVotes'        => Vote::MAX_VOTES_PER_MEMBER,
+            // 1:1 애프터(마지막 턴 1명 확정 선택 → 관리자 마감 후 상호 선택 시 번호 공개). 1:1 이 아니면 null.
+            'after'           => $isOneToOne && $event !== null
+                ? app(AfterService::class)->memberState($me, $event, $tableCount)
+                : null,
             // 위에서 이미 조회·계산한 행사/현재 테이블 맵을 넘겨 같은 쿼리를 반복하지 않는다.
             // (종료(X) 뒤에는 "현재 테이블"을 노출하지 않는 규칙을 그대로 유지)
             ...$this->messagingData(
@@ -953,6 +958,24 @@ class MemberPageController extends Controller
         });
 
         return back()->with('success', '매칭 선택을 저장했어요!');
+    }
+
+    /**
+     * 1:1 애프터 선택(확정). 마지막 턴에 이성 1명만 한 번 선택할 수 있고 수정할 수 없다.
+     * 규칙·검증은 AfterService 에 있다.
+     */
+    public function saveAfter(Request $request, AfterService $afterService): RedirectResponse
+    {
+        /** @var \App\Models\Member $me */
+        $me = Auth::guard('web')->user();
+
+        $validated = $request->validate([
+            'target_id' => ['required', 'integer'],
+        ]);
+
+        $result = $afterService->select($me, (int) $validated['target_id']);
+
+        return back()->with($result['isSuccess'] ? 'success' : 'error', $result['msg']);
     }
 
     /**

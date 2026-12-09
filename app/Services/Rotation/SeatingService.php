@@ -130,6 +130,8 @@ class SeatingService
                 // 1:1 로테이션 여부. 1:1은 매칭 선택을 '홈'에서 받으므로
                 // 마지막 턴에서 '매칭 시작(V)' 없이 바로 '매칭 종료(X)'한다.
                 'is_one_to_one'    => $event !== null && $event->isOneToOne(),
+                // 1:1 애프터 선택 마감 여부 (마지막 턴에서 관리자가 마감하면 참가자에게 번호가 공개된다)
+                'is_after_closed'  => $event !== null && $event->isAfterClosed(),
             ],
         ];
     }
@@ -784,6 +786,12 @@ class SeatingService
 
                 // 횟수 초기화가 반영된 값으로 총 턴 수를 계산한다.
                 $maxRound = $event->maxRound($tableCount);
+
+                // 마지막 턴에서 벗어나면 애프터 마감을 풀어 결과를 숨긴다. (선택 기록은 투표처럼 그대로 둔다)
+                // 마지막 턴으로 다시 오면 [애프터 선택 마감] 버튼이 다시 보인다.
+                if ($event->isOneToOne() && $prev < $maxRound) {
+                    $event->after_closed_at = null;
+                }
 
                 $event->save();
 

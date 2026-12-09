@@ -133,7 +133,7 @@
 
 <div class="row row-cards">
     {{-- 결과 보기 버튼 (진행 중 참고용) — 공통 파셜. 행사는 숨은 #eventSelect 값을 따른다. --}}
-    @include('admin.rotation._eventResultButtons', ['eventId' => $eventId, 'eventLabel' => '', 'eventSelect' => '#eventSelect'])
+    @include('admin.rotation._eventResultButtons', ['eventId' => $eventId, 'eventLabel' => '', 'eventSelect' => '#eventSelect', 'showAfter' => (bool) $currentEvent?->isOneToOne()])
 
     <div class="col-12">
         <div class="card">
@@ -176,6 +176,10 @@
                             </button>
                             <button type="button" class="btn btn-success w-100 d-none" id="finishBtn">
                                 <i class="ti ti-checkbox me-1"></i>매칭 시작
+                            </button>
+                            {{-- 1:1 마지막 턴: 애프터 선택 마감 → 참가자에게 상호 선택 번호 공개. 매칭 종료보다 먼저 누른다 --}}
+                            <button type="button" class="btn btn-orange w-100 d-none" id="closeAfterBtn">
+                                <i class="ti ti-coffee me-1"></i>애프터 선택 마감
                             </button>
                             <button type="button" class="btn btn-danger w-100 d-none" id="closeVotingBtn">
                                 <i class="ti ti-flag-check me-1"></i>매칭 종료
@@ -283,6 +287,7 @@
         const tableAddUrl      = "{{ route('admin.rotation.seating.tableAdd') }}";
         const finishUrl  = "{{ route('admin.rotation.seating.finish') }}";
         const closeVotingUrl = "{{ route('admin.rotation.seating.closeVoting') }}";
+        const closeAfterUrl  = "{{ route('admin.rotation.seating.closeAfter') }}";
         const cancelVotingUrl = "{{ route('admin.rotation.seating.cancelVoting') }}";
         const reopenUrl  = "{{ route('admin.rotation.seating.reopen') }}";
         const voteProgressUrl = "{{ route('admin.rotation.seating.voteProgress') }}";
@@ -444,6 +449,7 @@
             let $rotateReset = $('#rotateResetBtn').addClass('d-none');
             let $finish = $('#finishBtn').addClass('d-none');
             let $closeVoting = $('#closeVotingBtn').addClass('d-none');
+            let $closeAfter = $('#closeAfterBtn').addClass('d-none');
             let $closed = $('#closedBtn').addClass('d-none');
             let $reopen = $('#reopenBtn').addClass('d-none');
             let $cancelVoting = $('#cancelVotingBtn').addClass('d-none');
@@ -504,6 +510,8 @@
                 // 되돌리면 복귀할 상태를 타입별로 안내한다. (와인파티→매칭중 / 1:1→진행)
                 var backLabel = meta.is_one_to_one ? '진행' : '매칭중';
                 $hint.html('매칭이 마감된 행사예요. 실수로 종료했다면 <b>종료 되돌리기</b>로 <b>' + backLabel + '</b> 상태로 돌아갈 수 있어요.');
+                // 매칭을 먼저 종료했더라도 애프터는 따로 마감할 수 있다.
+                if(meta.is_one_to_one && meta.is_last && !meta.is_after_closed){ $closeAfter.removeClass('d-none'); }
                 return;
             }
             if(meta.is_voting){
@@ -528,7 +536,12 @@
                 if(meta.is_one_to_one){
                     // 1:1: 매칭 선택을 홈에서 받으므로 '매칭 시작(V)' 없이 바로 '매칭 종료(X)'.
                     $closeVoting.removeClass('d-none');
-                    $hint.text('마지막 턴이에요. 매칭을 종료하면 결과가 공개돼요.');
+                    if(!meta.is_after_closed){
+                        $closeAfter.removeClass('d-none');
+                        $hint.html('마지막 턴이에요. 먼저 <b>애프터 선택 마감</b>으로 번호를 공개하고, 이어서 매칭을 종료하세요.');
+                    } else {
+                        $hint.text('마지막 턴이에요. 애프터는 마감됐어요. 매칭을 종료하면 결과가 공개돼요.');
+                    }
                 } else {
                     $finish.removeClass('d-none');
                     $hint.text('마지막 턴이에요. 이제 매칭을 시작할 수 있어요.');
@@ -1107,6 +1120,22 @@
                     $.when(loadData()).always(function(){ alert(res?.msg); });
                 },
                 error: function(xhr){ alert(xhr?.responseJSON?.error?.message ?? '오류가 발생했습니다.'); }
+            });
+        });
+
+        // 애프터 선택 마감(1:1): 마감하면 참가자 화면에 서로 선택한 상대의 번호가 공개된다.
+        $('#closeAfterBtn').on('click', async function(){
+            if(!(await salert({html: '애프터 선택을 마감하시겠습니까?<br>마감하면 참가자가 더 이상 선택할 수 없고,<br><b>서로 선택한 쌍에게 번호가 바로 공개</b>됩니다.<br><small class="text-secondary">먼저 [애프터 결과]에서 선택 현황을 확인할 수 있어요.</small>'}))) return;
+
+            $.ajax({
+                url: closeAfterUrl,
+                type: 'POST',
+                data: { event_id: $('#eventSelect').val() },
+                success: function(res){
+                    viewRound = null;
+                    $.when(loadData()).always(function(){ alert(res?.msg); });
+                },
+                error: function(xhr){ alert(xhr?.responseJSON?.error?.message ?? xhr?.responseJSON?.msg ?? '오류가 발생했습니다.'); }
             });
         });
 

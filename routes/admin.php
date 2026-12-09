@@ -3,6 +3,7 @@
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\Rotation\AfterController;
 use App\Http\Controllers\Rotation\CalculatorController;
 use App\Http\Controllers\Rotation\DetailPageController;
 use App\Http\Controllers\Rotation\EventController;
@@ -90,6 +91,8 @@ Route::middleware('role')->group(function () {
                 Route::post('/{id}/rosters/dev-seed-rosters', [RosterController::class, 'rosterDevSeedRosters'])->whereNumber('id')->middleware('superAdmin')->name('rosters.devSeedRosters');
                 Route::post('/{id}/rosters/dev-check-in', [RosterController::class, 'rosterDevCheckIn'])->whereNumber('id')->middleware('superAdmin')->name('rosters.devCheckIn');
                 Route::get('/{id}/matches/list', [MatchController::class, 'eventMatchList'])->whereNumber('id')->name('matches.list');
+                // 1:1 애프터 결과 — 서로 선택한 쌍 · 한쪽만 선택 · 미선택 (마감 전에도 현재 선택 기준으로 조회)
+                Route::get('/{id}/afters/list', [AfterController::class, 'afterList'])->whereNumber('id')->name('afters.list');
                 // 페이백 관리 — 페이백(100%/80%) 대상 · 계좌 · 입금 처리. 참가비·할인율은 행사 정보에서 설정, 노쇼는 체크인 명단 기준
                 Route::get('/{id}/payback', [PaybackController::class, 'paybackIndex'])->whereNumber('id')->name('payback');
                 Route::get('/{id}/paybacks', [PaybackController::class, 'paybackList'])->whereNumber('id')->name('paybacks.list');
@@ -137,6 +140,8 @@ Route::middleware('role')->group(function () {
                 Route::post('/rotate-reset', [SeatingController::class, 'seatingRotateReset'])->name('rotateReset');
                 Route::post('/finish', [SeatingController::class, 'seatingFinish'])->name('finish');
                 Route::post('/close-voting', [SeatingController::class, 'seatingCloseVoting'])->name('closeVoting');
+                // 1:1 애프터 선택 마감 — 마지막 턴에서 마감하면 참가자에게 상호 선택 번호가 공개된다
+                Route::post('/close-after', [AfterController::class, 'afterClose'])->name('closeAfter');
                 // 매칭 시작 취소 — 매칭중(V)→진행(S), 투표 데이터 삭제 (와인파티)
                 Route::post('/cancel-voting', [SeatingController::class, 'seatingCancelVoting'])->name('cancelVoting');
                 // 종료(X) 되돌리기 — 실수 종료 복구 (와인파티→V, 1:1→S)

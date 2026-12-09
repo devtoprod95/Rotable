@@ -69,7 +69,7 @@ class EventRound extends Model
     protected $table = 'event_rounds';
 
     /** @var list<string> */
-    protected $fillable = ['title', 'type', 'status', 'event_time', 'voting_opened_at', 'closed_at', 'review_gate_enabled', 'drink_enabled', 'fee_prices', 'early_bird_rates', 'platform_fee_rates', 'current_round', 'rotation_limit', 'created_by'];
+    protected $fillable = ['title', 'type', 'status', 'event_time', 'voting_opened_at', 'closed_at', 'after_closed_at', 'review_gate_enabled', 'drink_enabled', 'fee_prices', 'early_bird_rates', 'platform_fee_rates', 'current_round', 'rotation_limit', 'created_by'];
 
     /**
      * @return array<string, string>
@@ -80,6 +80,7 @@ class EventRound extends Model
             'event_time'          => 'datetime',
             'voting_opened_at'    => 'datetime',
             'closed_at'           => 'datetime',
+            'after_closed_at'     => 'datetime',
             'review_gate_enabled' => 'boolean',
             'drink_enabled'       => 'boolean',
             'fee_prices'          => 'array',
@@ -320,6 +321,39 @@ class EventRound extends Model
         }
 
         return $this->isVotingOpen();
+    }
+
+    /**
+     * 1:1 애프터 선택이 마감되었는지 여부. (관리자가 마감하면 참가자에게 결과가 공개된다)
+     */
+    public function isAfterClosed(): bool
+    {
+        return $this->after_closed_at !== null;
+    }
+
+    /**
+     * 참가자가 지금 애프터를 선택할 수 있는지 여부.
+     *
+     * 1:1 이면서, 로테이션 진행(S) 중 마지막 턴에 도달했고, 관리자가 아직 마감하지 않았을 때만 연다.
+     *
+     * @param  int|null  $tableCount  이미 구한 테이블 수 (없으면 조회)
+     */
+    public function isAfterSelectable(?int $tableCount = null): bool
+    {
+        return $this->isOneToOne()
+            && $this->status === self::STATUS_STARTED
+            && ! $this->isAfterClosed()
+            && $this->isLastRound($tableCount);
+    }
+
+    /**
+     * 이 회차의 애프터 선택들. (1:1)
+     *
+     * @return HasMany<EventAfter>
+     */
+    public function afters(): HasMany
+    {
+        return $this->hasMany(EventAfter::class, 'event_id');
     }
 
     /**

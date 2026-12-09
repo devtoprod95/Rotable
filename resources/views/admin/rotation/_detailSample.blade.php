@@ -52,6 +52,7 @@
                 ['icon' => '💘', 'title' => '매칭 안 돼도 연락처', 'desc' => '매칭이 안 되더라도, 상대가 나를 선택했다면 그 상대의 연락처를 받을 수 있어요'],
                 ['icon' => '📊', 'title' => '받은 표 수 확인', 'desc' => '결과 발표 때 내가 몇 표 받았는지 공개'],
                 ['icon' => '🤍', 'title' => '100% 비밀 투표', 'desc' => '서로 선택한 경우에만 매칭 사실 공유'],
+                ['icon' => '☕', 'title' => '애프터 서비스', 'desc' => '매칭과 별개로, 소개팅이 끝나고 서로 마음이 맞으면 바로 만날 수 있어요! 딱 1명만 선택하고 번호를 교환해요'],
                 ['icon' => '💌', 'title' => '어필', 'desc' => '매칭이 안 됐다면, 결과 발표 후 마음에 남은 분께 내 번호표가 보이는 어필을 딱 한 번 전할 수 있어요'],
             ],
         ],
@@ -464,10 +465,11 @@
         @foreach ($reviewRows as $row)
             <div style="display:flex; align-items:stretch;">
                 @foreach ($row as $file)
-                    <div style="width:50%; box-sizing:border-box; padding:6px;">
-                        <div style="height:100%; box-sizing:border-box; border:1px solid #f3d6e6; border-radius:14px; overflow:hidden; background:#ffffff; box-shadow:0 2px 6px rgba(190,24,93,0.08);">
+                    <div style="width:50%; box-sizing:border-box; padding:10px;">
+                        {{-- 후기 캡처는 가장자리까지 글이 차 있어 카드에 붙어 보이므로, 카드 안쪽에 여백(padding)을 둔다. --}}
+                        <div style="height:100%; box-sizing:border-box; border:1px solid #f3d6e6; border-radius:14px; overflow:hidden; background:#ffffff; padding:14px; box-shadow:0 2px 6px rgba(190,24,93,0.08);">
                             <img src="{{ asset('images/' . $file) }}" alt="참여 후기"
-                                 style="display:block; width:100%; height:auto;">
+                                 style="display:block; width:100%; height:auto; border-radius:8px;">
                         </div>
                     </div>
                 @endforeach
@@ -484,7 +486,7 @@
         <div style="font-family:'Jua',sans-serif; font-size:42px; font-weight:400; color:#ec4899; text-align:center; letter-spacing:0.5px; margin-bottom:24px;">💗 왜 로테이블일까요?</div>
         <div style="display:flex; flex-wrap:wrap;">
             @foreach ($typeConfig['points'] as $pt)
-                <div style="width:50%; box-sizing:border-box; padding:10px;">
+                <div style="width:{{ $loop->last && count($typeConfig['points']) % 2 === 1 ? '100%' : '50%' }}; box-sizing:border-box; padding:10px;">
                     <div style="height:100%; border:1px solid #f3d6e6; border-radius:14px; background:#fdf2f8; padding:24px 16px; text-align:center; box-sizing:border-box;">
                         <div style="font-size:52px; line-height:1;">{{ $pt['icon'] }}</div>
                         <div style="font-size:30px; font-weight:900; color:#be185d; margin-top:14px; word-break:keep-all;">{{ $pt['title'] }}</div>
@@ -551,8 +553,9 @@
         $soloShots = [
             ['file' => 'solo_home.png',  'step' => 'STEP 1', 'title' => '내 상대 · 현재 자리', 'desc' => '지금 내 앞에 앉은 상대가 누구인지 폰에 바로! 상대 프로필을 확인하며 1:1 대화에 집중해요.'],
             ['file' => 'solo_match.png', 'step' => 'STEP 2', 'title' => '비밀 투표(매칭 선택)', 'desc' => '마음에 든 상대를 티 안 나게 조용히 선택. 100% 비공개라 솔직하게 고를 수 있어요.'],
-            ['file' => 'solo_mbti.png',  'step' => 'STEP 3', 'title' => 'MBTI 케미', 'desc' => '나와 상대의 MBTI로 재미로 보는 케미 점수! 연인으로서 좋은 점과 아쉬운 점을 가볍게 확인해요.'],
-            ['file' => 'solo_last.jpg',  'step' => 'STEP 4', 'title' => '어필 · 마지막 한 번의 설렘', 'desc' => '아쉽게 매칭이 안 됐을 때도 괜찮아요. 마음에 남은 상대에게 내 번호표가 보이는 어필을 딱 한 번 전해보세요. 용기 낸 한 번이 인연이 될지도 몰라요 💗'],
+            ['file' => 'solo_mbti.png',  'step' => 'STEP 3', 'title' => 'MBTI 케미', 'desc' => '나와 상대의 MBTI로 재미로 보는 케미 점수! 연인으로서 좋은 점과 아쉬운 점을 가볍게 확인해요.', 'wide' => true],
+            ['file' => 'after.png',      'step' => 'STEP 4', 'title' => '☕ 애프터 · 끝나고 바로 만나요', 'desc' => '매칭과 별개로 진행돼요! 소개팅이 끝나고 서로 마음이 맞으면 바로 만날 수 있어요. 더 대화하고 싶은 단 한 분만 선택하면, 서로 선택했을 때만 번호가 공개돼요. 한쪽만 선택하면 상대에게 알려지지 않아 부담 없어요.', 'wide' => true],
+            ['file' => 'solo_last.jpg',  'step' => 'STEP 5', 'title' => '어필 · 마지막 한 번의 설렘', 'desc' => '아쉽게 매칭이 안 됐을 때도 괜찮아요. 마음에 남은 상대에게 내 번호표가 보이는 어필을 딱 한 번 전해보세요. 용기 낸 한 번이 인연이 될지도 몰라요 💗', 'wide' => true],
         ];
         $soloShots = array_values(array_filter($soloShots, fn ($s) => file_exists(public_path('images/' . $s['file']))));
         // 2열 카드의 이미지 박스 높이: 같은 줄 두 장 중 세로가 낮은(세로/가로 비율이 작은) 이미지 기준으로 맞춘다.
@@ -581,7 +584,8 @@
                 @php
                     $tone   = $soloTones[$idx % count($soloTones)];
                     // 2열인데 마지막 한 장만 혼자 남으면 어색하므로, 그 한 장은 한 열 전체를 쓰는 가로 카드로 보여준다.
-                    $isWide = $loop->last && count($soloShots) % 2 === 1;
+                    // 'wide' => true 인 카드(큰 이미지·작은 캡처)도 한 열 전체를 쓰는 가로 카드로 보여줘, 작은 이미지가 늘어나 흐려지지 않게 한다.
+                    $isWide = ($shot['wide'] ?? false) || ($loop->last && count($soloShots) % 2 === 1);
                     // 가로 카드는 이미지 실제 비율(세로/가로)대로 박스 높이를 잡는다. (이미지 크기를 바꿔도 따라감)
                     $wideRatio = 100;
                     if ($isWide && ($dim = @getimagesize(public_path('images/' . $shot['file']))) && $dim[0] > 0) {
@@ -630,6 +634,7 @@
         </div>
     </div>
     @endif
+
     @endif
 
     @if ($type === 'wine')

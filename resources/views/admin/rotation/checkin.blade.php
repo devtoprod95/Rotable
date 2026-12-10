@@ -199,12 +199,20 @@
                         <div class="btn-group w-100" role="group" aria-label="결제 유형 선택">
                             @foreach ($payTypeOptions as $value => $label)
                                 <input type="radio" class="btn-check" name="addPayType" id="addPayType{{ $value }}" value="{{ $value }}" autocomplete="off" {{ $loop->first ? 'checked' : '' }}>
-                                <label class="btn {{ ['N' => 'btn-outline-secondary', 'E' => 'btn-outline-purple', 'F' => 'btn-outline-teal'][$value] ?? 'btn-outline-secondary' }}" for="addPayType{{ $value }}">{{ $label }}</label>
+                                <label class="btn {{ ['N' => 'btn-outline-secondary', 'E' => 'btn-outline-purple', 'F' => 'btn-outline-teal', 'T' => 'btn-outline-indigo'][$value] ?? 'btn-outline-secondary' }}" for="addPayType{{ $value }}">{{ $label }}</label>
                             @endforeach
                         </div>
                     </div>
-                    {{-- 페이백: 페이백 화면과 같은 데이터. 무료면 고를 수 없다. 금액은 행사 참가비로 자동 계산 --}}
-                    <div class="col-12 col-md-6">
+                    {{-- 계좌이체: 플랫폼 수수료·페이백 정책 밖이라 페이백 대신 받은 금액만 적는다 --}}
+                    <div class="col-12 col-md-6 ck-add-transfer" style="display:none;">
+                        <label for="addPaidAmount" class="form-label mb-1 required">결제 금액 <span class="text-secondary small">(계좌이체로 받은 금액)</span></label>
+                        <div class="input-group">
+                            <input type="text" id="addPaidAmount" class="form-control text-end" inputmode="numeric" placeholder="예: 30,000" maxlength="12" autocomplete="off">
+                            <span class="input-group-text">원</span>
+                        </div>
+                    </div>
+                    {{-- 페이백: 페이백 화면과 같은 데이터. 무료면 고를 수 없고, 계좌이체면 숨긴다. 금액은 행사 참가비로 자동 계산 --}}
+                    <div class="col-12 col-md-6 ck-add-payback">
                         <label class="form-label mb-1 d-block">페이백</label>
                         <div class="btn-group w-100" role="group" aria-label="페이백 선택">
                             <input type="radio" class="btn-check" name="addPaybackRate" id="addPaybackNone" value="" autocomplete="off" checked>
@@ -446,7 +454,9 @@
         var PAY_TYPE_LABEL = @json($payTypeOptions);
         var RATE_LABEL     = @json($rateOptions);
         var BANKS          = @json($bankOptions);
-        var PAY_TYPE_BADGE = { E: 'bg-purple-lt', F: 'bg-teal-lt' };
+        var PAY_TYPE_BADGE = { N: 'bg-secondary-lt', E: 'bg-purple-lt', F: 'bg-teal-lt', T: 'bg-indigo-lt' };
+        // 금액 입력칸: 숫자만 남기고 천 단위 쉼표를 붙인다.
+        function moneyText(v){ var d = String(v == null ? '' : v).replace(/\D/g, ''); return d ? Number(d).toLocaleString('ko-KR') : ''; }
         var TICKET_MAX = {{ \App\Services\Rotation\RosterService::TICKET_MAX }};
 
         function esc(v){ return $('<div>').text(v == null ? '' : v).html(); }
@@ -520,10 +530,11 @@
             var pfLabel = PLATFORM_LABEL[r.platform] || r.platform || '';
             var pf = pfLabel
                 ? `<span class="badge ${PLATFORM_BADGE[r.platform] || 'bg-secondary-lt'}">${esc(pfLabel)}</span>` : '';
-            // 결제 유형 배지: 정가는 기본이라 생략, 얼리버드·무료만 표시
-            if(r.pay_type && r.pay_type !== 'N'){
-                pf += `<span class="badge ${PAY_TYPE_BADGE[r.pay_type] || 'bg-secondary-lt'}">${esc(PAY_TYPE_LABEL[r.pay_type] || r.pay_type)}</span>`;
-            }
+            // 결제 유형 배지: 정가·얼리버드·무료·계좌이체 모두 표시 (계좌이체는 받은 금액도)
+            var payTypeCode = r.pay_type || 'N';
+            var payText     = PAY_TYPE_LABEL[payTypeCode] || payTypeCode;
+            if(payTypeCode === 'T'){ payText += ' · ' + (r.paid_amount != null ? Number(r.paid_amount).toLocaleString('ko-KR') + '원' : '금액 미입력'); }
+            pf += `<span class="badge ${PAY_TYPE_BADGE[payTypeCode] || 'bg-secondary-lt'}">${esc(payText)}</span>`;
             // 페이백 배지: 비율 · 금액 · 입금 상태 (입금 완료=초록, 대기=주황)
             if(r.payback){
                 var pbText = '페이백 ' + r.payback.rate + '% · ' + Number(r.payback.amount || 0).toLocaleString('ko-KR') + '원 · ' + (r.payback.done ? '입금 완료' : '입금 대기');
@@ -1338,12 +1349,18 @@
         });
 
         // 추가 폼: 무료면 페이백을 "없음"으로 고정하고, 페이백을 고르면 계좌 칸을 보인다.
+        // 계좌이체면 페이백 칸을 숨기고 받은 금액 칸을 보인다.
         function syncAddPayback(){
-            var isFree = $('input[name="addPayType"]:checked').val() === 'F';
-            if(isFree){ $('#addPaybackNone').prop('checked', true); }
-            $('input[name="addPaybackRate"]').not('#addPaybackNone').prop('disabled', isFree);
-            $('.ck-add-account').toggle(!isFree && !!$('input[name="addPaybackRate"]:checked').val());
+            var payType    = $('input[name="addPayType"]:checked').val();
+            var isTransfer = payType === 'T';
+            var noPayback  = payType === 'F' || isTransfer;
+            if(noPayback){ $('#addPaybackNone').prop('checked', true); }
+            $('input[name="addPaybackRate"]').not('#addPaybackNone').prop('disabled', noPayback);
+            $('.ck-add-payback').toggle(!isTransfer);
+            $('.ck-add-transfer').toggle(isTransfer);
+            $('.ck-add-account').toggle(!noPayback && !!$('input[name="addPaybackRate"]:checked').val());
         }
+        $(document).on('input', '#addPaidAmount, #swal-p-paid', function(){ this.value = moneyText(this.value); });
         $('input[name="addPayType"], input[name="addPaybackRate"]').on('change', syncAddPayback);
         syncAddPayback();
 
@@ -1363,18 +1380,22 @@
             if(!height){ await salert({text: '키를 입력해주세요.', cancel: false}); $('#addHeight').focus(); return; }
             if(!job){ await salert({text: '직업을 입력해주세요.', cancel: false}); $('#addJob').focus(); return; }
             if(!merit){ await salert({text: '장점을 입력해주세요.', cancel: false}); $('#addMerit').focus(); return; }
+            var paidAmount = ($('#addPaidAmount').val() || '').replace(/\D/g, '');
+            if(payType === 'T' && !paidAmount){ await salert({text: '계좌이체로 받은 결제 금액을 입력해주세요.', cancel: false}); $('#addPaidAmount').focus(); return; }
             $.ajax({
                 url: addUrl, type: 'POST',
                 data: $.extend(
                     { name: name, platform: platform, gender: gender, pay_type: payType, height: height, birth_year: birthYear, job: job, merit: merit },
                     // 페이백을 고른 경우에만 비율·계좌를 함께 보낸다. (금액은 서버가 참가비로 계산)
-                    pbRate ? { payback_rate: pbRate, bank_name: $('#addBank').val() || '', account_number: ($('#addAccount').val() || '').trim(), account_holder: ($('#addHolder').val() || '').trim() } : {}
+                    pbRate ? { payback_rate: pbRate, bank_name: $('#addBank').val() || '', account_number: ($('#addAccount').val() || '').trim(), account_holder: ($('#addHolder').val() || '').trim() } : {},
+                    // 계좌이체는 받은 금액을 함께 보낸다.
+                    payType === 'T' ? { paid_amount: paidAmount } : {}
                 ),
                 success: function(res){
                     alert(res?.msg);
                     if(res?.status === 200){
                         // 연속 입력 편의: 닉네임·프로필만 비우고 플랫폼/성별/결제 유형 선택은 유지한다.
-                        $('#addHeight, #addBirthYear, #addJob, #addMerit, #addAccount, #addHolder').val('');
+                        $('#addHeight, #addBirthYear, #addJob, #addMerit, #addAccount, #addHolder, #addPaidAmount').val('');
                         $('#addBank').val('');
                         $('#addName').val('').focus();
                         load();
@@ -1391,7 +1412,7 @@
         });
 
         // 닉네임·프로필 입력창에서 Enter 로 바로 추가
-        $('#addName, #addHeight, #addBirthYear, #addJob, #addMerit').on('keydown', function(e){
+        $('#addName, #addHeight, #addBirthYear, #addJob, #addMerit, #addPaidAmount').on('keydown', function(e){
             if(e.key === 'Enter'){ e.preventDefault(); $('#checkinAddBtn').trigger('click'); }
         });
 
@@ -1471,12 +1492,15 @@
                 +   '</div>'
                 +   field('swal-p-account-no', '계좌번호', 'text', pb ? (pb.account_number || '') : '', '숫자와 - 만', 'maxlength="30" inputmode="numeric"')
                 + '</div>';
+            // 계좌이체 금액 (결제 유형이 계좌이체일 때만 보인다)
+            var paidField = '<div id="swal-p-paid-wrap">' + field('swal-p-paid', '결제 금액 (원) *', 'text', moneyText(r.paid_amount), '예: 30,000', 'maxlength="12" inputmode="numeric"') + '</div>';
             var res = await Swal.fire({
                 title: (r.name ? esc(r.name) : '닉네임 없음') + ' 프로필',
                 html: field('swal-p-name', '닉네임 *', 'text', r.name || '', '플랫폼에 등록된 닉네임', 'maxlength="50" autocomplete="off"')
                     + platformField
                     + payTypeField
-                    + paybackField
+                    + paidField
+                    + '<div id="swal-p-payback-wrap">' + paybackField + '</div>'
                     + field('swal-p-height', '키 (cm) *', 'text', r.height || '', '175', 'maxlength="3" inputmode="numeric" pattern="[0-9]*"')
                     + field('swal-p-birth', '년생 (2자리 가능) *', 'text', r.birth_year ? String(r.birth_year).slice(-2) : '', '97', 'maxlength="4" inputmode="numeric" pattern="[0-9]*"')
                     + field('swal-p-job', '직업 *', 'text', r.job || '', '예: 개발자', 'maxlength="50"')
@@ -1491,10 +1515,15 @@
                 didOpen: function(){
                     // 무료면 페이백을 고를 수 없다. 단, 이미 페이백이 있으면 자동으로 지우지 않고 "없음"을 직접 고르게 한다.
                     // 페이백 "없음"이면 계좌 칸을 숨기고, 기존 페이백이 지워진다는 경고를 보인다.
+                    // 계좌이체면 페이백 칸을 숨기고(페이백 없음) 금액 칸을 보인다. 기존 페이백이 있으면 서버가 거부하고 안내한다.
                     function sync(){
-                        var isFree = $('#swal-p-paytype').val() === 'F';
-                        if(isFree && !pb){ $('#swal-p-pbrate').val(''); }
-                        $('#swal-p-pbrate').prop('disabled', pbDone || (isFree && !pb));
+                        var payType    = $('#swal-p-paytype').val();
+                        var isTransfer = payType === 'T';
+                        var noPayback  = payType === 'F' || isTransfer;
+                        if(noPayback && !pb){ $('#swal-p-pbrate').val(''); }
+                        $('#swal-p-pbrate').prop('disabled', pbDone || (noPayback && !pb));
+                        $('#swal-p-paid-wrap').toggle(isTransfer);
+                        $('#swal-p-payback-wrap').toggle(!isTransfer || !!pb);
                         var hasRate = !!$('#swal-p-pbrate').val();
                         $('#swal-p-account').toggle(hasRate);
                         $('#swal-p-pbwarn').toggle(!!pb && !pbDone && !hasRate);
@@ -1514,9 +1543,16 @@
                         job:          (document.getElementById('swal-p-job').value || '').trim(),
                         merit:        (document.getElementById('swal-p-merit').value || '').trim()
                     };
-                    if(v.pay_type === 'F' && pbRate){
-                        Swal.showValidationMessage('무료 참가자는 페이백을 받을 수 없어요. 페이백을 "없음"으로 바꿔 주세요.');
+                    if((v.pay_type === 'F' || v.pay_type === 'T') && pbRate){
+                        Swal.showValidationMessage(PAY_TYPE_LABEL[v.pay_type] + ' 참가자는 페이백을 받을 수 없어요. 페이백을 "없음"으로 바꿔 주세요.');
                         return false;
+                    }
+                    if(v.pay_type === 'T'){
+                        v.paid_amount = ($('#swal-p-paid').val() || '').replace(/\D/g, '');
+                        if(!v.paid_amount){
+                            Swal.showValidationMessage('계좌이체로 받은 결제 금액을 입력해 주세요.');
+                            return false;
+                        }
                     }
                     if(!v.name || !v.platform || !v.height || !v.birth_year || !v.job || !v.merit){
                         Swal.showValidationMessage('닉네임, 플랫폼, 키, 년생, 직업, 장점을 모두 입력해 주세요.');

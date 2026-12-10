@@ -37,14 +37,17 @@ class RosterAddRequest extends ApiFormRequest
     {
         return array_merge([
             'name'       => 'required|string|max:50',
-            'platform'   => ['required', Rule::in([Member::PLATFORM_MUNTO, Member::PLATFORM_FRIP])],
+            'platform'   => ['required', Rule::in(Member::platformIds())],
             'gender'     => ['required', Rule::in([Member::GENDER_MALE, Member::GENDER_FEMALE])],
             'pay_type'   => ['nullable', Rule::in(array_keys(EventRoster::payTypeOptions()))],
             'height'     => 'required|integer|min:100|max:230',
             'birth_year' => 'required|integer|min:0|max:2100',
             'job'        => 'required|string|max:50',
             'merit'      => 'required|string|max:100',
-        ], $this->paybackRules());
+        ], $this->paybackRules(), [
+            // 계좌이체는 사람마다 받은 금액이 달라 반드시 적는다.
+            'paid_amount' => ['nullable', 'required_if:pay_type,' . EventRoster::PAY_TRANSFER, 'integer', 'min:0', 'max:10000000'],
+        ]);
     }
 
     /**

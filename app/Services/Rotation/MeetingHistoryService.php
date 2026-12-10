@@ -388,11 +388,7 @@ class MeetingHistoryService
             }
         }
 
-        $platformLabel = match ($platformCode) {
-            Member::PLATFORM_MUNTO => '문토',
-            Member::PLATFORM_FRIP  => '프립',
-            default                => null,
-        };
+        $platformLabel = Member::platformLabel($platformCode);
 
         $baseYear = $asOfYear ?? (int) now()->year;
 

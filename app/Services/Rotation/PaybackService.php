@@ -68,7 +68,7 @@ class PaybackService
 
         $candidates = EventRoster::query()
             ->where('event_id', $event->id)
-            ->where('pay_type', '!=', EventRoster::PAY_FREE) // 무료 참가자는 돌려줄 돈이 없다
+            ->paybackEligible() // 무료(돌려줄 돈 없음)·계좌이체(플랫폼 정책 밖)는 페이백이 없다
             ->whereDoesntHave('payback')
             ->get()
             ->sortBy(fn (EventRoster $r): array => [
@@ -119,8 +119,8 @@ class PaybackService
                 if (EventPayback::where('event_roster_id', $roster->id)->exists()) {
                     return helpersFailMessage('이미 페이백 대상으로 등록된 사람입니다.');
                 }
-                if ($roster->isFree()) {
-                    return helpersFailMessage('무료 참가자는 페이백 대상이 될 수 없습니다. 체크인이나 매출 화면에서 결제 유형을 먼저 바꿔 주세요.');
+                if (! $roster->allowsPayback()) {
+                    return helpersFailMessage('무료·계좌이체 참가자는 페이백 대상이 될 수 없습니다. 체크인이나 매출 화면에서 결제 유형을 먼저 바꿔 주세요.');
                 }
 
                 $paid = $this->resolvePaidAmount($event, $roster, (bool) $data['is_early_bird'], $data['paid_amount'] ?? null);
@@ -166,8 +166,8 @@ class PaybackService
             return DB::transaction(function () use ($event, $eventId, $paybackId, $data): array {
                 $payback = EventPayback::where('event_id', $eventId)->lockForUpdate()->findOrFail($paybackId);
                 $payback->load('roster');
-                if ($payback->roster?->isFree()) {
-                    return helpersFailMessage('무료 참가자는 페이백 대상이 될 수 없습니다. 결제 유형을 먼저 바꿔 주세요.');
+                if ($payback->roster !== null && ! $payback->roster->allowsPayback()) {
+                    return helpersFailMessage('무료·계좌이체 참가자는 페이백 대상이 될 수 없습니다. 결제 유형을 먼저 바꿔 주세요.');
                 }
 
                 $rate      = (int) $data['payback_rate'];
@@ -268,14 +268,15 @@ class PaybackService
      *  - bank_name · account_number · account_holder : 페이백 계좌 (페이백이 있을 때만)
      *
      * 규칙 (모두 여기서만 판정한다)
-     *  - 무료 참가자는 페이백을 가질 수 없다. (무료 + 페이백을 같이 보내면 거부)
+     *  - 무료·계좌이체 참가자는 페이백을 가질 수 없다. (같이 보내면 거부)
+     *  - 계좌이체(T)는 받은 금액(paid_amount)을 명단에 적는다. 다른 결제 유형으로 바뀌면 금액을 지운다.
      *  - 입금 완료된 페이백이 있으면 결제 유형·비율을 바꾸거나 페이백을 뺄 수 없다. (계좌만 수정 가능)
      *  - 결제 금액은 처음 만들 때 플랫폼·성별 참가비로 채우고, 이후 결제 유형이 바뀌면
      *    금액이 "이전 자동 금액" 그대로일 때만 새 자동 금액으로 다시 계산한다. (직접 고친 금액은 유지)
      *
      * 호출하는 쪽에서 트랜잭션을 열어 두었으면 그 안에서 함께 처리된다.
      *
-     * @param array{pay_type?:string, payback_rate?:?int, bank_name?:?string, account_number?:?string, account_holder?:?string} $input
+     * @param array{pay_type?:string, paid_amount?:?int, payback_rate?:?int, bank_name?:?string, account_number?:?string, account_holder?:?string} $input
      */
     public function applyRosterPayment(int $eventId, int $rosterId, array $input): array
     {
@@ -304,11 +305,13 @@ class PaybackService
                     return helpersFailMessage('페이백 비율은 80% 또는 100%만 선택할 수 있습니다.');
                 }
 
-                // 규칙 1: 무료 + 페이백 불가
-                if ($payType === EventRoster::PAY_FREE && $rate !== null) {
+                // 규칙 1: 무료·계좌이체 + 페이백 불가
+                if (! EventRoster::payTypeAllowsPayback($payType) && $rate !== null) {
+                    $typeLabel = EventRoster::payTypeOptions()[$payType];
+
                     return helpersFailMessage($payback !== null && ! $rateGiven
-                        ? '페이백 대상은 무료로 바꿀 수 없습니다. 페이백을 "없음"으로 먼저 바꿔 주세요.'
-                        : '무료 참가자는 페이백 대상이 될 수 없습니다.');
+                        ? "페이백 대상은 {$typeLabel}(으)로 바꿀 수 없습니다. 페이백을 \"없음\"으로 먼저 바꿔 주세요."
+                        : "{$typeLabel} 참가자는 페이백 대상이 될 수 없습니다.");
                 }
 
                 // 규칙 2: 입금 완료면 결제 유형·비율 변경, 페이백 빼기 불가
@@ -334,8 +337,13 @@ class PaybackService
 
                 // ---- 여기부터 저장 (위에서 모든 판정을 끝냈다) ----
                 $oldEarly = $roster->isEarlyBird();
-                if ($roster->pay_type !== $payType) {
-                    $roster->pay_type = $payType;
+                // 계좌이체 금액: 계좌이체일 때만 둔다. (보낸 값이 없으면 기존 금액 유지)
+                $paidAmount = $payType === EventRoster::PAY_TRANSFER
+                    ? (array_key_exists('paid_amount', $input) ? ($input['paid_amount'] !== null ? (int) $input['paid_amount'] : null) : $roster->paid_amount)
+                    : null;
+                $roster->pay_type    = $payType;
+                $roster->paid_amount = $paidAmount;
+                if ($roster->isDirty(['pay_type', 'paid_amount'])) {
                     $roster->save();
                 }
 
@@ -424,11 +432,11 @@ class PaybackService
     }
 
     /**
-     * 체크인 명단의 결제 유형을 페이백의 얼리버드 여부에 맞춘다. (무료는 건드리지 않는다)
+     * 체크인 명단의 결제 유형을 페이백의 얼리버드 여부에 맞춘다. (무료·계좌이체는 건드리지 않는다)
      */
     private function syncRosterEarlyBird(EventRoster $roster, bool $earlyBird): void
     {
-        if ($roster->isFree()) {
+        if (! $roster->allowsPayback()) {
             return;
         }
         $payType = $earlyBird ? EventRoster::PAY_EARLY_BIRD : EventRoster::PAY_NORMAL;

@@ -104,10 +104,6 @@ class MemberLabelService
 
     private function platformLabel(?string $platform): string
     {
-        return match ($platform) {
-            Member::PLATFORM_MUNTO => '문토',
-            Member::PLATFORM_FRIP  => '프립',
-            default                => '',
-        };
+        return Member::platformLabel($platform) ?? '';
     }
 }

@@ -80,11 +80,11 @@ class RevenueController extends RotationBaseController
     }
 
     /**
-     * 신청자 결제 유형 변경.
+     * 신청자 결제 유형 변경. 계좌이체면 받은 금액도 함께 저장한다.
      */
     public function rosterPayType(RosterPayTypeRequest $request, int $id, int $rosterId): JsonResponse
     {
-        return $this->respond($this->revenueService->setPayType($id, $rosterId, (string) $request->validated('pay_type')));
+        return $this->respond($this->revenueService->setPayType($id, $rosterId, (string) $request->validated('pay_type'), $request->paidAmount()));
     }
 
     /**

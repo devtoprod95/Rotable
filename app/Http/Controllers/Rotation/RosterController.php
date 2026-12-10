@@ -144,6 +144,7 @@ class RosterController extends RotationBaseController
                 'gender'            => $r->gender,
                 'platform'          => $r->platform,
                 'pay_type'          => $r->pay_type ?: EventRoster::PAY_NORMAL,
+                'paid_amount'       => $r->paid_amount, // 계좌이체(T) 결제 금액
                 // 페이백 대상이면 비율·금액·입금 완료 여부 + 계좌 (프로필 팝업에서 함께 고치기 위해)
                 'payback'           => $r->payback !== null ? [
                     'rate'           => $r->payback->payback_rate,
@@ -264,7 +265,7 @@ class RosterController extends RotationBaseController
                     $request->safe()->only(['height', 'birth_year', 'job', 'merit']),
                     $request->validated('pay_type'),
                 );
-                if (($added['isSuccess'] ?? false) !== true || ! $request->hasPaybackRate()) {
+                if (($added['isSuccess'] ?? false) !== true || ! $request->hasPaymentDetails()) {
                     return $added;
                 }
 
@@ -294,7 +295,7 @@ class RosterController extends RotationBaseController
         }
 
         $payment = $request->paymentInput();
-        $profile = array_diff_key($request->validated(), array_flip(['pay_type', 'payback_rate', 'bank_name', 'account_number', 'account_holder']));
+        $profile = array_diff_key($request->validated(), array_flip(['pay_type', 'paid_amount', 'payback_rate', 'bank_name', 'account_number', 'account_holder']));
 
         try {
             $result = DB::transaction(function () use ($id, $rosterId, $payment, $profile): array {

@@ -19,7 +19,8 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property string|null $name       닉네임(플랫폼 신청 닉네임)
  * @property string|null $gender     M|F
  * @property string      $platform   munto|frip
- * @property string      $pay_type   N=정가 | E=얼리버드 | F=무료
+ * @property string      $pay_type   N=정가 | E=얼리버드 | F=무료 | T=계좌이체
+ * @property int|null    $paid_amount 계좌이체(T)로 받은 결제 금액(원). 계좌이체가 아니면 null (금액은 행사 참가비로 계산)
  * @property int|null    $height     키(cm) — 상세페이지 명단 자동 채움용
  * @property int|null    $birth_year 출생연도(4자리) — 상세페이지 명단 자동 채움용
  * @property string|null $job        직업 — 상세페이지 명단 자동 채움용
@@ -37,6 +38,7 @@ class EventRoster extends Model
     public const PAY_NORMAL     = 'N'; // 정가 결제
     public const PAY_EARLY_BIRD = 'E'; // 얼리버드 결제 (선착순)
     public const PAY_FREE       = 'F'; // 무료 참가 (결제 없음)
+    public const PAY_TRANSFER   = 'T'; // 계좌이체 (플랫폼 거치지 않음 — 수수료·페이백 없음, 금액은 paid_amount)
 
     /** @var list<string> */
     protected $fillable = [
@@ -49,6 +51,7 @@ class EventRoster extends Model
         'merit',
         'platform',
         'pay_type',
+        'paid_amount',
         'ticket_no',
         'left_member_id',
         'left_snapshot',
@@ -65,6 +68,7 @@ class EventRoster extends Model
             'ticket_no'     => 'integer',
             'height'        => 'integer',
             'birth_year'    => 'integer',
+            'paid_amount'   => 'integer',
             'left_snapshot' => 'array',
         ];
     }
@@ -110,7 +114,32 @@ class EventRoster extends Model
             self::PAY_NORMAL     => '정가',
             self::PAY_EARLY_BIRD => '얼리버드',
             self::PAY_FREE       => '무료',
+            self::PAY_TRANSFER   => '계좌이체',
         ];
+    }
+
+    /**
+     * 이 결제 유형이 페이백을 받을 수 있는지. 무료(돌려줄 돈 없음)·계좌이체(플랫폼 정책 밖)는 페이백이 없다.
+     */
+    public static function payTypeAllowsPayback(?string $payType): bool
+    {
+        return ! in_array($payType, [self::PAY_FREE, self::PAY_TRANSFER], true);
+    }
+
+    /**
+     * 페이백을 받을 수 있는 사람인지. (payTypeAllowsPayback 과 같은 기준)
+     */
+    public function allowsPayback(): bool
+    {
+        return self::payTypeAllowsPayback($this->pay_type);
+    }
+
+    /**
+     * 계좌이체로 결제했는지. (플랫폼 수수료 없음, 결제 금액은 paid_amount)
+     */
+    public function isTransfer(): bool
+    {
+        return $this->pay_type === self::PAY_TRANSFER;
     }
 
     /**
@@ -127,6 +156,16 @@ class EventRoster extends Model
     public function isFree(): bool
     {
         return $this->pay_type === self::PAY_FREE;
+    }
+
+    /**
+     * 페이백을 받을 수 있는 사람만. (allowsPayback() 과 같은 기준)
+     *
+     * @param \Illuminate\Database\Eloquent\Builder<EventRoster> $query
+     */
+    public function scopePaybackEligible(\Illuminate\Database\Eloquent\Builder $query): void
+    {
+        $query->whereNotIn('pay_type', [self::PAY_FREE, self::PAY_TRANSFER]);
     }
 
     /**

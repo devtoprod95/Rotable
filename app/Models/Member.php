@@ -39,6 +39,24 @@ class Member extends Authenticatable
     }
 
     /**
+     * 허용되는 신청 플랫폼 코드 목록. (검증·정규화 공용 — platformOptions 가 단일 원본)
+     *
+     * @return list<string>
+     */
+    public static function platformIds(): array
+    {
+        return array_column(self::platformOptions(), 'id');
+    }
+
+    /**
+     * 신청 플랫폼 코드 → 한글 라벨. 알 수 없는 코드는 null.
+     */
+    public static function platformLabel(?string $platform): ?string
+    {
+        return array_column(self::platformOptions(), 'label', 'id')[$platform] ?? null;
+    }
+
+    /**
      * 이미 로그인된 상태에서도 입장/입장등록 화면 접근이 허용되는 예외 회원 이름.
      * (운영/디버깅 편의용)
      */

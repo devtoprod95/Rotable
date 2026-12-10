@@ -37,15 +37,17 @@ class RevenueService
         $people     = [];
         $byPlatform = [];
         $totals     = [
-            'people'        => 0,
-            'paid_people'   => 0,
-            'free_people'   => 0,
-            'early_people'  => 0,
-            'no_show'       => 0,
-            'missing_price' => 0,
-            'gross'         => 0,
-            'platform_fee'  => 0,
-            'payback'       => 0,
+            'people'           => 0,
+            'paid_people'      => 0,
+            'free_people'      => 0,
+            'early_people'     => 0,
+            'transfer_people'  => 0,
+            'no_show'          => 0,
+            'missing_price'    => 0,
+            'missing_transfer' => 0,
+            'gross'            => 0,
+            'platform_fee'     => 0,
+            'payback'          => 0,
         ];
 
         foreach ($rosters as $r) {
@@ -54,10 +56,13 @@ class RevenueService
             $payback  = $r->payback;
             $noShow   = $started && $r->checked_in_at === null;
 
-            // 결제 금액: 무료 → 0, 페이백 대상 → 기록된 결제 금액, 그 외 → 참가비 설정값
+            // 결제 금액: 무료 → 0, 계좌이체 → 명단에 적은 금액, 페이백 대상 → 기록된 결제 금액, 그 외 → 참가비 설정값
             $missing = false;
             if ($r->isFree()) {
                 $gross = 0;
+            } elseif ($r->isTransfer()) {
+                $missing = $r->paid_amount === null;
+                $gross   = (int) ($r->paid_amount ?? 0);
             } elseif ($payback !== null) {
                 $gross = (int) $payback->paid_amount;
             } else {
@@ -66,7 +71,8 @@ class RevenueService
                 $gross   = (int) ($price ?? 0);
             }
 
-            $fee = intdiv($gross * $event->platformFeeRateFor($platform), 100);
+            // 계좌이체는 플랫폼을 거치지 않아 수수료가 없다.
+            $fee = $r->isTransfer() ? 0 : intdiv($gross * $event->platformFeeRateFor($platform), 100);
 
             // 노쇼 페이백은 돌려주지 않는다. (입금 완료된 건은 노쇼여도 이미 나간 돈)
             $paybackAmount = 0;
@@ -81,6 +87,7 @@ class RevenueService
                 'platform'       => $platform,
                 'ticket_no'      => $r->ticket_no,
                 'pay_type'       => $r->pay_type ?: EventRoster::PAY_NORMAL,
+                'paid_amount'    => $r->paid_amount, // 계좌이체(T) 결제 금액
                 'checked_in'     => $r->checked_in_at !== null,
                 // 이탈(환불) 처리된 사람: 체크인은 남아 있고 번호표가 비워진 상태
                 'is_left'        => $r->isLeft(),
@@ -95,24 +102,29 @@ class RevenueService
             ];
 
             $bucket = &$byPlatform[$platform][$gender];
-            $bucket ??= ['people' => 0, 'free' => 0, 'early' => 0, 'gross' => 0, 'platform_fee' => 0, 'payback' => 0];
+            $bucket ??= ['people' => 0, 'normal' => 0, 'free' => 0, 'early' => 0, 'transfer' => 0, 'gross' => 0, 'platform_fee' => 0, 'payback' => 0];
             $bucket['people']++;
+            $bucket['normal']       += ($r->pay_type ?: EventRoster::PAY_NORMAL) === EventRoster::PAY_NORMAL ? 1 : 0;
             $bucket['free']         += $r->isFree() ? 1 : 0;
             $bucket['early']        += $r->isEarlyBird() ? 1 : 0;
+            $bucket['transfer']     += $r->isTransfer() ? 1 : 0;
             $bucket['gross']        += $gross;
             $bucket['platform_fee'] += $fee;
             $bucket['payback']      += $paybackAmount;
             unset($bucket);
 
             $totals['people']++;
-            $totals['free_people']   += $r->isFree() ? 1 : 0;
-            $totals['paid_people']   += $r->isFree() ? 0 : 1;
-            $totals['early_people']  += $r->isEarlyBird() ? 1 : 0;
-            $totals['no_show']       += $noShow ? 1 : 0;
-            $totals['missing_price'] += $missing ? 1 : 0;
-            $totals['gross']         += $gross;
-            $totals['platform_fee']  += $fee;
-            $totals['payback']       += $paybackAmount;
+            $totals['free_people']      += $r->isFree() ? 1 : 0;
+            $totals['paid_people']      += $r->isFree() ? 0 : 1;
+            $totals['early_people']     += $r->isEarlyBird() ? 1 : 0;
+            $totals['transfer_people']  += $r->isTransfer() ? 1 : 0;
+            $totals['no_show']          += $noShow ? 1 : 0;
+            // 금액 누락: 계좌이체는 이체 금액 미입력, 그 외는 행사 참가비 미설정으로 나눠 센다.
+            $totals['missing_price']    += $missing && ! $r->isTransfer() ? 1 : 0;
+            $totals['missing_transfer'] += $missing && $r->isTransfer() ? 1 : 0;
+            $totals['gross']            += $gross;
+            $totals['platform_fee']     += $fee;
+            $totals['payback']          += $paybackAmount;
         }
 
         $costs     = $event->costs()->get(['id', 'name', 'amount']);
@@ -182,9 +194,14 @@ class RevenueService
     /**
      * 신청자 결제 유형 변경 (정가 / 얼리버드 / 무료). 페이백과 맞물리는 규칙은 PaybackService::applyRosterPayment 한 곳에서 처리한다.
      */
-    public function setPayType(int $eventId, int $rosterId, string $payType): array
+    public function setPayType(int $eventId, int $rosterId, string $payType, ?int $paidAmount = null): array
     {
-        return app(PaybackService::class)->applyRosterPayment($eventId, $rosterId, ['pay_type' => $payType]);
+        $input = ['pay_type' => $payType];
+        if ($payType === EventRoster::PAY_TRANSFER) {
+            $input['paid_amount'] = $paidAmount;
+        }
+
+        return app(PaybackService::class)->applyRosterPayment($eventId, $rosterId, $input);
     }
 
     /**

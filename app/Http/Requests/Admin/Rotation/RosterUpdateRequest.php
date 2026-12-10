@@ -37,7 +37,7 @@ class RosterUpdateRequest extends ApiFormRequest
     {
         return array_merge([
             'name'       => 'nullable|string|max:50',
-            'platform'   => ['nullable', Rule::in([Member::PLATFORM_MUNTO, Member::PLATFORM_FRIP])],
+            'platform'   => ['nullable', Rule::in(Member::platformIds())],
             'gender'     => ['nullable', Rule::in([Member::GENDER_MALE, Member::GENDER_FEMALE])],
             'pay_type'   => ['nullable', Rule::in(array_keys(EventRoster::payTypeOptions()))],
             'height'     => 'sometimes|required|integer|min:100|max:230',

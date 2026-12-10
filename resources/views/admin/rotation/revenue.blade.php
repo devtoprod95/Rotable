@@ -38,7 +38,8 @@
     .rv-share-legend i{ display:inline-block; width:.7rem; height:.7rem; border-radius:3px; margin-right:.3rem; vertical-align:-1px; }
     .rv-pf-grid{ display:grid; grid-template-columns:minmax(0, 1fr); gap:.85rem; }
     @media (min-width: 992px){ .rv-pf-grid{ grid-template-columns:repeat(2, minmax(0, 1fr)); } }
-    .rv-pf{ --pf:#868e96; --pf-soft:#f1f3f5; border:1px solid #e6e8eb; border-radius:14px; overflow:hidden; background:#fff; }
+    /* 카드 높이 맞춤: 같은 줄의 카드는 같은 높이, 안쪽 칸도 늘려서 실수입 줄과 성비 막대가 같은 높이에 오게 한다 */
+    .rv-pf{ --pf:#868e96; --pf-soft:#f1f3f5; display:flex; flex-direction:column; border:1px solid #e6e8eb; border-radius:14px; overflow:hidden; background:#fff; }
     .rv-pf.is-munto{ --pf:#f76707; --pf-soft:#fff4e6; }
     .rv-pf.is-frip{ --pf:#1098ad; --pf-soft:#e3fafc; }
     .rv-pf-head{ display:flex; align-items:center; justify-content:space-between; gap:.5rem; padding:.65rem .85rem; background:var(--pf); color:#fff; }
@@ -47,8 +48,8 @@
     .rv-pf-income{ text-align:right; line-height:1.15; }
     .rv-pf-income small{ display:block; font-size:.72rem; opacity:.85; }
     .rv-pf-income b{ font-size:1.2rem; }
-    .rv-pf-body{ display:grid; grid-template-columns:1fr 1fr; gap:.5rem; padding:.65rem; background:var(--pf-soft); }
-    .rv-g{ border-radius:12px; padding:.55rem .65rem; background:#fff; border-top:4px solid #adb5bd; min-width:0; }
+    .rv-pf-body{ flex:1 1 auto; display:grid; grid-template-columns:1fr 1fr; gap:.5rem; padding:.65rem; background:var(--pf-soft); }
+    .rv-g{ display:flex; flex-direction:column; border-radius:12px; padding:.55rem .65rem; background:#fff; border-top:4px solid #adb5bd; min-width:0; }
     .rv-g.is-f{ border-top-color:#d6336c; }
     .rv-g.is-m{ border-top-color:#206bc4; }
     .rv-g-head{ display:flex; align-items:baseline; justify-content:space-between; gap:.35rem; }
@@ -58,12 +59,20 @@
     .rv-g-people{ font-size:.82rem; font-weight:700; color:#495057; }
     .rv-g-price{ margin:.2rem 0 .1rem; font-size:.85rem; color:#495057; line-height:1.35; }
     .rv-g-price b{ font-size:.95rem; color:#212529; }
-    .rv-g-price small{ display:block; font-size:.74rem; color:#7048e8; }
+    .rv-g-price > span{ display:block; }
+    .rv-g-price small{ display:block; font-size:.74rem; color:#7048e8; min-height:1.1rem; }
     .rv-g-price small b{ font-size:.78rem; color:#7048e8; }
-    .rv-g-price.is-missing{ color:#d9480f; font-weight:700; font-size:.78rem; }
-    .rv-g-chips{ display:flex; flex-wrap:wrap; gap:.2rem; margin:.25rem 0 .35rem; min-height:1.2rem; }
-    .rv-g-chips .badge{ font-size:.68rem; }
-    .rv-g-lines{ margin:0; font-size:.82rem; }
+    .rv-g-price small.is-none{ color:#adb5bd; }
+    .rv-g-price.is-missing > span{ color:#d9480f; font-weight:700; font-size:.78rem; }
+    /* 결제 유형별 인원: 정가·얼리버드·무료·계좌이체를 항상 같은 자리(2×2)에 둔다. 0명은 흐리게 */
+    .rv-g-pay{ display:grid; grid-template-columns:1fr 1fr; gap:.2rem; margin:.35rem 0 .45rem; padding:0; list-style:none; }
+    .rv-g-pay li{ display:flex; justify-content:space-between; align-items:center; gap:.25rem; padding:.15rem .4rem; border-radius:7px; font-size:.72rem; font-weight:700; background:#f8f9fa; color:#495057; }
+    .rv-g-pay li b{ font-size:.8rem; }
+    .rv-g-pay li.is-zero{ opacity:.45; }
+    .rv-g-pay li.is-E{ background:#f3f0ff; color:#6741d9; }
+    .rv-g-pay li.is-F{ background:#e6fcf5; color:#087f5b; }
+    .rv-g-pay li.is-T{ background:#edf2ff; color:#3b5bdb; }
+    .rv-g-lines{ margin:auto 0 0; font-size:.82rem; }
     .rv-g-lines > div{ display:flex; justify-content:space-between; gap:.35rem; line-height:1.6; }
     .rv-g-lines dt{ color:#868e96; font-weight:600; margin:0; }
     .rv-g-lines dd{ margin:0; font-weight:700; white-space:nowrap; }
@@ -77,6 +86,8 @@
     .rv-gbar .is-f{ background:#d6336c; } .rv-gbar .is-m{ background:#206bc4; }
     .rv-gbar-label{ display:flex; justify-content:space-between; font-size:.74rem; font-weight:700; margin-top:.25rem; }
     .rv-gbar-label .is-f{ color:#c2255c; } .rv-gbar-label .is-m{ color:#1c5aa6; }
+    .rv-pf-pay{ display:flex; flex-wrap:wrap; gap:.25rem .6rem; margin-top:.4rem; font-size:.74rem; font-weight:700; color:#495057; }
+    .rv-pf-pay span.is-zero{ opacity:.45; }
     .rv-total{ display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:.5rem; margin-top:.85rem; padding:.7rem .85rem; border-radius:12px; background:#212529; color:#fff; }
     @media (min-width: 768px){ .rv-total{ grid-template-columns:repeat(5, minmax(0, 1fr)); } }
     .rv-total > div small{ display:block; font-size:.72rem; opacity:.7; }
@@ -141,11 +152,13 @@
     .rv-pmoney b{ font-size:1rem; }
     .rv-pctrl{ grid-area:ctrl; display:flex; flex-direction:column; gap:.3rem; min-width:0; }
     .rv-pbrate{ min-height:38px; font-size:.85rem; font-weight:700; }
-    .rv-seg{ flex:0 0 auto; display:grid; grid-template-columns:repeat(3, 1fr); gap:.25rem; width:100%; }
+    .rv-paid-wrap .form-control, .rv-paid-wrap .input-group-text{ min-height:38px; font-size:.85rem; font-weight:700; }
+    .rv-seg{ flex:0 0 auto; display:grid; grid-template-columns:repeat(4, 1fr); gap:.25rem; width:100%; }
     .rv-seg button{ min-height:38px; border-radius:9px; border:1px solid #dee2e6; background:#fff; color:#495057; font-weight:700; font-size:.85rem; padding:0 .25rem; }
     .rv-seg button.is-on[data-type="N"]{ background:#495057; border-color:#495057; color:#fff; }
     .rv-seg button.is-on[data-type="E"]{ background:#ae3ec9; border-color:#ae3ec9; color:#fff; }
     .rv-seg button.is-on[data-type="F"]{ background:#0ca678; border-color:#0ca678; color:#fff; }
+    .rv-seg button.is-on[data-type="T"]{ background:#4263eb; border-color:#4263eb; color:#fff; }
     .rv-seg button:disabled{ opacity:.6; }
     @media (max-width: 575.98px){
         .rv-pbrate{ min-height:42px; }
@@ -184,7 +197,7 @@
                         <div class="rv-tile is-minus">
                             <div class="rv-name">플랫폼 수수료</div>
                             <div class="rv-num" id="tFee">0원</div>
-                            <div class="rv-desc">플랫폼별 수수료율</div>
+                            <div class="rv-desc">플랫폼별 수수료율 · 계좌이체 제외</div>
                         </div>
                         <div class="rv-tile is-minus">
                             <div class="rv-name">페이백</div>
@@ -313,6 +326,8 @@
         var RATE_LABEL   = @json($rateOptions);
         var PLATFORMS    = @json($platformOptions);
         var PAY_LABEL    = @json($payTypeOptions);
+        // 페이백을 받을 수 없는 결제 유형 (무료·계좌이체) — EventRoster::payTypeAllowsPayback() 와 같은 기준
+        var NO_PAYBACK_TYPES = @json(collect(array_keys($payTypeOptions))->reject(fn ($k) => \App\Models\EventRoster::payTypeAllowsPayback($k))->values());
         var PLATFORM_LABEL = @json(collect($platformOptions)->pluck('label', 'id'));
         var PLATFORM_BADGE = { munto: 'bg-orange-lt', frip: 'bg-cyan-lt' };
         var COST_MAX     = {{ \App\Models\EventCost::MAX_PER_EVENT }};
@@ -353,37 +368,45 @@
             $('#tProfit').text((t.net_profit < 0 ? '-' : '') + won(Math.abs(t.net_profit || 0)));
             $('#tProfitTile').toggleClass('is-loss', (t.net_profit || 0) < 0);
             $('#rvProfitHead').text((t.net_profit < 0 ? '-' : '') + won(Math.abs(t.net_profit || 0)));
-            $('#tPeopleLine').text('신청 ' + (t.people || 0) + '명 · 유료 ' + (t.paid_people || 0) + '명 (얼리버드 ' + (t.early_people || 0) + '명) · 무료 ' + (t.free_people || 0) + '명 · 노쇼 ' + (t.no_show || 0) + '명');
-            var miss = t.missing_price || 0;
-            $('#tMissingWarn').toggleClass('d-none', miss === 0)
-                .html(miss ? '<i class="ti ti-alert-triangle me-1"></i>참가비가 설정되지 않은 플랫폼·성별의 신청자 <b>' + miss + '명</b>은 0원으로 계산했어요. 행사 상세의 행사 정보에서 참가비를 입력해 주세요.' : '');
+            $('#tPeopleLine').text('신청 ' + (t.people || 0) + '명 · 유료 ' + (t.paid_people || 0) + '명 (얼리버드 ' + (t.early_people || 0) + '명 · 계좌이체 ' + (t.transfer_people || 0) + '명) · 무료 ' + (t.free_people || 0) + '명 · 노쇼 ' + (t.no_show || 0) + '명');
+            var miss     = t.missing_price || 0;
+            var missTran = t.missing_transfer || 0;
+            var warns    = [];
+            if(miss){ warns.push('<i class="ti ti-alert-triangle me-1"></i>참가비가 설정되지 않은 플랫폼·성별의 신청자 <b>' + miss + '명</b>은 0원으로 계산했어요. 행사 상세의 행사 정보에서 참가비를 입력해 주세요.'); }
+            if(missTran){ warns.push('<i class="ti ti-alert-triangle me-1"></i>이체 금액을 입력하지 않은 계좌이체 신청자 <b>' + missTran + '명</b>은 0원으로 계산했어요. 아래 신청자별 결제 유형에서 금액을 입력해 주세요.'); }
+            $('#tMissingWarn').toggleClass('d-none', warns.length === 0).html(warns.join('<br>'));
         }
 
         /* ===== 플랫폼 · 성별 ===== */
-        function cell(b){ b = b || {}; return { people: b.people || 0, free: b.free || 0, early: b.early || 0, gross: b.gross || 0, fee: b.platform_fee || 0, payback: b.payback || 0 }; }
-        function sum(a, b){ return { people: a.people + b.people, free: a.free + b.free, early: a.early + b.early, gross: a.gross + b.gross, fee: a.fee + b.fee, payback: a.payback + b.payback }; }
+        function cell(b){ b = b || {}; return { people: b.people || 0, normal: b.normal || 0, free: b.free || 0, early: b.early || 0, transfer: b.transfer || 0, gross: b.gross || 0, fee: b.platform_fee || 0, payback: b.payback || 0 }; }
+        function sum(a, b){ return { people: a.people + b.people, normal: a.normal + b.normal, free: a.free + b.free, early: a.early + b.early, transfer: a.transfer + b.transfer, gross: a.gross + b.gross, fee: a.fee + b.fee, payback: a.payback + b.payback }; }
+        // 결제 유형별 인원 (PAY_LABEL 순서: 정가 · 얼리버드 · 무료 · 계좌이체)
+        var PAY_COUNT_KEY = { N: 'normal', E: 'early', F: 'free', T: 'transfer' };
+        function payCounts(c){ return Object.keys(PAY_LABEL).map(function(k){ return { code: k, label: PAY_LABEL[k], n: c[PAY_COUNT_KEY[k]] || 0 }; }); }
         function income(c){ return c.gross - c.fee - c.payback; }
         function pct(part, whole){ return whole > 0 ? Math.round(part * 1000 / whole) / 10 : 0; }
         var PF_COLOR = { munto: '#f76707', frip: '#1098ad' };
 
         // 1인당 참가비 줄: 행사 정보에서 설정한 플랫폼·성별 정가 + (얼리버드 할인율이 있으면) 얼리버드 가격
+        // 높이를 맞추려고 얼리버드 줄은 할인이 없어도 자리를 둔다.
         function priceLine(price, earlyRate){
-            if(price == null){ return '<div class="rv-g-price is-missing">1인당 참가비 미설정</div>'; }
+            if(price == null){ return '<div class="rv-g-price is-missing"><span>1인당 참가비 미설정</span><small class="is-none">&nbsp;</small></div>'; }
             var early = earlyRate > 0
                 ? '<small>얼리버드 <b>' + won(Math.floor(price * (100 - earlyRate) / 100)) + '</b> (-' + earlyRate + '%)</small>'
-                : '';
+                : '<small class="is-none">얼리버드 할인 없음</small>';
             return '<div class="rv-g-price"><span>1인당 <b>' + won(price) + '</b></span>' + early + '</div>';
         }
 
         // 성별 칸 1개: 1인당 참가비 · 인원·무료/얼리버드 → 결제 - 수수료 - 페이백 = 실수입
         function genderTile(gender, c, price, earlyRate){
             var label = gender === 'F' ? '여' : '남';
-            var chips = (c.free ? '<span class="badge bg-teal-lt">무료 ' + c.free + '</span>' : '')
-                + (c.early ? '<span class="badge bg-purple-lt">얼리 ' + c.early + '</span>' : '');
+            var pay = payCounts(c).map(function(x){
+                return '<li class="is-' + x.code + (x.n ? '' : ' is-zero') + '"><span>' + esc(x.label) + '</span><b>' + x.n + '</b></li>';
+            }).join('');
             return '<div class="rv-g ' + (gender === 'F' ? 'is-f' : 'is-m') + (c.people ? '' : ' is-empty') + '">'
                 + '<div class="rv-g-head"><span class="rv-g-title">' + label + '</span><span class="rv-g-people">' + c.people + '명</span></div>'
                 + priceLine(price, earlyRate)
-                + '<div class="rv-g-chips">' + chips + '</div>'
+                + '<ul class="rv-g-pay" aria-label="결제 유형별 인원">' + pay + '</ul>'
                 + '<dl class="rv-g-lines">'
                 +   '<div><dt>결제</dt><dd>' + won(c.gross) + '</dd></div>'
                 +   '<div class="is-minus"><dt>수수료</dt><dd>' + minus(c.fee) + '</dd></div>'
@@ -403,7 +426,8 @@
                 +   '<span class="rv-pf-income"><small>실수입</small><b>' + won(income(sub)) + '</b></span></div>'
                 + '<div class="rv-pf-body">' + genderTile('M', m, prices.M, early) + genderTile('F', f, prices.F, early) + '</div>'
                 + '<div class="rv-pf-foot"><div class="rv-gbar" aria-hidden="true"><span class="is-m" style="width:' + mw + '%"></span><span class="is-f" style="width:' + (100 - mw) + '%"></span></div>'
-                +   '<div class="rv-gbar-label"><span class="is-m">남 ' + m.people + '명 · ' + mw + '%</span><span class="is-f">여 ' + f.people + '명 · ' + Math.round((100 - mw) * 10) / 10 + '%</span></div></div>'
+                +   '<div class="rv-gbar-label"><span class="is-m">남 ' + m.people + '명 · ' + mw + '%</span><span class="is-f">여 ' + f.people + '명 · ' + Math.round((100 - mw) * 10) / 10 + '%</span></div>'
+                +   '<div class="rv-pf-pay">' + payCounts(sub).map(function(x){ return '<span' + (x.n ? '' : ' class="is-zero"') + '>' + esc(x.label) + ' ' + x.n + '명</span>'; }).join('') + '</div></div>'
                 + '</div>';
         }
 
@@ -500,10 +524,10 @@
 
         /* ===== 신청자별 결제 유형 ===== */
         function renderPeople(){
-            var counts = { N: 0, E: 0, F: 0 };
+            var counts = { N: 0, E: 0, F: 0, T: 0 };
             state.people.forEach(function(p){ counts[p.pay_type] = (counts[p.pay_type] || 0) + 1; });
             $('#rvPeopleHead').html(Object.keys(PAY_LABEL).map(function(k){
-                return '<span class="badge ' + (k === 'E' ? 'bg-purple-lt' : (k === 'F' ? 'bg-teal-lt' : 'bg-secondary-lt')) + ' rv-head-badge">' + esc(PAY_LABEL[k]) + ' ' + (counts[k] || 0) + '</span>';
+                return '<span class="badge ' + ({ E: 'bg-purple-lt', F: 'bg-teal-lt', T: 'bg-indigo-lt' }[k] || 'bg-secondary-lt') + ' rv-head-badge">' + esc(PAY_LABEL[k]) + ' ' + (counts[k] || 0) + '</span>';
             }).join(''));
 
             var q = ($('#rvSearch').val() || '').trim().toLowerCase();
@@ -539,23 +563,32 @@
                 + (p.is_left ? '<span class="badge bg-red-lt"><i class="ti ti-door-exit me-1"></i>이탈</span>'
                     : (p.is_no_show ? '<span class="badge bg-red-lt">노쇼</span>' : (p.checked_in ? '<span class="badge bg-teal-lt">체크인</span>' : '')))
                 + (p.payback_rate ? '<span class="badge bg-orange-lt">페이백 ' + p.payback_rate + '%' + (p.payback_done ? ' · 입금 완료' : '') + '</span>' : '')
-                + (p.missing_price ? '<span class="badge bg-yellow-lt">참가비 미설정</span>' : '');
+                + (p.missing_price ? '<span class="badge bg-yellow-lt">' + (p.pay_type === 'T' ? '이체 금액 미입력' : '참가비 미설정') + '</span>' : '');
             var money = p.pay_type === 'F'
                 ? '<b>0원</b><div class="text-secondary">무료</div>'
-                : '<b>' + won(p.gross) + '</b>' + (p.payback ? '<div class="text-danger">페이백 ' + minus(p.payback) + '</div>' : '');
-            // 페이백 대상은 무료로 못 바꾸고, 입금 완료면 유형을 못 바꾼다. (서버도 막는다)
+                : (p.pay_type === 'T'
+                    ? '<b>' + won(p.gross) + '</b><div class="text-secondary">계좌이체 · 수수료 없음</div>'
+                    : '<b>' + won(p.gross) + '</b>' + (p.payback ? '<div class="text-danger">페이백 ' + minus(p.payback) + '</div>' : ''));
+            // 페이백 대상은 무료·계좌이체로 못 바꾸고, 입금 완료면 유형을 못 바꾼다. (서버도 막는다)
             var seg = Object.keys(PAY_LABEL).map(function(k){
-                var lock = p.payback_done || (k === 'F' && p.payback_rate);
+                var lock = p.payback_done || (NO_PAYBACK_TYPES.indexOf(k) !== -1 && p.payback_rate);
                 return '<button type="button" data-id="' + p.id + '" data-type="' + k + '" class="' + (p.pay_type === k ? 'is-on' : '') + '"'
-                    + (lock && p.pay_type !== k ? ' disabled title="' + (p.payback_done ? '페이백 입금 완료' : '페이백 대상은 무료로 바꿀 수 없어요') + '"' : '')
+                    + (lock && p.pay_type !== k ? ' disabled title="' + (p.payback_done ? '페이백 입금 완료' : '페이백 대상은 ' + PAY_LABEL[k] + '(으)로 바꿀 수 없어요') + '"' : '')
                     + ' aria-pressed="' + (p.pay_type === k) + '">' + esc(PAY_LABEL[k]) + '</button>';
             }).join('');
-            // 페이백 비율 (없음/80%/100%): 무료면 고를 수 없고, 입금 완료면 잠긴다. (서버가 같은 규칙으로 막는다)
+            // 페이백 비율 (없음/80%/100%): 무료·계좌이체면 고를 수 없고, 입금 완료면 잠긴다. (서버가 같은 규칙으로 막는다)
             var pbOpts = [['', '페이백 없음']].concat(Object.keys(RATE_LABEL).sort(function(a, b){ return a - b; }).map(function(k){ return [k, RATE_LABEL[k]]; }));
             var pbSel = '<select class="form-select rv-pbrate" data-id="' + p.id + '" aria-label="페이백"'
-                + (p.payback_done || p.pay_type === 'F' ? ' disabled title="' + (p.payback_done ? '페이백 입금 완료' : '무료 참가자는 페이백 불가') + '"' : '') + '>'
+                + (p.payback_done || NO_PAYBACK_TYPES.indexOf(p.pay_type) !== -1 ? ' disabled title="' + (p.payback_done ? '페이백 입금 완료' : (PAY_LABEL[p.pay_type] || '') + ' 참가자는 페이백 불가') + '"' : '') + '>'
                 + pbOpts.map(function(o){ return '<option value="' + o[0] + '"' + (String(p.payback_rate || '') === String(o[0]) ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('')
                 + '</select>';
+            // 계좌이체는 페이백 대신 받은 금액을 적는다. (입력 후 포커스를 떠나거나 Enter 로 저장)
+            if(p.pay_type === 'T'){
+                pbSel = '<div class="input-group rv-paid-wrap">'
+                    + '<input type="text" class="form-control text-end rv-paid" data-id="' + p.id + '" inputmode="numeric" maxlength="12" placeholder="이체 금액"'
+                    +   ' value="' + (p.paid_amount != null ? Number(p.paid_amount).toLocaleString('ko-KR') : '') + '" data-saved="' + (p.paid_amount != null ? p.paid_amount : '') + '" aria-label="계좌이체 결제 금액">'
+                    + '<span class="input-group-text">원</span></div>';
+            }
             return '<div class="rv-person">'
                 + '<span class="rv-pno ' + (p.gender === 'F' ? 'is-f' : '') + (p.is_left ? ' is-left' : '') + '">' + (p.is_left ? '이탈자' : (p.ticket_no || '-')) + '</span>'
                 + '<div class="rv-pwho"><div class="rv-pname">' + esc(p.name || '닉네임 없음') + '</div><div class="rv-pbadges">' + badges + '</div></div>'
@@ -587,11 +620,43 @@
             });
         });
         $('#rvSearch').on('input', renderPeople);
-        $('#rvPeople').on('click', '.rv-seg button', function(){
+        // 계좌이체 금액 입력: 숫자만 남기고 쉼표를 붙인다. 바뀐 경우에만 저장한다.
+        function savePaid($i){
+            var digitsOnly = String($i.val() || '').replace(/\D/g, '');
+            if(digitsOnly === String($i.data('saved'))){ return; }
+            if(!digitsOnly){ alert('계좌이체로 받은 결제 금액을 입력해 주세요.'); $i.val($i.data('saved') !== '' ? Number($i.data('saved')).toLocaleString('ko-KR') : ''); return; }
+            $i.prop('disabled', true);
+            $.ajax({ url: PAYTYPE_TPL.replace('__RID__', $i.data('id')), type: 'PATCH', data: { pay_type: 'T', paid_amount: digitsOnly },
+                success: function(out){ if(out?.status !== 200){ alert(out?.msg); } load(); },
+                error: function(xhr){ ajaxError(xhr); load(); }
+            });
+        }
+        $('#rvPeople').on('input', '.rv-paid', function(){ var d = this.value.replace(/\D/g, ''); this.value = d ? Number(d).toLocaleString('ko-KR') : ''; });
+        $('#rvPeople').on('change', '.rv-paid', function(){ savePaid($(this)); });
+        $('#rvPeople').on('keydown', '.rv-paid', function(e){ if(e.key === 'Enter'){ e.preventDefault(); this.blur(); } });
+        $('#rvPeople').on('click', '.rv-seg button', async function(){
             var $b = $(this);
             if($b.hasClass('is-on')){ return; }
+            var data = { pay_type: $b.data('type') };
+            // 계좌이체로 바꿀 때는 받은 금액을 먼저 받는다. (취소하면 바꾸지 않는다)
+            if(data.pay_type === 'T'){
+                var ask = await Swal.fire({
+                    title: '계좌이체 결제 금액',
+                    input: 'text',
+                    inputAttributes: { inputmode: 'numeric', maxlength: 12, 'aria-label': '결제 금액' },
+                    inputPlaceholder: '예: 30,000',
+                    showCancelButton: true,
+                    reverseButtons: true,
+                    confirmButtonText: '저장',
+                    cancelButtonText: '취소',
+                    didOpen: function(){ $(Swal.getInput()).on('input', function(){ var d = this.value.replace(/\D/g, ''); this.value = d ? Number(d).toLocaleString('ko-KR') : ''; }); },
+                    inputValidator: function(v){ return String(v || '').replace(/\D/g, '') ? null : '받은 금액을 입력해 주세요.'; }
+                });
+                if(!ask.isConfirmed){ return; }
+                data.paid_amount = String(ask.value || '').replace(/\D/g, '');
+            }
             $b.closest('.rv-seg').find('button').prop('disabled', true);
-            $.ajax({ url: PAYTYPE_TPL.replace('__RID__', $b.data('id')), type: 'PATCH', data: { pay_type: $b.data('type') },
+            $.ajax({ url: PAYTYPE_TPL.replace('__RID__', $b.data('id')), type: 'PATCH', data: data,
                 success: function(out){ if(out?.status !== 200){ alert(out?.msg); } load(); },
                 error: function(xhr){ ajaxError(xhr); load(); }
             });

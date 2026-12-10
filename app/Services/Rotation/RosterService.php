@@ -37,7 +37,7 @@ class RosterService
      */
     private function normalizePlatform(?string $platform): string
     {
-        return in_array($platform, [Member::PLATFORM_MUNTO, Member::PLATFORM_FRIP], true)
+        return in_array($platform, Member::platformIds(), true)
             ? $platform
             : Member::PLATFORM_MUNTO;
     }
@@ -1179,7 +1179,7 @@ class RosterService
                 return helpersFailMessage('추가할 인원을 1명 이상 입력해 주세요.');
             }
 
-            $platforms = [Member::PLATFORM_MUNTO, Member::PLATFORM_FRIP];
+            $platforms = Member::platformIds();
 
             return DB::transaction(function () use ($eventId, $maleCount, $femaleCount, $platforms): array {
                 $created = 0;

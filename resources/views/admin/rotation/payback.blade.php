@@ -460,7 +460,7 @@
         async function openForm(item){
             var isEdit = !!item;
             if(!isEdit && state.candidates.length === 0){
-                await salert({text: '추가할 수 있는 사람이 없어요. 체크인 명단에 먼저 등록해 주세요.', cancel: false});
+                await salert({text: '추가할 수 있는 사람이 없어요. 체크인 명단에 먼저 등록해 주세요. (무료·계좌이체 참가자는 페이백 대상이 아니라 목록에 나오지 않아요)', cancel: false});
                 return;
             }
             // 얼리버드는 선착순이라 받은 사람만 체크한다. (기본 꺼짐)
@@ -548,7 +548,7 @@
                                 + (pf ? '<span class="badge ' + (PLATFORM_BADGE[c.platform] || 'bg-secondary-lt') + '">' + esc(pf) + '</span>' : '')
                                 + (c.checked_in ? '' : '<span class="badge bg-secondary-lt">미체크인</span>')
                                 + '</button>';
-                        }).join('') : '<div class="pb-pick-empty">해당하는 사람이 없어요.</div>');
+                        }).join('') : '<div class="pb-pick-empty">해당하는 사람이 없어요. (무료·계좌이체 참가자는 페이백 대상이 아니에요)</div>');
                         var p = person();
                         $('#sw-picked').html(p.id ? '선택: <b>' + esc(who(p)) + '</b>' + (PLATFORM_LABEL[p.platform] ? ' · ' + esc(PLATFORM_LABEL[p.platform]) : '') : '아래 목록에서 눌러 선택해 주세요.');
                     }

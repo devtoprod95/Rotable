@@ -1,5 +1,5 @@
 // 온라인 소개팅 서비스(rotable-online). 홈·매칭 화면 상단 홍보 배너가 연결된다.
-export const ONLINE_URL = 'https://rotable-online-production.up.railway.app/?src=offline';
+export const ONLINE_URL = 'https://online.rotable.kr/?src=offline';
 
 export default function OnlineBanner({ className = '' }) {
     return (

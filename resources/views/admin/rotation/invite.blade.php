@@ -112,49 +112,58 @@
         //  톤: 운영자가 직접 보내는 담백한 권유체 + 핵심 혜택 나열 + 가벼운 마감 유도.
         // ─────────────────────────────────────────────────────────────
 
-        // 첫 인사 + 초대 한 줄. 혜택에 따라 "참가비 80% 페이백" 또는 "참가비 무료" 조건으로 모시고 싶다고 녹인다.
+        // 첫 인사 + 초대 한 줄. 혜택(80% 페이백 / 무료)이 있으면 첫 줄에서 바로 밝힌다.
         function greetingLines(ctx) {
-            var out = ['안녕하세요 😊 로테이블입니다.'];
-            if (ctx.benefit === 'payback') {
-                out.push('이번 오픈 기념으로, 참가비의 80%를 페이백(환급)해 드리는 조건으로 모시고 싶어 연락드려요.');
-            } else if (ctx.benefit === 'free') {
-                out.push("이번 '" + (ctx.title || '{행사명}') + "'에는 참가비 없이 무료로 모시고 싶어 연락드려요.");
-            } else {
-                out.push("'" + (ctx.title || '{행사명}') + "' 행사에 초대드리고 싶어 연락드려요.");
-            }
-            return out;
+            var title = "'" + (ctx.title || '{행사명}') + "'";
+            var invite = ctx.benefit === 'payback'
+                ? title + '에 참가비 80% 페이백(환급) 조건으로 모시고 싶어 연락드려요.'
+                : ctx.benefit === 'free'
+                    ? title + '에 참가비 무료로 모시고 싶어 연락드려요.'
+                    : title + '에 초대드리고 싶어 연락드려요.';
+            return ['안녕하세요 😊 로테이블입니다.', invite];
         }
 
-        // 유형별 핵심 소개 + 혜택 (성별 톤 살짝 반영). 참고 멘트처럼 정보 위주 + 부담 없음 강조.
-        function bodyCopy(type, gender) {
+        // 유형별 소개: 어떤 자리인지 → 매칭 방식 → 편한 점 → 성별 한 줄. 한 줄에 한 가지만.
+        function bodyLines(type, gender) {
             if (type === 'wine') {
                 return [
-"선릉역 도보 3분, 와인·핑거푸드 무제한으로 진정성있는 사람들과 만남을 즐기는 로테이션 소개팅이에요.",
-"한 자리에 앉아만 계시면 여러 분들과 자연스럽게 돌아가며 대화하게 되고, 중간중간 테이블끼리 즐기는 가벼운 게임 콘텐츠도 있어요.",
-"억지로 텐션 올리는 분위기가 아니라, 차분하고 편안하게 대화에 집중하는 자리예요.",
-"마음에 드는 분은 비밀 투표로 선택도 할 수 있고, 글 작성 없이 스마트폰으로 간편하게, 2차 비용도 무료랍니다.",
-(gender === 'F'
-    ? '혼자 오셔도 어색할 틈 없이 자연스럽게 어울릴 수 있어요.'
-    : '혼자 오셔도 어색할 틈 없이 자연스럽게 어울릴 수 있어요.')
-                ].join("\n");
+                    '🍷 와인·핑거푸드 무제한, 테이블을 돌며 여러 분과 자연스럽게 대화하는 로테이션 소개팅이에요.',
+                    '💘 마음에 든 분은 비밀 투표로 선택하고, 서로 선택하면 연락처가 공개돼요.',
+                    '📱 모든 진행은 스마트폰으로 간편하게, 2차 비용도 무료예요.',
+                    gender === 'F' ? '🙌 혼자 오셔도 어색할 틈 없이 편하게 어울릴 수 있어요.' : '🙌 혼자 오셔도 어색할 틈 없이 자연스럽게 어울릴 수 있어요.'
+                ];
             }
-            // 1:1
-            return [
-"선릉역 도보 3분, 다과·음료와 함께 한 분씩 마주 앉아 1:1로 대화하는 소개팅이에요.",
-"모든 대화가 끝나면 마음에 든 분께 비밀 투표하고, 서로 선택했을 때만 연락처가 공개돼요.",
-"글 작성 없이 스마트폰으로 간편하게, 거절 걱정 없이 편하게 참여하실 수 있어요.",
-(gender === 'F'
-    ? '운영진이 안전하고 편안하게 끝까지 챙겨드려요.'
-    : '짧아도 제대로 대화할 수 있어 단체보다 훨씬 집중이 잘 돼요.')
-            ].join("\n");
+            var lines = [
+                '☕ 한 분씩 마주 앉아 1:1로 대화하는 로테이션 소개팅이에요. (다과·음료 제공)',
+                '💘 대화가 끝나면 비밀 투표로 선택하고, 서로 선택했을 때만 연락처가 공개돼요.',
+                '📱 스마트폰으로 간편하게, 거절 걱정 없이 편하게 참여하실 수 있어요.'
+            ];
+            if (gender !== 'F') { lines.push('🙌 한 분 한 분 제대로 대화할 수 있어 단체보다 집중이 잘 돼요.'); }
+            return lines;
         }
 
-        // 마무리 권유 + 마감 유도.
+        // 혜택(80% 페이백·무료)의 참여 조건: 문토 별점 5점 + 짧은 후기. 눈에 띄게 따로 묶는다.
+        // 페이백은 입금할 계좌가 필요하므로 신청 후 은행·계좌번호·성함을 남겨 달라고 안내한다.
+        function conditionLines(ctx) {
+            if (ctx.benefit !== 'payback' && ctx.benefit !== 'free') { return []; }
+            var lines = [
+                '⭐ 참여 조건 (꼭 확인해 주세요!)',
+                '👉 행사 후 문토에 【별점 5점 ⭐⭐⭐⭐⭐ + 짧은 후기】 남기기'
+            ];
+            if (ctx.benefit === 'payback') {
+                lines.push('후기 확인 후 그날 바로 참가비의 80%를 입금해 드려요.');
+                lines.push('💳 신청 후 페이백 받으실 【은행 · 계좌번호 · 성함】을 남겨 주세요.');
+            } else {
+                lines.push('이 조건으로 참가비 없이 무료로 모셔요.');
+            }
+            return lines;
+        }
+
+        // 마무리: 마감 안내 + 다른 일정 안내.
         function closingLines() {
             return [
-'좋은 인연 만나러 편하게 오시겠어요? 자리는 조기 마감될 수 있어요 💘',
-'위 일정 말고도 다른 시간대의 행사들도 열려 있으니, 제 프로필을 눌러서 둘러보시고 편한 시간대로 골라 주세요 👀',
-'신청 전에 행사 상세글 한 번 더 보시고 결정해 주세요!'
+                '자리는 조기 마감될 수 있어요 💘',
+                '다른 날짜·시간대 행사도 열려 있으니, 제 프로필에서 편한 일정으로 골라 주세요 👀'
             ];
         }
 
@@ -192,7 +201,7 @@
                 typeDesc,
                 '',
                 '📅 ' + when,
-                '📍 선릉역 도보 3분 이내 (정확한 장소는 확정 후 안내)',
+                '📍 선릉역 인근 초역세권 (정확한 장소는 확정 후 안내)',
                 '👥 ' + recruit + ' 참가자 모집' + (benefit ? ' · ' + benefit + ' ✨' : ''),
                 '',
                 hope,
@@ -206,16 +215,19 @@
 
         function build(ctx) {
             if (ctx.platform === 'naver') { return buildNaver(ctx); }
-            var type = normType(ctx.type);
-            var lines = [];
-            lines = lines.concat(greetingLines(ctx));
-            lines.push("");
-            lines.push(bodyCopy(type, ctx.gender));
-            lines.push("");
-            lines.push("🗓 일시: " + (ctx.time || '{일시}'));
-            if (ctx.benefit === 'free') { lines.push("🎁 혜택: 선착순 무료 참여"); }
-            lines.push("");
-            lines = lines.concat(closingLines());
+            var type  = normType(ctx.type);
+            var line  = '━━━━━━━━━━━━━━';
+            var info  = ['🗓 일시: ' + (ctx.time || '{일시}'), '📍 장소: 선릉역 인근 초역세권'];
+            if (ctx.benefit === 'payback') { info.push('🎁 혜택: 참가비 80% 페이백'); }
+            if (ctx.benefit === 'free') { info.push('🎁 혜택: 참가비 무료 (선착순)'); }
+
+            var cond  = conditionLines(ctx);
+            var lines = []
+                .concat(greetingLines(ctx), [''])
+                .concat(bodyLines(type, ctx.gender), [''])
+                .concat([line], info, [line], [''])
+                .concat(cond.length ? cond.concat(['']) : [])
+                .concat(closingLines());
             return lines.join("\n");
         }
 

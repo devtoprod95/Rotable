@@ -15,11 +15,12 @@ import useUnsavedGuard from '@/useUnsavedGuard';
  * @param {Function} onSave    저장 핸들러
  * @param {string}   label     기본 버튼 문구 (예: '매칭 저장')
  * @param {string}   notice    저장할 수 없을 때 버튼 안에 보여줄 안내 (선택)
+ * @param {boolean}  guardLeave 저장 전 화면 이동을 막고 확인받을지 (체험 데모처럼 화면이 직접 막을 땐 false)
  */
-export default function MatchSaveBar({ count, max, dirty, saving, canSave = true, onSave, label, notice = '' }) {
+export default function MatchSaveBar({ count, max, dirty, saving, canSave = true, onSave, label, notice = '', guardLeave = true }) {
     const unsaved = canSave && dirty;
     const saved   = canSave && !dirty && count > 0;
-    const guard   = useUnsavedGuard(unsaved);
+    const guard   = useUnsavedGuard(guardLeave && unsaved);
 
     let text = `${label} (${count}/${max})`;
     if (saving) {

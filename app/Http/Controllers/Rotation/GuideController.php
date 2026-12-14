@@ -11,6 +11,8 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response as InertiaResponse;
 
 /**
  * 안내 — 참가자 안내 슬라이드 · 채팅방 공지/당일 안내 멘트 · 호스트 발표 멘트 · 공개 페이지 모음.
@@ -135,6 +137,14 @@ class GuideController extends RotationBaseController
         return view('public.usage', [
             'type' => $this->slideType($type),
         ]);
+    }
+
+    /**
+     * 1:1 체험 데모 (공개, 비인증) — 참가자 앱 화면을 가짜 데이터로 눌러 보는 페이지. 서버 저장 없음.
+     */
+    public function demoPublic(): InertiaResponse
+    {
+        return Inertia::render('Public/Demo');
     }
 
     /**

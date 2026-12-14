@@ -33,6 +33,9 @@ Route::prefix('public')->name('public.')->group(function () {
         ->where('type', 'wine|solo')
         ->name('usage');
 
+    // 체험 데모 — 1:1 참가자 앱 화면을 가짜 데이터로 직접 눌러 본다. (저장 없음)
+    Route::get('/demo/solo', [GuideController::class, 'demoPublic'])->name('demo');
+
     // 호스트 발표 멘트(대본) — 안내 슬라이드를 보며 읽는 진행 멘트. 핸드폰으로 보기 좋은 단일 페이지.
     Route::get('/script/{type?}', [GuideController::class, 'scriptPublic'])
         ->where('type', 'wine|solo')

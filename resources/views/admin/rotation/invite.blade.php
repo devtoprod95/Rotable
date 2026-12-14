@@ -201,7 +201,7 @@
                 typeDesc,
                 '',
                 '📅 ' + when,
-                '📍 선릉역 인근 초역세권 (정확한 장소는 확정 후 안내)',
+                '📍 선릉역 근처 (정확한 장소는 확정 후 안내)',
                 '👥 ' + recruit + ' 참가자 모집' + (benefit ? ' · ' + benefit + ' ✨' : ''),
                 '',
                 hope,
@@ -217,7 +217,7 @@
             if (ctx.platform === 'naver') { return buildNaver(ctx); }
             var type  = normType(ctx.type);
             var line  = '━━━━━━━━━━━━━━';
-            var info  = ['🗓 일시: ' + (ctx.time || '{일시}'), '📍 장소: 선릉역 인근 초역세권'];
+            var info  = ['🗓 일시: ' + (ctx.time || '{일시}'), '📍 장소: 선릉역 근처'];
             if (ctx.benefit === 'payback') { info.push('🎁 혜택: 참가비 80% 페이백'); }
             if (ctx.benefit === 'free') { info.push('🎁 혜택: 참가비 무료 (선착순)'); }
 

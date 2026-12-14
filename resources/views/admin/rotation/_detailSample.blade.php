@@ -19,7 +19,7 @@
             'eventName'=> '와인파티',
             // 핵심 매력 — 아이콘 카드 그리드로 노출 (icon / title / desc)
             'points'   => [
-                ['icon' => '📍', 'title' => '선릉역 도보 3분', 'desc' => '접근성 좋은 역세권에서 진행돼요'],
+                ['icon' => '📍', 'title' => '선릉역 근처', 'desc' => '접근성 좋은 역세권에서 진행돼요'],
                 ['icon' => '🍷', 'title' => '와인 무제한', 'desc' => '다양한 와인을 무제한으로 즐겨요'],
                 ['icon' => '🧀', 'title' => '핑거푸드 무제한', 'desc' => '맛있는 핑거푸드를 마음껏 드세요'],
                 ['icon' => '🚻', 'title' => '남녀 화장실 분리', 'desc' => '남녀 화장실이 따로 준비되어 있어요'],
@@ -41,7 +41,7 @@
             'eventName'=> '1:1 소개팅',
             // 핵심 매력 — 아이콘 카드 그리드로 노출 (icon / title / desc)
             'points'   => [
-                ['icon' => '📍', 'title' => '선릉역 도보 3분', 'desc' => '접근성 좋은 역세권에서 진행돼요'],
+                ['icon' => '📍', 'title' => '선릉역 근처', 'desc' => '접근성 좋은 역세권에서 진행돼요'],
                 ['icon' => '⏱️', 'title' => '종료 후 10분 내 발표', 'desc' => '로테이션이 끝나고 전원 퇴실하면 10분 이내에 매칭 결과를 바로 확인'],
                 ['icon' => '🚻', 'title' => '남녀 화장실 분리', 'desc' => '남녀 화장실이 따로 준비되어 있어요'],
                 ['icon' => '🍪', 'title' => '다과 및 음료 제공', 'desc' => '행사 중 즐길 수 있는 다과와 음료를 제공해요'],
@@ -411,7 +411,7 @@
     @php
         $onSiteFiles = [
             'wine' => ['on-site_wine01.png', 'on-site_wine02.png'],
-            'solo' => ['on-site_solo01.png', 'on-site_solo02.png', 'on-site_solo03.png', 'on-site_solo04.png'],
+            'solo' => ['on-site_solo01.png', 'on-site_solo02.png', 'on-site_solo03.png', 'on-site_solo04.png', 'on-site_solo05.png', 'on-site_solo06.png'],
         ][$type];
         $onSiteFiles = array_values(array_filter($onSiteFiles, fn ($f) => file_exists(public_path('images/' . $f))));
     @endphp
@@ -431,12 +431,12 @@
     </div>
     @endif
 
-    {{-- 실제 참여 후기 (와인·1:1 공통) — 파일명: reviewNN.{png|jpeg|jpg|webp} (public/images), 01~12
+    {{-- 실제 참여 후기 (와인·1:1 공통) — 파일명: reviewNN.{png|jpeg|jpg|webp} (public/images), 01~13
          01부터 번호 순서대로 2열(좌→우, 위→아래)로 보여준다. (번호마다 있는 확장자 하나만, 파일이 있는 것만 노출)
          이미지는 원본 비율 그대로(width:100%, height:auto) 보여주고, 카드 배경을 흰색으로 둬 높이 차이가 티 나지 않게 한다. --}}
     @php
         $reviewFiles = [];
-        foreach (range(1, 12) as $n) {
+        foreach (range(1, 13) as $n) {
             foreach (['png', 'jpeg', 'jpg', 'webp'] as $ext) {
                 $candidate = sprintf('review%02d.%s', $n, $ext);
                 if (file_exists(public_path('images/' . $candidate))) {
@@ -904,7 +904,7 @@
             </div>
             <div style="margin-bottom:24px;">
                 <div style="font-weight:900;">Q. 주차가 되나요?</div>
-                <div style="color:#4b5563; font-weight:800; margin-top:6px;">아쉽지만 전용 주차 공간은 없어요 🙏<br>선릉역에서 도보 3분 거리라 접근성이 좋으니<br>가급적 대중교통 이용을 부탁드려요!</div>
+                <div style="color:#4b5563; font-weight:800; margin-top:6px;">아쉽지만 전용 주차 공간은 없어요 🙏<br>선릉역 근처라 접근성이 좋으니<br>가급적 대중교통 이용을 부탁드려요!</div>
             </div>
             <div>
                 <div style="font-weight:900;">Q. 개인정보는 안전한가요?</div>
@@ -932,7 +932,7 @@
             </div>
             <div style="margin-bottom:24px;">
                 <div style="font-weight:900;">Q. 주차가 되나요?</div>
-                <div style="color:#4b5563; font-weight:800; margin-top:6px;">아쉽지만 전용 주차 공간은 없어요 🙏<br>선릉역에서 도보 3분 거리라 접근성이 좋으니<br>가급적 대중교통 이용을 부탁드려요!</div>
+                <div style="color:#4b5563; font-weight:800; margin-top:6px;">아쉽지만 전용 주차 공간은 없어요 🙏<br>선릉역 근처라 접근성이 좋으니<br>가급적 대중교통 이용을 부탁드려요!</div>
             </div>
             <div>
                 <div style="font-weight:900;">Q. 개인정보는 안전한가요?</div>

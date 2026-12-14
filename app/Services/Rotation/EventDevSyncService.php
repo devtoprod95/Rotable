@@ -25,6 +25,7 @@ class EventDevSyncService
     /**
      * 복사 대상 테이블. 부모 → 자식 순서. (삭제는 역순)
      * 행사에 종속되는 테이블이 새로 생기면 여기에 추가한다.
+     * event_rosters.left_member_id 가 members 를 참조하므로 members 가 event_rosters 보다 먼저여야 한다.
      *
      * @var list<string>
      */
@@ -32,8 +33,8 @@ class EventDevSyncService
         'event_rounds',
         'event_drinks',
         'rotation_tables',
-        'event_rosters',
         'members',
+        'event_rosters',
         'rotation_seats',
         'event_votes',
         'messages',

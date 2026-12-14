@@ -47,7 +47,15 @@
                     </div>
                     <div class="col-md-5">
                         <label class="form-label">장소</label>
-                        <input type="text" name="place" id="noticePlace" class="form-control" value="{{ $place }}" placeholder="장소">
+                        {{-- 목록에서 고르면 바로 적용, '직접 입력'을 고르면 입력칸이 열린다. (서버로는 place 한 값만 보낸다) --}}
+                        <select id="noticePlaceSelect" class="form-select">
+                            @foreach ($places as $p)
+                                <option value="{{ $p }}" @selected($place === $p)>{{ $p }}</option>
+                            @endforeach
+                            <option value="__custom__" @selected(! in_array($place, $places, true))>직접 입력</option>
+                        </select>
+                        <input type="text" name="place" id="noticePlace" class="form-control mt-2 {{ in_array($place, $places, true) ? 'd-none' : '' }}"
+                               value="{{ $place }}" placeholder="장소를 직접 입력하세요">
                     </div>
                     <div class="col-md-2">
                         <button type="submit" class="btn btn-outline-primary w-100">
@@ -94,6 +102,8 @@
         var EV = {
             title: @json($event->title),
             isOne: @json($event->isOneToOne()),
+            // 사전 필수 안내(사용법) 주소 — 공지 안내와 같은 페이지
+            usageUrl: @json(route('public.usage', ['type' => $event->isOneToOne() ? 'solo' : 'wine'])),
             at:    @json($event->event_time?->format('Y-m-d\TH:i')) // 예: 2026-11-15T14:00
         };
 
@@ -141,6 +151,13 @@
                 '- 신분증 (남성분은 재직 확인 서류도)',
                 '- 넉넉히 충전된 휴대폰 (모든 진행이 스마트폰으로 이뤄져요)',
                 '',
+                '🚨 [필수] 아직 안 보셨다면 출발 전에 꼭 한 번 읽어 주세요!',
+                EV.isOne
+                    ? '💘 매칭 선택 · ☕ 애프터 선택 방법을 그림으로 쉽게 정리했어요 (1분이면 끝!)'
+                    : '💘 매칭 선택 방법을 그림으로 쉽게 정리했어요 (1분이면 끝!)',
+                '👉 ' + EV.usageUrl,
+                '현장에서 바로 선택하셔야 해서, 미리 알고 오시면 훨씬 수월해요 🙏',
+                '',
                 '오늘 좋은 인연 꼭 만나시길 응원할게요. 이따 반갑게 만나요 💘'
             ].join('\n');
         }
@@ -151,6 +168,20 @@
         // 장소는 입력 즉시 당일 안내 멘트에 반영 (공지 안내는 [적용] 시 서버에서 다시 생성)
         placeEl.addEventListener('input', renderReminder);
         renderReminder();
+
+        // 장소 선택: 목록 값이면 입력칸에 채우고 바로 적용, '직접 입력'이면 입력칸을 열어 직접 쓰게 한다.
+        var placeSelect = document.getElementById('noticePlaceSelect');
+        placeSelect.addEventListener('change', function () {
+            if (placeSelect.value === '__custom__') {
+                placeEl.classList.remove('d-none');
+                placeEl.focus();
+                return;
+            }
+            placeEl.value = placeSelect.value;
+            placeEl.classList.add('d-none');
+            renderReminder();
+            document.getElementById('noticeForm').submit();
+        });
 
         // 탭 전환: 버튼 색 + 보이는 문구 + hidden(tab) 값 + 주소(새로고침 시 유지)
         var tabBtns = document.querySelectorAll('#noticeTabs [data-tab]');

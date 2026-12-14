@@ -86,6 +86,7 @@ class GuideController extends RotationBaseController
             'events'      => $events,
             'event'       => $event,
             'place'       => $place !== '' ? $place : EventNoticeService::DEFAULT_PLACE,
+            'places'      => EventNoticeService::PLACES,
             'notice'      => $event ? $this->noticeService->build($event, $place) : '',
             'typeOptions' => EventRound::typeOptions(),
             // 탭: notice(공지 안내) | reminder(당일 안내 멘트). 새로고침돼도 보던 탭을 유지한다.
@@ -123,6 +124,17 @@ class GuideController extends RotationBaseController
     public function publicHub(): View
     {
         return view('admin.rotation.publicHub');
+    }
+
+    /**
+     * 사용법 안내 — 매칭 선택/애프터 선택 방법을 참가자 앱 화면 모양으로 그린 공개 페이지(비인증). (저장 데이터 없음)
+     * 채팅방 공지에 주소를 넣어 안내한다. 유형은 'wine'(와인파티) | 'solo'(1:1, 기본).
+     */
+    public function usagePublic(?string $type = null): View
+    {
+        return view('public.usage', [
+            'type' => $this->slideType($type),
+        ]);
     }
 
     /**

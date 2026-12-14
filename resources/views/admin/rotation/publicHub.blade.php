@@ -109,6 +109,23 @@
                         </div>
                     </div>
 
+                    {{-- 사용법 안내 (공개) --}}
+                    <div class="col-12 col-sm-6 col-lg-4">
+                        <div class="pub-card">
+                            <div class="pub-card__ico">📖</div>
+                            <div class="pub-card__title">사용법 안내</div>
+                            <div class="pub-card__desc">
+                                매칭 선택·애프터 선택 방법을 앱 화면처럼 그려 보여줘요. 이미지로 저장도 돼요. 채팅방 공지에도 주소가 들어가요.
+                            </div>
+                            <div class="pub-variants">
+                                @foreach ($publicTypes as $typeKey => $typeLabel)
+                                    <a href="{{ route('public.usage', ['type' => $typeKey]) }}" target="_blank" rel="noopener"
+                                       class="btn btn-sm btn-outline-pink">{{ $typeLabel }}</a>
+                                @endforeach
+                            </div>
+                        </div>
+                    </div>
+
                     {{-- 호스트 발표 멘트 (공개) --}}
                     <div class="col-12 col-sm-6 col-lg-4">
                         <div class="pub-card">

@@ -28,6 +28,11 @@ Route::prefix('public')->name('public.')->group(function () {
         ->where('type', 'wine|solo')
         ->name('guide');
 
+    // 사용법 안내 — 매칭 선택/애프터 선택 방법을 앱 화면처럼 그려 보여준다. 채팅방 공지에 주소를 넣어 안내한다.
+    Route::get('/usage/{type?}', [GuideController::class, 'usagePublic'])
+        ->where('type', 'wine|solo')
+        ->name('usage');
+
     // 호스트 발표 멘트(대본) — 안내 슬라이드를 보며 읽는 진행 멘트. 핸드폰으로 보기 좋은 단일 페이지.
     Route::get('/script/{type?}', [GuideController::class, 'scriptPublic'])
         ->where('type', 'wine|solo')

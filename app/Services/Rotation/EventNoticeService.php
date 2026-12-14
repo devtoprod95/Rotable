@@ -23,7 +23,7 @@ class EventNoticeService
      */
     public const PLACES = [
         self::DEFAULT_PLACE,
-        '서울 강남구 선릉로82길 23 3층',
+        '서울 강남구 선릉로82길 23 3층 (브롱스 선릉점)',
     ];
 
     /**

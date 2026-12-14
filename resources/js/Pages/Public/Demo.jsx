@@ -1,5 +1,5 @@
 import { Head } from '@inertiajs/react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import ConfirmModal from '@/Components/ConfirmModal';
 import MatchSaveBar from '@/Components/MatchSaveBar';
 import Placeholder from '@/Components/Placeholder';
@@ -62,6 +62,20 @@ export default function Demo() {
     const [sentNotes, setSentNotes]     = useState([]);
     const [pendingTab, setPendingTab]   = useState(null);
     const [done, setDone]               = useState({});
+
+    // 상단(체험 모드 + 할 일)은 fixed 로 고정한다. (html·body 가 overflow-x:hidden 이라 sticky 가 동작하지 않음)
+    // 할 일 문구 길이에 따라 높이가 바뀌므로, 실제 높이만큼 본문을 아래로 내린다.
+    const headerRef                       = useRef(null);
+    const [headerHeight, setHeaderHeight] = useState(0);
+    useEffect(() => {
+        const el = headerRef.current;
+        if (!el || typeof ResizeObserver === 'undefined') {
+            return undefined;
+        }
+        const ro = new ResizeObserver(() => setHeaderHeight(el.offsetHeight));
+        ro.observe(el);
+        return () => ro.disconnect();
+    }, []);
 
     const mark = (key) => setDone((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
 
@@ -139,7 +153,7 @@ export default function Demo() {
             <Head title="로테이블 체험하기" />
             <div className="relative mx-auto flex min-h-screen w-full max-w-[480px] flex-col bg-gray-50 shadow-xl">
                 {/* 상단: 체험 모드 + 지금 할 일 */}
-                <header className="sticky top-0 z-30 bg-white/95 px-4 pb-2.5 pt-3 shadow-sm backdrop-blur">
+                <header ref={headerRef} className="fixed inset-x-0 top-0 z-30 mx-auto w-full max-w-[480px] bg-white/95 px-4 pb-2.5 pt-[calc(0.75rem+env(safe-area-inset-top))] shadow-sm backdrop-blur">
                     <div className="flex items-center justify-between">
                         <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-extrabold text-amber-700">🧪 체험 모드 · 실제로 저장되지 않아요</span>
                         <button type="button" onClick={restart} className="text-xs font-bold text-secondary-400 underline">
@@ -164,7 +178,10 @@ export default function Demo() {
                     )}
                 </header>
 
-                <main className={'flex flex-1 flex-col px-4 py-5 ' + (tab === 'home' && !ended ? 'pb-48' : 'pb-28')}>
+                <main
+                    style={{ paddingTop: headerHeight + 20 }}
+                    className={'flex flex-1 flex-col px-4 py-5 ' + (tab === 'home' && !ended ? 'pb-48' : 'pb-28')}
+                >
                     {tab === 'home' && (
                         <HomeTab
                             selected={selected}

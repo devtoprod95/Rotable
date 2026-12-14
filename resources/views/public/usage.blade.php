@@ -19,6 +19,8 @@
     --}}
     <style>
         * { box-sizing:border-box; }
+        html { scroll-behavior:smooth; }
+        .sec { scroll-margin-top:12px; }
         body { margin:0; background:#f3f4f6; color:#1f2937; min-height:100vh;
                font-family:'Pretendard','Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif; line-height:1.5; -webkit-text-size-adjust:100%; }
         .wrap { max-width:520px; margin:0 auto; padding:18px 14px 48px; }
@@ -108,7 +110,10 @@
         .res .num { display:inline-block; margin-top:8px; background:#fff; border-radius:10px; padding:6px 14px; font-size:16px; font-weight:900; color:#e11d48; box-shadow:0 0 0 1px #ffe4e6; }
 
         .pick { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:22px; }
-        .pick > div { border-radius:18px; padding:14px 10px; text-align:center; background:#fff; border:3px solid var(--c); box-shadow:0 6px 16px -10px rgba(0,0,0,.4); }
+        .pick > a { border-radius:18px; padding:14px 10px; text-align:center; background:#fff; border:3px solid var(--c); box-shadow:0 6px 16px -10px rgba(0,0,0,.4); }
+        .pick > a { display:block; text-decoration:none; color:inherit; -webkit-tap-highlight-color:transparent; }
+        .pick > a:active { transform:scale(.97); }
+        .pick .go { margin-top:8px; font-size:12px; font-weight:800; color:var(--c-d); }
         .pick .ico { font-size:30px; line-height:1; }
         .pick .t { margin-top:6px; font-size:17px; font-weight:900; color:var(--c-d); }
         .pick .d { margin-top:3px; font-size:13px; color:#4b5563; line-height:1.4; }
@@ -133,11 +138,11 @@
     @else
         <p class="lead">💬 1:1 소개팅에는 <b>두 가지 선택</b>이 있어요. 이름이 비슷하지만 <b>서로 달라요!</b></p>
         <div class="pick">
-            <div class="sec--amber"><div class="ico">☕</div><div class="t">애프터 선택</div><div class="d">끝나고 커피·식사를<br>같이할 <b>딱 1명</b></div></div>
-            <div class="sec--pink"><div class="ico">💘</div><div class="t">매칭 선택</div><div class="d">마음에 든 상대<br><b>최대 3명</b></div></div>
+            <a href="#sec-after" class="sec--amber"><div class="ico">☕</div><div class="t">애프터 선택</div><div class="d">끝나고 커피·식사를<br>같이할 <b>딱 1명</b></div><div class="go">누르면 이동 ▼</div></a>
+            <a href="#sec-match" class="sec--pink"><div class="ico">💘</div><div class="t">매칭 선택</div><div class="d">마음에 든 상대<br><b>최대 3명</b></div><div class="go">누르면 이동 ▼</div></a>
         </div>
 
-    <section class="sec sec--amber">
+    <section class="sec sec--amber" id="sec-after">
         <div class="sec__head"><div class="ico">☕</div><h2>애프터 선택</h2><div class="sub">끝나고 같이 커피·식사할 딱 1명</div></div>
         <div class="what"><div class="what__q">❓ 애프터 선택이 뭔가요?</div><div class="what__a">소개팅이 끝나고 <b>커피나 식사를 함께하고 싶은 딱 1명</b>을 고르는 거예요. <b>서로 골랐을 때만</b> 번호가 공개돼요 ☕</div></div>
         <div class="facts"><div class="fact"><div class="fact__k">몇 명?</div><div class="fact__v">딱 1명</div></div><div class="fact"><div class="fact__k">언제?</div><div class="fact__v">마지막 로테이션</div></div><div class="fact"><div class="fact__k">바꿀 수 있나요?</div><div class="fact__v">❌ 한 번 확정하면 불가</div></div><div class="fact"><div class="fact__k">번호 공개</div><div class="fact__v">서로 선택했을 때만</div></div></div>
@@ -145,7 +150,7 @@
         <div class="note"><div class="note__t">⚠️ 꼭 알아두세요</div>애프터는 <b>매칭 선택과 별개</b>예요. 커피나 식사를 <b>함께할 상대가 있을 때만</b> 선택해 주세요. 서로 선택하지 않으면 번호는 공개되지 않아요.</div>
     </section>
 
-    <section class="sec sec--pink">
+    <section class="sec sec--pink" id="sec-match">
         <div class="sec__head"><div class="ico">💘</div><h2>매칭 선택</h2><div class="sub">마음에 든 상대를 고르는 투표</div></div>
         <div class="what"><div class="what__q">❓ 매칭 선택이 뭔가요?</div><div class="what__a">오늘 만난 분들 중 <b>마음에 든 상대를 최대 3명</b>까지 고르는 거예요. <b>서로 골랐다면 매칭 성공!</b> 💕</div></div>
         <div class="facts"><div class="fact"><div class="fact__k">몇 명?</div><div class="fact__v">최대 3명</div></div><div class="fact"><div class="fact__k">언제?</div><div class="fact__v">로테이션 중 홈에서</div></div><div class="fact"><div class="fact__k">바꿀 수 있나요?</div><div class="fact__v">⭕ 종료 전까지 자유롭게</div></div><div class="fact"><div class="fact__k">결과는?</div><div class="fact__v">[매칭 결과] 탭</div></div></div>

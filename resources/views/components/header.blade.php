@@ -38,11 +38,11 @@
                                     <i class="ti ti-device-gamepad-2 me-1"></i> 미니게임 · 안내
                                 </button>
                                 <div class="dropdown-menu dropdown-menu-end">
-                                    <a href="{{ url('/public/games') }}" target="_blank" rel="noopener" class="dropdown-item">
-                                        <i class="ti ti-device-gamepad-2 me-2 fs-2"></i> 공개 게임 열기
+                                    <a href="{{ route('admin.rotation.public-hub') }}" class="dropdown-item">
+                                        <i class="ti ti-external-link me-2 fs-2"></i> 공개 페이지
                                     </a>
-                                    <a href="{{ route('public.guide') }}" target="_blank" rel="noopener" class="dropdown-item">
-                                        <i class="ti ti-slideshow me-2 fs-2"></i> 안내 슬라이드
+                                    <a href="{{ route('public.script', ['type' => 'solo']) }}" target="_blank" rel="noopener" class="dropdown-item">
+                                        <i class="ti ti-microphone me-2 fs-2"></i> 호스트 발표 멘트
                                     </a>
                                     <a href="{{ route('admin.rotation.guide.notice') }}" class="dropdown-item">
                                         <i class="ti ti-message-2 me-2 fs-2"></i> 채팅방 공지
@@ -75,6 +75,29 @@
                                 <a href="{{ route('admin.view', ['id' => auth('admin')->id()]) }}" class="dropdown-item">
                                     <i class="ti ti-user me-2 fs-2"></i>프로필
                                 </a>
+                                @if ($isSuperAdmin)
+                                    {{-- 모바일에서는 헤더의 '미니게임 · 안내' 버튼이 숨겨지므로 프로필 메뉴에 같은 항목을 보여준다. (md 이상은 위 버튼 사용) --}}
+                                    <div class="d-md-none">
+                                        <div class="dropdown-divider"></div>
+                                        <h6 class="dropdown-header">미니게임 · 안내</h6>
+                                        <a href="{{ route('admin.rotation.public-hub') }}" class="dropdown-item">
+                                            <i class="ti ti-external-link me-2 fs-2"></i> 공개 페이지
+                                        </a>
+                                        <a href="{{ route('public.script', ['type' => 'solo']) }}" target="_blank" rel="noopener" class="dropdown-item">
+                                            <i class="ti ti-microphone me-2 fs-2"></i> 호스트 발표 멘트
+                                        </a>
+                                        <a href="{{ route('admin.rotation.guide.notice') }}" class="dropdown-item">
+                                            <i class="ti ti-message-2 me-2 fs-2"></i> 채팅방 공지
+                                        </a>
+                                        <a href="{{ route('admin.manual.summary') }}" class="dropdown-item">
+                                            <i class="ti ti-route-2 me-2 fs-2 text-blue"></i> 핵심 요약 (순서도)
+                                        </a>
+                                        <a href="{{ route('admin.manual') }}" class="dropdown-item">
+                                            <i class="ti ti-help-circle me-2 fs-2 text-danger"></i> 전체 사용 설명서
+                                        </a>
+                                        <div class="dropdown-divider"></div>
+                                    </div>
+                                @endif
                                 @if (config('services.telegram.invite_link'))
                                     <a href="{{ config('services.telegram.invite_link') }}" target="_blank" rel="noopener" class="dropdown-item">
                                         <i class="ti ti-brand-telegram me-2 fs-2 text-azure"></i>텔레그램 알림방 입장

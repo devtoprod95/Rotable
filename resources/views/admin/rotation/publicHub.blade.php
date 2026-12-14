@@ -22,10 +22,10 @@
 </style>
 
 @php
-    // 공개 안내 슬라이드/호스트 멘트는 라우트가 type=wine|solo 로 제약돼 있다. (1:1 은 'solo')
+    // 공개 안내 슬라이드/호스트 멘트/사용법 안내는 라우트가 type=wine|solo 로 제약돼 있다. (1:1 은 'solo', 버튼은 1:1 이 왼쪽)
     $publicTypes = [
-        'wine' => '와인파티',
         'solo' => '1:1 소개팅',
+        'wine' => '와인파티',
     ];
 @endphp
 

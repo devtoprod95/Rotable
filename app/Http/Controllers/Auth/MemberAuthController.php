@@ -51,8 +51,13 @@ class MemberAuthController extends Controller
                     }
                 });
             })
-            ->orderBy('event_time', 'desc')
             ->get()
+            // 현재 시각에서 event_time 이 가까운 순 (지난 행사/다가올 행사 구분 없이 절대 차이 기준, 같으면 최신 행사 먼저)
+            ->sortBy([
+                fn (EventRound $a, EventRound $b): int => abs($a->event_time->timestamp - now()->timestamp) <=> abs($b->event_time->timestamp - now()->timestamp),
+                fn (EventRound $a, EventRound $b): int => $b->event_time->timestamp <=> $a->event_time->timestamp,
+            ])
+            ->values()
             ->map(fn (EventRound $round): array => [
                 'id'    => $round->id,
                 // 전체 보기(테스트)에서는 접속 기간이 지난 행사를 구분할 수 있게 표시한다.

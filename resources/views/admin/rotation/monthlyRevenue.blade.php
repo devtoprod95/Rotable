@@ -22,17 +22,36 @@
         .mr-pick input, .mr-pick select{ flex:1 1 auto; min-width:0; }
     }
 
-    /* ── 최종 매출 (히어로) ── */
+    /* ── 최종 순이익 (히어로) ── */
     .mr-hero{ border-radius:16px; padding:1.1rem 1.2rem; background:linear-gradient(135deg,#2b8a3e,#37b24d); color:#fff; }
     .mr-hero.is-loss{ background:linear-gradient(135deg,#c92a2a,#f03e3e); }
     .mr-hero-label{ font-size:.9rem; font-weight:700; opacity:.9; }
     .mr-hero-num{ font-size:clamp(1.8rem, 8vw, 2.6rem); font-weight:900; line-height:1.15; letter-spacing:-.5px; overflow-wrap:anywhere; }
     .mr-hero-sub{ display:flex; flex-wrap:wrap; gap:.35rem .9rem; margin-top:.35rem; font-size:.85rem; font-weight:700; opacity:.95; }
+    /* 투자 → 매출 → 최종 순이익: 3칸 고정 격자. 칸 사이 화살표는 ::after 로 그려 줄바꿈되지 않게 한다 */
+    .mr-roi{ display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:1.1rem; margin-top:.85rem; padding:.7rem .8rem; border-radius:12px; background:rgba(255,255,255,.16); }
+    .mr-roi-step{ position:relative; min-width:0; }
+    .mr-roi-step:not(:last-child)::after{ content:'→'; position:absolute; right:-.85rem; top:50%; transform:translateY(-50%); font-weight:900; opacity:.75; }
+    .mr-roi small{ display:block; font-size:.72rem; font-weight:700; opacity:.85; }
+    .mr-roi b{ display:block; font-size:clamp(.88rem, 3.4vw, 1.08rem); font-weight:900; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-variant-numeric:tabular-nums; }
+    .mr-roi-rate{ display:flex; justify-content:flex-end; align-items:center; gap:.4rem; margin-top:.5rem; font-size:.8rem; font-weight:700; opacity:.95; }
+    .mr-roi-rate b{ padding:.1rem .6rem; border-radius:999px; background:#fff; color:#2b8a3e; font-size:1rem; font-weight:900; }
+    .mr-hero.is-loss .mr-roi-rate b{ color:#c92a2a; }
+
+    /* 투자 내역: 히어로 아래 별도 앰버 박스 (항목 왼쪽 · 금액 오른쪽) */
+    .mr-invest{ margin:.6rem 0 0; padding:.6rem .8rem; border-radius:12px; background:#fff9db; border:1px solid #ffec99; color:#5c3c00; font-size:.85rem; }
+    .mr-invest-title{ font-size:.78rem; font-weight:800; color:#e67700; margin-bottom:.2rem; }
+    .mr-invest dl > div{ display:flex; justify-content:space-between; align-items:baseline; gap:.5rem; padding:.15rem 0; }
+    .mr-invest dt{ font-weight:700; margin:0; }
+    .mr-invest dt small{ font-weight:600; color:#a67c00; }
+    .mr-invest dd{ margin:0; font-weight:800; white-space:nowrap; font-variant-numeric:tabular-nums; }
+    .mr-invest .is-total{ margin-top:.25rem; padding-top:.35rem; border-top:1px dashed #ffd43b; }
+    .mr-invest .is-total dt, .mr-invest .is-total dd{ color:#e67700; font-weight:900; }
     .mr-notice{ margin-top:.6rem; padding:.55rem .75rem; border-radius:10px; font-size:.85rem; word-break:keep-all; }
     .mr-notice.is-info{ background:#e7f5ff; color:#1864ab; }
     .mr-notice.is-warn{ background:#fff4e6; color:#a6420c; }
 
-    /* ── 계산 흐름 (결제 → 최종) ── */
+    /* ── 계산 흐름 (매출 → 최종) ── */
     .mr-flow{ margin:0; padding:0; list-style:none; }
     .mr-flow li{ display:flex; justify-content:space-between; align-items:center; gap:.5rem; padding:.55rem .25rem; border-bottom:1px dashed #e9ecef; font-weight:700; }
     .mr-flow li:last-child{ border-bottom:0; }
@@ -118,7 +137,14 @@
     .mr-empty{ padding:1.6rem 1rem; text-align:center; color:#868e96; word-break:keep-all; border:1px dashed #dee2e6; border-radius:12px; }
 
     /* ── 운영 지출 ── */
-    .mr-exp-form{ display:grid; grid-template-columns:150px 140px minmax(0, 1fr) 150px minmax(0, 1fr) auto; gap:.4rem; align-items:center; }
+    .mr-exp-form{ display:grid; grid-template-columns:120px 150px 140px minmax(0, 1fr) 150px minmax(0, 1fr) auto; gap:.4rem; align-items:center; }
+    /* 지출(-) / 수입(+) 토글 */
+    .mr-sign{ display:grid; grid-template-columns:1fr 1fr; gap:.2rem; padding:.2rem; border-radius:10px; background:#f1f3f5; min-height:44px; }
+    .mr-sign input{ position:absolute; opacity:0; pointer-events:none; }
+    .mr-sign label{ display:flex; align-items:center; justify-content:center; margin:0; border-radius:8px; font-size:1.1rem; font-weight:900; color:#868e96; cursor:pointer; }
+    .mr-sign input:checked + label.is-out{ background:#fa5252; color:#fff; }
+    .mr-sign input:checked + label.is-in{ background:#40c057; color:#fff; }
+    .mr-sign input:focus-visible + label{ outline:3px solid #74c0fc; }
     .mr-exp-form .form-control, .mr-exp-form .form-select, .mr-exp-form .btn{ min-height:44px; }
     @media (max-width: 991.98px){ .mr-exp-form{ grid-template-columns:1fr 1fr; } .mr-exp-form .mr-wide{ grid-column:1 / -1; } }
     .mr-cat{ display:flex; flex-direction:column; gap:.4rem; }
@@ -126,6 +152,8 @@
     .mr-cat-bar{ height:10px; border-radius:999px; background:#f1f3f5; overflow:hidden; }
     .mr-cat-bar span{ display:block; height:100%; background:#fa5252; border-radius:999px; }
     .mr-cat-row b{ color:#d63939; white-space:nowrap; }
+    .mr-cat-row.is-in b{ color:#2b8a3e; }
+    .mr-cat-row.is-in .mr-cat-bar span{ background:#40c057; }
 </style>
 
 <div class="row row-cards">
@@ -155,35 +183,53 @@
         </div>
     </div>
 
-    {{-- ② 최종 매출 + 계산 흐름 --}}
-    <div class="col-12 col-lg-5">
+    {{-- ② 최종 순이익 + 계산 흐름 --}}
+    <div class="col-12 col-xl-6">
         <div class="card h-100">
             <div class="card-body">
                 <div class="mr-hero" id="mrHero">
-                    <div class="mr-hero-label"><span id="mrPeriodLabel"></span> 최종 매출</div>
+                    <div class="mr-hero-label"><span id="mrPeriodLabel"></span> 최종 순이익</div>
                     <div class="mr-hero-num" id="tFinal">0원</div>
                     <div class="mr-hero-sub">
                         <span>종료 행사 <span id="tEvents">0</span>건</span>
                         <span>이익률 <span id="tMargin">0</span>%</span>
                     </div>
+                    {{-- 투자(행사 비용 + 운영 지출 + 100% 페이백 손해분) → 매출 → 최종 순이익 --}}
+                    <div class="mr-roi">
+                        <div class="mr-roi-step"><small>투자</small><b id="tInvest">0원</b></div>
+                        <div class="mr-roi-step"><small>매출</small><b id="tSales">0원</b></div>
+                        <div class="mr-roi-step"><small>최종 순이익</small><b id="tNet">0원</b></div>
+                    </div>
+                    <div class="mr-roi-rate">투자 대비 순이익 <b id="tRoi">-</b></div>
+                </div>
+
+                {{-- 투자 내역 (히어로 밖, 앰버 박스) --}}
+                <div class="mr-invest">
+                    <div class="mr-invest-title">투자 내역</div>
+                    <dl class="m-0">
+                        <div><dt>행사 비용</dt><dd id="iEventCost">0원</dd></div>
+                        <div><dt>운영 지출 <small>(− 만, 수입 제외)</small></dt><dd id="iExpense">0원</dd></div>
+                        <div><dt>100% 페이백 손해분 <small>(80% 초과 20%)</small></dt><dd id="iPaybackFull">0원</dd></div>
+                        <div class="is-total"><dt>합계</dt><dd id="iTotal">0원</dd></div>
+                    </dl>
                 </div>
                 <div class="mr-notice is-info d-none" id="mrPendingNotice"></div>
                 <div class="mr-notice is-warn d-none" id="mrMissingNotice"></div>
             </div>
         </div>
     </div>
-    <div class="col-12 col-lg-7">
+    <div class="col-12 col-xl-6">
         <div class="card h-100">
             <div class="card-header"><h3 class="card-title"><i class="ti ti-list-numbers me-1"></i> 어떻게 계산됐나요?</h3></div>
             <div class="card-body py-2">
                 <ul class="mr-flow">
-                    <li><span>결제 합계<small>종료된 행사 신청자 결제 (노쇼 포함)</small></span><b id="fGross">0원</b></li>
+                    <li><span>매출<small>종료된 행사 신청자가 결제한 금액 합계 (노쇼 포함)</small></span><b id="fGross">0원</b></li>
                     <li class="is-minus"><span>플랫폼 수수료</span><b id="fFee">0원</b></li>
                     <li class="is-minus"><span>페이백<span class="mr-flow-chips" id="fPaybackChips"></span></span><b id="fPayback">0원</b></li>
                     <li class="is-minus"><span>행사 비용<small>각 행사 매출 화면에서 입력</small><span class="mr-flow-chips" id="fCostChips"></span></span><b id="fEventCost">0원</b></li>
                     <li class="is-sub"><span>= 행사 순이익</span><b id="fEventProfit">0원</b></li>
-                    <li class="is-minus"><span>운영 지출<small>아래 운영 지출에서 입력</small></span><b id="fExpense">0원</b></li>
-                    <li class="is-final" id="fFinalRow"><span>= 최종 매출</span><b id="fFinal">0원</b></li>
+                    <li id="fExpenseRow"><span>운영 지출 · 수입<small>아래 운영 지출에서 입력 (− 지출 / + 수입)</small></span><b id="fExpense">0원</b></li>
+                    <li class="is-final" id="fFinalRow"><span>= 최종 순이익</span><b id="fFinal">0원</b></li>
                 </ul>
             </div>
         </div>
@@ -192,7 +238,7 @@
     {{-- ③ 월별 (연·기간 조회일 때) --}}
     <div class="col-12 d-none" id="mrMonthsCard">
         <div class="card">
-            <div class="card-header"><h3 class="card-title"><i class="ti ti-chart-bar me-1"></i> 월별 최종 매출</h3></div>
+            <div class="card-header"><h3 class="card-title"><i class="ti ti-chart-bar me-1"></i> 월별 최종 순이익</h3></div>
             <div class="card-body">
                 <div class="mr-chart-wrap"><div class="mr-chart" id="mrChart"></div></div>
                 <div class="table-responsive mt-3 mr-desktop">
@@ -201,12 +247,12 @@
                             <tr>
                                 <th>월</th>
                                 <th class="is-num">행사</th>
-                                <th class="is-num">결제</th>
+                                <th class="is-num">매출</th>
                                 <th class="is-num">수수료·페이백</th>
                                 <th class="is-num">행사 비용</th>
                                 <th class="is-num">행사 순이익</th>
                                 <th class="is-num">운영 지출</th>
-                                <th class="is-num">최종 매출</th>
+                                <th class="is-num">최종 순이익</th>
                             </tr>
                         </thead>
                         <tbody id="mrMonthsBody"></tbody>
@@ -235,7 +281,7 @@
                                 <th>일시</th>
                                 <th>행사</th>
                                 <th class="is-num">신청</th>
-                                <th class="is-num">결제</th>
+                                <th class="is-num">매출</th>
                                 <th class="is-num">수수료</th>
                                 <th class="is-num">페이백</th>
                                 <th class="is-num">행사 비용</th>
@@ -255,10 +301,14 @@
         <div class="card">
             <div class="card-header"><h3 class="card-title"><i class="ti ti-receipt me-1"></i> 운영 지출</h3></div>
             <div class="card-body">
-                <div class="text-secondary small mb-2">광고비·구독료·소모품처럼 <b>특정 행사에 묶이지 않는 지출</b>을 적어요. 대관비처럼 행사 하나에 쓴 돈은 그 행사 매출 화면의 <b>비용</b>에 적어 주세요. (두 곳에 적으면 두 번 빠져요)</div>
+                <div class="text-secondary small mb-2">광고비·구독료·소모품처럼 <b>특정 행사에 묶이지 않는 돈</b>을 적어요. <b class="text-danger">−</b> 는 지출(최종 순이익에서 뺌), <b class="text-success">+</b> 는 환급·제휴비 같은 수입(더함)이에요. 대관비처럼 행사 하나에 쓴 돈은 그 행사 매출 화면의 <b>비용</b>에 적어 주세요. (두 곳에 적으면 두 번 빠져요)</div>
                 <form class="mr-exp-form" id="mrExpForm" autocomplete="off">
                     <input type="hidden" name="id" value="">
-                    <input type="text" class="form-control" name="spent_on" id="mrExpDate" readonly placeholder="지출일" aria-label="지출일">
+                    <div class="mr-sign" role="radiogroup" aria-label="지출 또는 수입">
+                        <input type="radio" name="type" id="mrTypeOut" value="O" checked><label for="mrTypeOut" class="is-out" title="지출 (최종 순이익에서 뺌)">−</label>
+                        <input type="radio" name="type" id="mrTypeIn" value="I"><label for="mrTypeIn" class="is-in" title="수입 (최종 순이익에 더함)">+</label>
+                    </div>
+                    <input type="text" class="form-control" name="spent_on" id="mrExpDate" readonly placeholder="날짜" aria-label="날짜">
                     <select class="form-select" name="category" aria-label="분류">
                         @foreach ($categories as $category)
                             <option value="{{ $category }}">{{ $category }}</option>
@@ -438,12 +488,25 @@
             $('#tEvents').text(t.events);
             $('#tMargin').text(t.gross > 0 ? Math.round(t.final * 1000 / t.gross) / 10 : 0);
 
+            // 투자 대비 순이익: 투자 = 행사 비용 + 운영 지출(− 만) + 100% 페이백 손해분 20% (서버 계산), 최종 순이익 = final
+            var invest = t.invest || 0;
+            $('#tInvest').text(won(invest));
+            $('#tSales').text(won(t.gross));
+            $('#iEventCost').text(won(t.event_cost));
+            $('#iExpense').text(won(t.expense_out));
+            $('#iPaybackFull').text(won(t.payback_full));
+            $('#iTotal').text(won(invest));
+            $('#tNet').text(signed(t.final));
+            $('#tRoi').text(invest > 0 ? (t.final < 0 ? '' : '+') + (Math.round(t.final * 1000 / invest) / 10) + '%' : '-');
+
             $('#fGross').text(won(t.gross));
             $('#fFee').text(minus(t.platform_fee));
             $('#fPayback').text(minus(t.payback));
             $('#fEventCost').text(minus(t.event_cost));
             $('#fEventProfit').text(signed(t.event_profit));
-            $('#fExpense').text(minus(t.expense));
+            // 운영 지출·수입: expense = 지출 - 수입. 최종 순이익 쪽에서 보면 -expense 만큼 바뀐다.
+            $('#fExpense').text(signed(-t.expense));
+            $('#fExpenseRow').toggleClass('is-minus', t.expense > 0);
             $('#fFinal').text(signed(t.final));
             $('#fFinalRow').toggleClass('is-loss', loss);
 
@@ -462,7 +525,7 @@
             $('#mrChart').html(months.map(function(m){
                 var h   = m.final ? Math.max(3, Math.round(Math.abs(m.final) / max * 100)) : 0;
                 var cls = m.final < 0 ? 'is-loss' : (m.final === 0 ? 'is-zero' : '');
-                return '<div class="mr-bar" title="' + esc(m.label) + ' 최종 매출 ' + signed(m.final) + '">'
+                return '<div class="mr-bar" title="' + esc(m.label) + ' 최종 순이익 ' + signed(m.final) + '">'
                     + '<div class="mr-bar-val">' + (m.final ? short(m.final) : '') + '</div>'
                     + '<div class="mr-bar-track"><div class="mr-bar-fill ' + cls + '" style="height:' + h + '%"></div></div>'
                     + '<div class="mr-bar-label">' + Number(m.month.slice(5)) + '월</div>'
@@ -477,7 +540,7 @@
                     + '<td class="is-num is-minus-txt">' + minus(m.platform_fee + m.payback) + '</td>'
                     + '<td class="is-num is-minus-txt">' + minus(m.event_cost) + '</td>'
                     + '<td class="is-num">' + signed(m.event_profit) + '</td>'
-                    + '<td class="is-num is-minus-txt">' + minus(m.expense) + '</td>'
+                    + '<td class="is-num ' + (m.expense > 0 ? 'is-minus-txt' : (m.expense < 0 ? 'is-plus-txt' : '')) + '">' + signed(-m.expense) + '</td>'
                     + '<td class="is-num ' + (m.final < 0 ? 'is-minus-txt' : 'is-plus-txt') + '">' + signed(m.final) + '</td>'
                     + '</tr>';
             }
@@ -490,7 +553,7 @@
                     + '<div class="mr-card-big ' + (m.final < 0 ? 'is-minus-txt' : 'is-plus-txt') + '">' + signed(m.final) + '</div></div>'
                     + '<dl class="mr-card-grid">'
                     +   '<div><dt>행사 순이익</dt><dd>' + signed(m.event_profit) + '</dd></div>'
-                    +   '<div><dt>운영 지출</dt><dd class="is-minus-txt">' + minus(m.expense) + '</dd></div>'
+                    +   '<div><dt>운영 지출·수입</dt><dd class="' + (m.expense > 0 ? 'is-minus-txt' : (m.expense < 0 ? 'is-plus-txt' : '')) + '">' + signed(-m.expense) + '</dd></div>'
                     + '</dl></div>';
             }).join(''));
         }
@@ -523,7 +586,7 @@
                     +   '<div class="mr-card-meta">' + esc(e.date) + ' · ' + peopleText(e) + ' ' + typeBadge(e) + '</div>'
                     + '</div><div class="mr-card-big ' + (e.event_profit < 0 ? 'is-minus-txt' : 'is-plus-txt') + '">' + signed(e.event_profit) + '</div></div>'
                     + '<dl class="mr-card-grid">'
-                    +   '<div><dt>결제</dt><dd>' + won(e.gross) + '</dd></div>'
+                    +   '<div><dt>매출</dt><dd>' + won(e.gross) + '</dd></div>'
                     +   '<div><dt>수수료</dt><dd class="is-minus-txt">' + minus(e.platform_fee) + '</dd></div>'
                     +   '<div><dt>페이백</dt><dd class="is-minus-txt">' + minus(e.payback) + '</dd></div>'
                     +   '<div><dt>행사 비용</dt><dd class="is-minus-txt">' + minus(e.event_cost) + '</dd></div>'
@@ -534,17 +597,24 @@
             }).join(''));
         }
 
+        // 운영 지출 1건 금액: 지출은 빨간 -, 수입은 초록 +
+        function expAmount(e){
+            return e.type === 'I'
+                ? '<span class="is-plus-txt">+' + won(e.amount) + '</span>'
+                : '<span class="is-minus-txt">' + minus(e.amount) + '</span>';
+        }
         function renderExpenses(byCategory){
             var max = 1;
-            byCategory.forEach(function(c){ max = Math.max(max, c.amount); });
+            // 분류별 합계는 부호 있는 값 (수입 +, 지출 -)
+            byCategory.forEach(function(c){ max = Math.max(max, Math.abs(c.amount)); });
             $('#mrCategory').html(byCategory.map(function(c){
-                return '<div class="mr-cat-row"><span>' + esc(c.category) + '</span>'
-                    + '<div class="mr-cat-bar"><span style="width:' + Math.round(c.amount / max * 100) + '%"></span></div>'
-                    + '<b>' + minus(c.amount) + '</b></div>';
+                return '<div class="mr-cat-row' + (c.amount > 0 ? ' is-in' : '') + '"><span>' + esc(c.category) + '</span>'
+                    + '<div class="mr-cat-bar"><span style="width:' + Math.round(Math.abs(c.amount) / max * 100) + '%"></span></div>'
+                    + '<b>' + (c.amount > 0 ? '+' : '') + signed(c.amount) + '</b></div>';
             }).join(''));
 
             if (!state.expenses.length) {
-                var empty = '<div class="mr-empty">이 기간에 적은 운영 지출이 없어요.</div>';
+                var empty = '<div class="mr-empty">이 기간에 적은 운영 지출·수입이 없어요.</div>';
                 $('#mrExpBody').html('<tr><td colspan="6">' + empty + '</td></tr>');
                 $('#mrExpCards').html(empty);
                 return;
@@ -558,7 +628,7 @@
                     + '<td>' + esc(e.spent_on) + '</td>'
                     + '<td><span class="badge bg-secondary-lt">' + esc(e.category) + '</span></td>'
                     + '<td>' + esc(e.name) + '</td>'
-                    + '<td class="is-num is-minus-txt">' + minus(e.amount) + '</td>'
+                    + '<td class="is-num">' + expAmount(e) + '</td>'
                     + '<td class="text-secondary">' + esc(e.memo) + '</td>'
                     + '<td class="text-end">' + actions(e) + '</td>'
                     + '</tr>';
@@ -569,7 +639,7 @@
                     +   '<div class="mr-card-title">' + esc(e.name) + '</div>'
                     +   '<div class="mr-card-meta">' + esc(e.spent_on) + ' · <span class="badge bg-secondary-lt">' + esc(e.category) + '</span></div>'
                     +   (e.memo ? '<div class="mr-card-meta">' + esc(e.memo) + '</div>' : '')
-                    + '</div><div class="text-end"><div class="mr-card-big is-minus-txt">' + minus(e.amount) + '</div><div class="mt-1">' + actions(e) + '</div></div></div>'
+                    + '</div><div class="text-end"><div class="mr-card-big">' + expAmount(e) + '</div><div class="mt-1">' + actions(e) + '</div></div></div>'
                     + '</div>';
             }).join(''));
         }
@@ -627,6 +697,7 @@
             var id   = $form.find('[name=id]').val();
             var data = {
                 spent_on: $form.find('[name=spent_on]').val(),
+                type:     $form.find('[name=type]:checked').val(),
                 category: $form.find('[name=category]').val(),
                 name:     $form.find('[name=name]').val(),
                 amount:   $form.find('[name=amount]').val(),
@@ -648,6 +719,7 @@
             var e  = state.expenses.find(function(x){ return x.id === id; });
             if (!e) { return; }
             $form.find('[name=id]').val(e.id);
+            $form.find('[name=type][value="' + (e.type === 'I' ? 'I' : 'O') + '"]').prop('checked', true);
             datePicker.setDate(e.spent_on, false);
             $form.find('[name=category]').val(e.category);
             $form.find('[name=name]').val(e.name);
@@ -659,7 +731,7 @@
         });
 
         $(document).on('click', '.mr-exp-del', function(){
-            if (!confirm('이 지출을 삭제할까요?')) { return; }
+            if (!confirm('이 항목을 삭제할까요?')) { return; }
             $.ajax({
                 url:     EXP_DELETE_TPL.replace('__ID__', $(this).data('id')),
                 type:    'DELETE',

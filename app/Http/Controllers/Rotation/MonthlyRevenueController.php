@@ -11,7 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 /**
- * 손익 현황 — 행사 순이익(매출 화면과 같은 계산) 합계 - 운영 지출 = 최종 매출. 월 · 연 · 기간 단위로 본다.
+ * 손익 현황 — 행사 순이익(매출 화면과 같은 계산) 합계 - 운영 지출 = 최종 순이익. 월 · 연 · 기간 단위로 본다.
  */
 class MonthlyRevenueController extends RotationBaseController
 {
@@ -29,6 +29,7 @@ class MonthlyRevenueController extends RotationBaseController
     {
         return view('admin.rotation.monthlyRevenue', [
             'categories'   => FinanceExpense::CATEGORIES,
+            'typeOptions'  => FinanceExpense::typeOptions(),
             'maxMonths'    => MonthlyRevenueService::MAX_MONTHS,
             // [운영 전용] 개발 DB 덮어쓰기 패널 (최고관리자 · 운영 · DEV_DB_* 설정 시)
             'canSyncToDev' => $this->canSyncToDev(),

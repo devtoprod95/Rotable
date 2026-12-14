@@ -6,7 +6,7 @@ use App\Models\FinanceExpense;
 use Illuminate\Validation\Rule;
 
 /**
- * 운영 지출 추가/수정. 금액의 쉼표·공백·"원"만 지운다. (마이너스·소수점 등이 섞이면 거부)
+ * 운영 지출 추가/수정. type 으로 지출(-)/수입(+)을 고른다. 금액의 쉼표·공백·"원"만 지운다. (마이너스·소수점 등이 섞이면 거부)
  */
 class FinanceExpenseSaveRequest extends ApiFormRequest
 {
@@ -26,6 +26,7 @@ class FinanceExpenseSaveRequest extends ApiFormRequest
     {
         return [
             'spent_on' => ['required', 'date_format:Y-m-d'],
+            'type'     => ['required', Rule::in(array_keys(FinanceExpense::typeOptions()))],
             'category' => ['required', Rule::in(FinanceExpense::CATEGORIES)],
             'name'     => ['required', 'string', 'max:50'],
             'amount'   => ['required', 'integer', 'min:0', 'max:1000000000'],
@@ -40,6 +41,7 @@ class FinanceExpenseSaveRequest extends ApiFormRequest
     {
         return [
             'spent_on.*'      => '지출일을 선택해 주세요.',
+            'type.*'          => '지출(-) 또는 수입(+)을 선택해 주세요.',
             'category.*'      => '분류를 선택해 주세요.',
             'name.required'   => '항목명을 입력해 주세요.',
             'name.max'        => '항목명은 50자 이내로 입력해 주세요.',

@@ -14,7 +14,7 @@
     .rv-head-badge{ font-size:.8rem; font-weight:700; }
     @media (max-width: 575.98px){ .rv-head-side{ width:100%; justify-content:flex-start; } }
 
-    /* 요약 타일: 결제 → 수수료 → 페이백 → 실수입 → 비용 → 순이익 */
+    /* 요약 타일: 매출 → 수수료 → 페이백 → 실수입 → 비용 → 순이익 */
     .rv-stats{ display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:.5rem; }
     @media (min-width: 768px){ .rv-stats{ grid-template-columns:repeat(3, minmax(0, 1fr)); } }
     @media (min-width: 1200px){ .rv-stats{ grid-template-columns:repeat(6, minmax(0, 1fr)); } }
@@ -190,7 +190,7 @@
                 <div class="card-body">
                     <div class="rv-stats" aria-live="polite">
                         <div class="rv-tile is-gross">
-                            <div class="rv-name">결제 합계</div>
+                            <div class="rv-name">매출</div>
                             <div class="rv-num" id="tGross">0원</div>
                             <div class="rv-desc">유료 <span id="tPaid">0</span>명 · 노쇼 포함</div>
                         </div>
@@ -207,7 +207,7 @@
                         <div class="rv-tile is-income">
                             <div class="rv-name">실수입</div>
                             <div class="rv-num" id="tIncome">0원</div>
-                            <div class="rv-desc">결제 - 수수료 - 페이백</div>
+                            <div class="rv-desc">매출 - 수수료 - 페이백</div>
                         </div>
                         <div class="rv-tile is-minus">
                             <div class="rv-name">비용</div>
@@ -397,7 +397,7 @@
             return '<div class="rv-g-price"><span>1인당 <b>' + won(price) + '</b></span>' + early + '</div>';
         }
 
-        // 성별 칸 1개: 1인당 참가비 · 인원·무료/얼리버드 → 결제 - 수수료 - 페이백 = 실수입
+        // 성별 칸 1개: 1인당 참가비 · 인원·무료/얼리버드 → 매출 - 수수료 - 페이백 = 실수입
         function genderTile(gender, c, price, earlyRate){
             var label = gender === 'F' ? '여' : '남';
             var pay = payCounts(c).map(function(x){
@@ -408,7 +408,7 @@
                 + priceLine(price, earlyRate)
                 + '<ul class="rv-g-pay" aria-label="결제 유형별 인원">' + pay + '</ul>'
                 + '<dl class="rv-g-lines">'
-                +   '<div><dt>결제</dt><dd>' + won(c.gross) + '</dd></div>'
+                +   '<div><dt>매출</dt><dd>' + won(c.gross) + '</dd></div>'
                 +   '<div class="is-minus"><dt>수수료</dt><dd>' + minus(c.fee) + '</dd></div>'
                 +   '<div class="is-minus"><dt>페이백</dt><dd>' + minus(c.payback) + '</dd></div>'
                 +   '<div class="is-income"><dt>실수입</dt><dd>' + won(income(c)) + '</dd></div>'
@@ -463,7 +463,7 @@
 
             var totalBar = '<div class="rv-total">'
                 + '<div><small>전체 인원</small><b>' + total.people + '명</b></div>'
-                + '<div><small>결제</small><b>' + won(total.gross) + '</b></div>'
+                + '<div><small>매출</small><b>' + won(total.gross) + '</b></div>'
                 + '<div class="is-minus"><small>수수료</small><b>' + minus(total.fee) + '</b></div>'
                 + '<div class="is-minus"><small>페이백</small><b>' + minus(total.payback) + '</b></div>'
                 + '<div class="is-income"><small>실수입</small><b>' + won(income(total)) + '</b></div>'

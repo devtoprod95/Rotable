@@ -2,6 +2,7 @@
 
 namespace App\Services\Rotation;
 
+use App\Models\EventPayback;
 use App\Models\EventRoster;
 use App\Models\EventRound;
 use App\Models\FinanceExpense;
@@ -9,12 +10,13 @@ use App\Models\Member;
 use Carbon\CarbonImmutable;
 
 /**
- * 손익 현황 — 기간 안 행사의 순이익 합계에서 운영 지출을 빼 최종 매출을 낸다.
+ * 손익 현황 — 기간 안 행사의 순이익 합계에서 운영 지출을 빼 최종 순이익을 낸다.
  *
  * - 행사 매출은 저장하지 않고 RevenueService::eventRevenue() 로 매번 계산한다. (매출 화면과 같은 값)
  *   행사 순이익 = 결제 - 플랫폼 수수료 - 페이백 - 행사 비용(event_costs)
- * - 운영 지출(finance_expenses)은 지출일(spent_on)의 달에 집계한다.
- * - 최종 매출 = 행사 순이익 합계 - 운영 지출 합계
+ * - 운영 지출(finance_expenses)은 지출일(spent_on)의 달에 집계한다. 지출(-)은 빼고 수입(+)은 더한다. (FinanceExpense::signedAmount)
+ * - 최종 순이익 = 행사 순이익 합계 - (운영 지출 - 운영 수입)
+ * - 투자 = 행사 비용 + 운영 지출 + 100% 페이백 손해분(80% 를 넘는 20%). 최종 순이익과 비교해 투자 대비 순이익을 본다.
  * - 행사는 종료(X)된 행사만, 행사 일시(event_time)의 달에 집계한다. 종료 전 행사는 결제·페이백이 아직 바뀔 수 있어 뺀다.
  *   (빠진 행사 수는 pending_events 로 알려 화면에서 안내한다)
  */
@@ -98,6 +100,12 @@ class MonthlyRevenueService
             foreach ($detail['costs'] as $c) {
                 $costItems[$c['name']] = ($costItems[$c['name']] ?? 0) + $c['amount'];
             }
+            // 100% 페이백의 손해분: 80% 까지는 기본 페이백(수수료로 회수)이라 손해가 아니고, 그 위의 20% 만 손해(투자)로 본다.
+            //  손해분 = 100% 페이백 금액 × (100 - 80) / 100
+            $fullPayback = (int) collect($detail['paybacks'])
+                ->where('rate', EventPayback::RATE_FULL)
+                ->sum(fn (array $pb): int => intdiv($pb['amount'] * (EventPayback::RATE_FULL - EventPayback::RATE_PARTIAL), EventPayback::RATE_FULL));
+
             foreach ($detail['paybacks'] as $pb) {
                 $paybackRates[$pb['key']] ??= ['key' => $pb['key'], 'pay_type' => $pb['pay_type'], 'pay_label' => $pb['pay_label'], 'rate' => $pb['rate'], 'people' => 0, 'amount' => 0, 'done' => 0];
                 $paybackRates[$pb['key']]['people'] += $pb['people'];
@@ -113,6 +121,7 @@ class MonthlyRevenueService
             $months[$key]['event_cost']   += $t['cost'];
             $months[$key]['event_profit'] += $t['net_profit'];
             $months[$key]['missing']      += $t['missing_price'] + $t['missing_transfer'];
+            $months[$key]['payback_full'] += $fullPayback;
 
             $events[] = [
                 'id'           => $event->id,
@@ -144,15 +153,22 @@ class MonthlyRevenueService
             ->get();
 
         $byCategory = [];
+        // expense = 지출 - 수입 (순 운영 지출, 음수면 수입이 더 많음). 투자에는 지출(expense_out)만 넣는다.
         foreach ($expenses as $e) {
-            $months[$e->spent_on->format('Y-m')]['expense'] += $e->amount;
-            $byCategory[$e->category] = ($byCategory[$e->category] ?? 0) + $e->amount;
+            $key = $e->spent_on->format('Y-m');
+
+            $months[$key]['expense']     -= $e->signedAmount();
+            $months[$key]['expense_out'] += $e->isIncome() ? 0 : $e->amount;
+            $months[$key]['expense_in']  += $e->isIncome() ? $e->amount : 0;
+            $byCategory[$e->category]     = ($byCategory[$e->category] ?? 0) + $e->signedAmount();
         }
 
         $totals = $this->emptyRow('', '합계');
         foreach ($months as &$row) {
             $row['final'] = $row['event_profit'] - $row['expense'];
-            foreach (['events', 'gross', 'platform_fee', 'payback', 'income', 'event_cost', 'event_profit', 'expense', 'final', 'missing'] as $k) {
+            // 투자 = 행사 비용 + 운영 지출(수입 제외) + 100% 페이백 손해분(20%)
+            $row['invest'] = $row['event_cost'] + $row['expense_out'] + $row['payback_full'];
+            foreach (['events', 'gross', 'platform_fee', 'payback', 'payback_full', 'income', 'event_cost', 'event_profit', 'expense', 'expense_out', 'expense_in', 'final', 'invest', 'missing'] as $k) {
                 $totals[$k] += $row[$k];
             }
         }
@@ -167,6 +183,7 @@ class MonthlyRevenueService
             'expenses'       => $expenses->map(fn (FinanceExpense $e): array => [
                 'id'       => $e->id,
                 'spent_on' => $e->spent_on->toDateString(),
+                'type'     => $e->type,
                 'category' => $e->category,
                 'name'     => $e->name,
                 'amount'   => $e->amount,
@@ -192,7 +209,7 @@ class MonthlyRevenueService
     /**
      * 운영 지출 추가. id 가 있으면 수정.
      *
-     * @param array{spent_on:string, category:string, name:string, amount:int, memo:?string} $input
+     * @param array{spent_on:string, type:string, category:string, name:string, amount:int, memo:?string} $input
      */
     public function saveExpense(?int $id, array $input): array
     {
@@ -309,7 +326,11 @@ class MonthlyRevenueService
             'event_cost'   => 0,
             'event_profit' => 0,
             'expense'      => 0,
+            'expense_out'  => 0,
+            'expense_in'   => 0,
             'final'        => 0,
+            'payback_full' => 0,
+            'invest'       => 0,
             'missing'      => 0,
         ];
     }

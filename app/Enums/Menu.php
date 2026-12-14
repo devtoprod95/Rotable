@@ -90,7 +90,7 @@ enum Menu: string
                 'children' => [
                     // 행사별 매출 (결제 합계 · 수수료 · 페이백 · 비용 · 순이익)
                     ['name' => '행사 매출', 'route' => 'admin.rotation.revenue.current', 'pattern' => ['admin.rotation.event.revenue*', 'admin.rotation.event.costs*', 'admin.rotation.revenue*']],
-                    // 손익 현황 (종료된 행사 순이익 합계 - 운영 지출 = 최종 매출, 월 · 연 · 기간)
+                    // 손익 현황 (종료된 행사 순이익 합계 - 운영 지출 = 최종 순이익, 월 · 연 · 기간)
                     ['name' => '손익 현황', 'route' => 'admin.finance.monthlyRevenue.index', 'pattern' => 'admin.finance.monthlyRevenue*'],
                 ],
             ],

@@ -1,5 +1,5 @@
 {{--
-    행사 운영 화면 공통 "결과 보기" 버튼: [전체 매칭] [매칭 결과] [메시지] [요청]
+    행사 운영 화면 공통 "결과 보기" 버튼: [전체 매칭] [매칭 결과] [메시지] [요청] [N빵 정산]
     (행사 상세 · 체크인 · 로테이션 진행 · 페이백 · 매출에서 같은 모양/동작으로 쓴다.)
 
     - 버튼(공통 .eventform-btn-grid: 모바일 2열) + 4개 조회 모달(_messagesModal/_matchesModal/_matchedModal/_requestsModal) + 건수 표시 스크립트를 한 번에 가져온다.
@@ -41,6 +41,10 @@
                 <i class="ti ti-coffee me-1"></i><span>애프터 결과</span>
             </button>
         @endif
+        {{-- 이 행사로 "행사별 수입 N빵" 계산기를 연다. (행사가 화면 안에서 바뀌는 경우도 있어 누를 때 id 를 읽는다) --}}
+        <button type="button" id="goSplitBtn" class="btn btn-outline-green">
+            <i class="ti ti-arrows-split me-1"></i><span>N빵 정산</span>
+        </button>
         @if ($showList)
             <a href="{{ route('admin.rotation.event.index') }}" class="btn btn-outline-secondary">
                 <i class="ti ti-list me-1"></i><span>목록</span>
@@ -65,6 +69,7 @@
             var matchesUrlTpl  = @json(route('admin.rotation.event.matches.list', ['id' => '__ID__']));
             var messagesUrlTpl = @json(route('admin.rotation.event.messages.list', ['id' => '__ID__']));
             var requestsUrl    = @json(route('admin.requests.list'));
+            var splitUrl       = @json(route('admin.rotation.split.index'));
 
             // 현재 행사 id / 라벨. 셀렉트가 있으면 선택값을, 없으면 고정값을 쓴다.
             function current(){
@@ -117,6 +122,11 @@
                 bind('#goMatchedBtn',  'MatchedModal');
                 bind('#goMessagesBtn', 'MessagesModal');
                 bind('#goRequestsBtn', 'RequestsModal');
+                $('#goSplitBtn').on('click', function(){
+                    var c = current();
+                    if(!c.id){ return; }
+                    window.location.href = splitUrl + '?eventId=' + encodeURIComponent(c.id);
+                });
                 @if ($showAfter)
                 bind('#goAfterBtn',    'AfterModal');
                 @endif

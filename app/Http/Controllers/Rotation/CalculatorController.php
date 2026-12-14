@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Rotation;
 use App\Http\Requests\Admin\Rotation\BepStoreRequest;
 use App\Http\Requests\Admin\Rotation\IdsRequest;
 use App\Models\EventBepEstimate;
+use App\Models\EventRound;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
 use Illuminate\View\View;
@@ -25,10 +26,29 @@ class CalculatorController extends RotationBaseController
 
     /**
      * N빵(수익 정산) 계산기 화면. 입력값은 쿼리파라미터로 유지된다.
+     *
+     * "행사별 수입 N빵" 모드에서 고를 행사 목록을 함께 넘긴다. (최근 행사부터, 종료 여부 표시)
+     * 행사 금액은 여기서 넘기지 않고, 화면이 행사별 매출 데이터(admin.finance.event.revenue.data)를 불러와 쓴다.
      */
     public function splitIndex(): View
     {
-        return view('admin.rotation.split');
+        $events = EventRound::query()
+            ->whereNotNull('event_time')
+            ->orderByDesc('event_time')
+            ->get()
+            ->map(fn (EventRound $event): array => [
+                'id'     => $event->id,
+                'label'  => $event->label,
+                'closed' => $event->status === EventRound::STATUS_CLOSED,
+            ])
+            ->values()
+            ->all();
+
+        return view('admin.rotation.split', [
+            'events'         => $events,
+            'revenueDataTpl' => route('admin.finance.event.revenue.data', ['id' => '__ID__']),
+            'revenueTpl'     => route('admin.finance.event.revenue', ['id' => '__ID__']),
+        ]);
     }
 
     /**

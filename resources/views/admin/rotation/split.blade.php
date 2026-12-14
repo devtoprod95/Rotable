@@ -17,12 +17,15 @@
                 {{-- 모드 토글 + 액션 (모바일: 한 줄 2개씩 꽉 차게) --}}
                 <div class="row g-2 mb-3">
                     <div class="col-12 col-md-6">
-                        <div class="btn-group w-100" role="group" aria-label="정산 방식 선택">
-                            <input type="radio" class="btn-check" name="split-mode" id="split-mode-income" value="income" autocomplete="off" checked>
-                            <label class="btn btn-outline-primary w-50" for="split-mode-income"><i class="ti ti-coin me-1"></i> 수입 N빵</label>
+                        <div class="split-modes" role="group" aria-label="정산 방식 선택">
+                            <input type="radio" class="btn-check" name="split-mode" id="split-mode-event" value="event" autocomplete="off" checked>
+                            <label class="btn btn-outline-green" for="split-mode-event"><i class="ti ti-calendar-dollar me-1"></i> 행사별 수입 N빵</label>
+
+                            <input type="radio" class="btn-check" name="split-mode" id="split-mode-income" value="income" autocomplete="off">
+                            <label class="btn btn-outline-primary" for="split-mode-income"><i class="ti ti-coin me-1"></i> 수입 N빵</label>
 
                             <input type="radio" class="btn-check" name="split-mode" id="split-mode-expense" value="expense" autocomplete="off">
-                            <label class="btn btn-outline-primary w-50" for="split-mode-expense"><i class="ti ti-receipt me-1"></i> 지출 N빵</label>
+                            <label class="btn btn-outline-primary" for="split-mode-expense"><i class="ti ti-receipt me-1"></i> 지출 N빵</label>
                         </div>
                     </div>
                     <div class="col-6 col-md-3">
@@ -40,8 +43,33 @@
                 <div class="row g-3">
                     {{-- ===== 좌측: 입력 ===== --}}
                     <div class="col-lg-7">
+                        {{-- ===== 행사별 수입 N빵: 행사 선택 + 누가 받고 누가 냈는지 ===== --}}
+                        <div class="split-event-only">
+                            <div class="card card-sm mb-3">
+                                <div class="card-body">
+                                    <div class="fw-bold mb-2"><i class="ti ti-calendar-event me-1 text-green"></i> 행사 선택</div>
+                                    <select class="form-select" id="split-event">
+                                        <option value="">행사를 선택하세요</option>
+                                        @foreach ($events as $ev)
+                                            <option value="{{ $ev['id'] }}">{{ $ev['closed'] ? '' : '[종료 전] ' }}{{ $ev['label'] }}</option>
+                                        @endforeach
+                                    </select>
+                                    <div class="small text-secondary mt-2">금액은 <b>행사별 매출</b> 화면과 같은 계산으로 불러와요. 결제 유형·페이백·비용은 그 화면에서 고쳐 주세요. <a href="#" id="split-event-link" class="d-none" target="_blank">행사별 매출 열기 <i class="ti ti-external-link"></i></a></div>
+                                    <div class="alert alert-warning py-2 mt-2 mb-0 d-none" id="split-event-open-warn"><i class="ti ti-alert-triangle me-1"></i>아직 종료되지 않은 행사예요. 결제·페이백이 바뀔 수 있어요.</div>
+                                </div>
+                            </div>
+
+                            <div class="card card-sm mb-3 d-none" id="split-flow-card">
+                                <div class="card-body">
+                                    <div class="fw-bold mb-1"><i class="ti ti-arrows-exchange me-1 text-blue"></i> 돈이 어디로 들어오고 나갔나요?</div>
+                                    <div class="small text-secondary mb-2">받은 사람은 수입을 가지고 있고, 낸 사람은 자기 돈으로 먼저 낸 거라 돌려받아요.</div>
+                                    <div class="split-flow-list" id="split-flow"></div>
+                                </div>
+                            </div>
+                        </div>
+
                         {{-- 총액 --}}
-                        <div class="card card-sm mb-3">
+                        <div class="card card-sm mb-3 split-not-event">
                             <div class="card-body">
                                 <div class="fw-bold mb-2" id="split-total-title"></div>
                                 <div class="input-group input-group-flat">
@@ -61,7 +89,7 @@
                                 <div class="split-row-head d-none d-md-block">
                                     <div class="row g-2 small fw-bold text-center">
                                         <div class="split-col-name">이름</div>
-                                        <div class="split-col-paid" id="split-paid-th"></div>
+                                        <div class="split-col-paid split-not-event" id="split-paid-th"></div>
                                         <div class="split-col-share">지분</div>
                                         <div class="split-col-holder split-income-only">보관</div>
                                         <div class="split-col-del">삭제</div>
@@ -82,6 +110,7 @@
                             <div class="card-status-top bg-green"></div>
                             <div class="card-body">
                                 <div class="fw-bold mb-3"><i class="ti ti-report-money me-1 text-green"></i> 정산 결과</div>
+                                <div class="split-answer" id="split-answer" style="display:none;"></div>
 
                                 <table class="table table-sm table-vcenter mb-3">
                                     <tbody id="split-summary"></tbody>
@@ -110,6 +139,38 @@
 </div>
 
 <style>
+    /* 정산 방식 3개: PC 한 줄, 모바일은 "행사별 수입 N빵" 한 줄 + 나머지 2개 한 줄 */
+    .split-modes{ display:grid; grid-template-columns:1.4fr 1fr 1fr; gap:.35rem; }
+    .split-modes .btn{ min-height:42px; white-space:nowrap; }
+    @media (max-width: 575.98px){
+        .split-modes{ grid-template-columns:1fr 1fr; }
+        .split-modes label[for="split-mode-event"]{ grid-column:1 / -1; }
+        .split-modes .btn{ min-height:44px; }
+    }
+
+    /* 행사별 수입 N빵: 돈 흐름 줄 (항목 · 금액 · 누가) */
+    .split-flow-list{ display:flex; flex-direction:column; gap:.4rem; }
+    .split-flow-row{ display:grid; grid-template-columns:minmax(0, 1fr) auto 150px; align-items:center; gap:.5rem; padding:.45rem .6rem; border-radius:10px; background:#f8f9fa; border-left:4px solid #adb5bd; }
+    .split-flow-row.is-in{ border-left-color:#2fb344; background:#ebfbee; }
+    .split-flow-row.is-out{ border-left-color:#d63939; background:#fff5f5; }
+    .split-flow-row.is-settled{ border-left-color:#adb5bd; background:#f1f3f5; }
+    .split-flow-row.is-settled .split-flow-name, .split-flow-row.is-settled .split-flow-amt{ color:#adb5bd; text-decoration:line-through; }
+    .split-flow-name{ font-weight:700; min-width:0; overflow-wrap:anywhere; }
+    .split-flow-name small{ display:block; font-weight:600; color:#868e96; }
+    .split-flow-amt{ font-weight:800; white-space:nowrap; text-align:right; font-variant-numeric:tabular-nums; }
+    .split-flow-row .form-select{ min-height:40px; }
+    .split-flow-head{ font-size:.75rem; font-weight:800; color:#868e96; margin-top:.35rem; }
+    @media (max-width: 575.98px){
+        .split-flow-row{ grid-template-columns:minmax(0, 1fr) auto; }
+        .split-flow-row .form-select{ grid-column:1 / -1; min-height:44px; }
+    }
+
+    /* 결과 맨 위 송금 요약 (가장 중요한 답) */
+    .split-answer{ border-radius:14px; padding:.85rem 1rem; background:linear-gradient(135deg,#2b8a3e,#37b24d); color:#fff; margin-bottom:1rem; }
+    .split-answer small{ display:block; font-size:.8rem; font-weight:700; opacity:.9; }
+    .split-answer .split-answer-line{ font-size:clamp(1.05rem, 4.5vw, 1.35rem); font-weight:900; line-height:1.4; }
+    .split-answer .split-answer-line + .split-answer-line{ margin-top:.2rem; }
+
     /* 모바일: 참여자마다 카드 / PC(md 이상): 한 줄짜리 표 형태 */
     #split-people .split-row { border: 1px solid var(--tblr-border-color, #e6e7e9); border-radius: 6px; padding: .5rem; margin-bottom: .5rem; }
     @media (min-width: 768px) {
@@ -123,6 +184,10 @@
         /* 지출 모드: 보관 칸이 없으므로 나머지가 자리 채움 */
         #split-app.is-expense .split-col-name { width: 32%; }
         #split-app.is-expense .split-col-paid { width: 40%; }
+        /* 행사별 수입 N빵: 이름 · 지분 · 삭제만 (낸 돈 · 보관은 위 "돈 흐름"에서 고른다) */
+        #split-app.is-event .split-col-name  { width: 60%; }
+        #split-app.is-event .split-col-share { width: 22%; }
+        #split-app.is-event .split-col-del   { width: 18%; }
     }
 </style>
 
@@ -135,6 +200,13 @@ $(function () {
      * 지출 N빵: 총지출을 지분대로 나눠 1인 부담액을 정하고, 이미 낸 금액과의 차액(더 낼 돈 / 돌려받을 돈)을 계산한다.
      */
     var MODE_TEXT = {
+        event: {
+            desc: '— 행사를 고르면 매출 · 수수료 · 페이백 · 행사 비용을 불러와, 누가 수입을 가지고 누가 먼저 냈는지에 맞춰 주고받을 돈을 계산합니다.',
+            totalTitle: '',
+            totalHint: '',
+            paidTh: '',
+            peopleHint: '지분은 비율입니다. 모두 1이면 순이익을 똑같이 나눕니다. 수입을 받은 사람 · 페이백과 비용을 낸 사람은 위 <b>돈 흐름</b>에서 고르세요.'
+        },
         income: {
             desc: '— 각자 낸 지출을 먼저 돌려받고, 남은 순이익을 지분대로 나눕니다.',
             totalTitle: '<i class="ti ti-coin me-1 text-green"></i> 총수입',
@@ -152,9 +224,14 @@ $(function () {
     };
 
     var DEFAULT_STATE = {
-        mode: 'income',
+        mode: 'event', // 처음 열면 행사별 수입 N빵
         total: '',
         holder: -1,
+        // 행사별 수입 N빵: 행사 id · 실수입 받은 사람 · 페이백 보낸 사람 · 비용 항목별 낸 사람 (모두 참여자 순번)
+        eventId: '',
+        eventHolder: 0,
+        paybackPayer: 0,
+        costPayers: [],
         people: [
             { name: '김도한', paid: 0, share: 1 },
             { name: '김준우', paid: 0, share: 1 }
@@ -163,9 +240,15 @@ $(function () {
 
     var $app = $('#split-app');
     var $people = $('#split-people');
-    var currentMode = 'income';
+    var currentMode = 'event';
     var rowSeq = 0; // 라디오/label id 를 고유하게 만들기 위한 증가값
     var MIN_PEOPLE = 2; // N빵 최소 인원
+
+    var REVENUE_DATA_TPL = @json($revenueDataTpl);
+    var REVENUE_TPL      = @json($revenueTpl);
+    var EVENT_CLOSED     = @json(collect($events)->pluck('closed', 'id'));
+    var eventData        = null; // 불러온 행사 매출 데이터 (RevenueService::eventRevenue 결과)
+    var eventSel         = { eventHolder: 0, paybackPayer: 0, costPayers: [] };
 
     function num(v) { var n = parseFloat(String(v == null ? '' : v).replace(/,/g, '')); return isFinite(n) ? n : 0; }
     function fmt(v) { return (v === '' || v == null) ? '' : num(v).toLocaleString('ko-KR'); }
@@ -182,14 +265,14 @@ $(function () {
                     '<label class="form-label small mb-1 d-md-none">이름</label>' +
                     '<input type="text" class="form-control split-name" placeholder="이름" value="' + esc(p.name) + '">' +
                 '</div>' +
-                '<div class="col-8 split-col-paid">' +
+                '<div class="col-8 split-col-paid split-not-event">' +
                     '<label class="form-label small mb-1 d-md-none split-paid-label">' + paidLabel + '</label>' +
                     '<div class="input-group input-group-flat">' +
                         '<input type="text" inputmode="numeric" class="form-control split-money split-paid text-end" placeholder="0" value="' + fmt(p.paid) + '">' +
                         '<span class="input-group-text">원</span>' +
                     '</div>' +
                 '</div>' +
-                '<div class="col-4 split-col-share">' +
+                '<div class="col-4 split-col-share split-share-col">' +
                     '<label class="form-label small mb-1 d-md-none">지분</label>' +
                     '<input type="number" inputmode="decimal" min="0" step="0.5" class="form-control split-share text-center" value="' + (p.share != null ? p.share : 1) + '">' +
                 '</div>' +
@@ -216,7 +299,17 @@ $(function () {
             if ($(this).find('.split-holder').is(':checked')) { holder = i; }
         });
         var rawTotal = $('#split-total').val();
-        return { mode: currentMode, total: rawTotal === '' ? '' : num(rawTotal), holder: holder, people: people };
+        readEventSel();
+        return {
+            mode:         currentMode,
+            total:        rawTotal === '' ? '' : num(rawTotal),
+            holder:       holder,
+            people:       people,
+            eventId:      $('#split-event').val() || '',
+            eventHolder:  eventSel.eventHolder,
+            paybackPayer: eventSel.paybackPayer,
+            costPayers:   eventSel.costPayers.slice(),
+        };
     }
 
     function applyModeText() {
@@ -227,14 +320,20 @@ $(function () {
         $('#split-paid-th').text(t.paidTh);
         $people.find('.split-paid-label').text(t.paidTh);
         $('#split-people-hint').html(t.peopleHint);
+        var isEvent = currentMode === 'event';
         $app.find('.split-income-only').toggle(currentMode === 'income');
-        $app.toggleClass('is-expense', currentMode !== 'income');
-        // 모바일 지출 모드에선 '돈 보관' 이 없으므로 삭제 버튼을 한 줄 꽉 차게.
-        $people.find('.split-del-col').toggleClass('col-6', currentMode === 'income').toggleClass('col-12', currentMode !== 'income');
+        $app.find('.split-event-only').toggle(isEvent);
+        $app.find('.split-not-event').toggle(!isEvent);
+        $app.toggleClass('is-expense', currentMode === 'expense');
+        $app.toggleClass('is-event', isEvent);
+        // 모바일: 지출 모드는 '돈 보관' 이 없어 삭제 버튼을 한 줄 꽉 차게, 행사별은 지분 · 삭제를 반반.
+        $people.find('.split-del-col').toggleClass('col-6', currentMode !== 'expense').toggleClass('col-12', currentMode === 'expense');
+        $people.find('.split-share-col').toggleClass('col-6', isEvent).toggleClass('col-4', !isEvent);
+        $('#split-transfer-box').toggle(false);
     }
 
     function render(state) {
-        currentMode = state.mode === 'expense' ? 'expense' : 'income';
+        currentMode = ['expense', 'event'].indexOf(state.mode) !== -1 ? state.mode : 'income';
         $('#split-mode-' + currentMode).prop('checked', true);
         // 이전 버전 호환: revenue/expense 키
         var total = state.total != null ? state.total : (state.revenue != null ? state.revenue : '');
@@ -244,8 +343,14 @@ $(function () {
             $people.append(rowHtml({ name: p.name, paid: p.paid != null ? p.paid : p.expense, share: p.share }, rowSeq++));
         });
         reindexHolder(state.holder);
+        eventSel = {
+            eventHolder:  state.eventHolder != null ? state.eventHolder : 0,
+            paybackPayer: state.paybackPayer != null ? state.paybackPayer : 0,
+            costPayers:   Array.isArray(state.costPayers) ? state.costPayers.slice() : [],
+        };
+        $('#split-event').val(state.eventId || '');
         applyModeText();
-        recalc();
+        loadEvent();
     }
 
     // 행 추가/삭제 후 라디오 value 를 행 순서에 맞게 재정렬한다.
@@ -260,6 +365,7 @@ $(function () {
     function syncUrl(state) {
         var params = new URLSearchParams(window.location.search);
         params.set('d', JSON.stringify(state));
+        params.delete('eventId'); // 행사는 d 안에 들어가므로 중복 파라미터는 지운다
         history.replaceState(null, '', window.location.pathname + '?' + params.toString());
     }
 
@@ -295,7 +401,10 @@ $(function () {
         var sumPaid = people.reduce(function (s, p) { return s + p.paid; }, 0);
         var warn = [];
 
-        if (currentMode === 'income') {
+        $('#split-answer').hide();
+        if (currentMode === 'event') {
+            recalcEvent(state, people, warn);
+        } else if (currentMode === 'income') {
             recalcIncome(state, people, sumPaid, warn);
         } else {
             recalcExpense(state, people, sumPaid, warn);
@@ -426,6 +535,183 @@ $(function () {
         if (unpaid < 0) { warn.push('이미 낸 금액 합계가 총지출보다 ' + won(-unpaid) + ' 많습니다. 총지출을 확인하세요.'); }
     }
 
+    /* ================= 행사별 수입 N빵 =================
+     * 금액은 행사별 매출(RevenueService::eventRevenue)과 같은 데이터를 불러와 쓴다. (여기서 다시 계산하지 않음)
+     *  - 실수입 = 매출 - 플랫폼 수수료 → "받은 사람"이 가지고 있다.
+     *  - 페이백 · 행사 비용 → "낸 사람"이 자기 돈으로 먼저 냈다. (노쇼 미지급 페이백은 이미 빠져 있음)
+     *  - 순이익 = 실수입 - 페이백 - 행사 비용 을 지분대로 나눈다.
+     *  - 각자 정산 = 이익 몫 + 먼저 낸 돈 - 가지고 있는 수입  (+ 면 받을 돈, - 면 보낼 돈. 합계는 항상 0)
+     */
+    // allowNone: 나간 돈(페이백 · 비용)은 "이미 정산함"(-1)을 고를 수 있다.
+    var SETTLED = -1;
+    function personOptions(selected, allowNone) {
+        var html = allowNone ? '<option value="' + SETTLED + '"' + (selected === SETTLED ? ' selected' : '') + '>✓ 이미 정산함 (계산에서 뺌)</option>' : '';
+        collect().people.forEach(function (p, i) {
+            html += '<option value="' + i + '"' + (i === selected ? ' selected' : '') + '>' + esc(nameOf(p, i)) + '</option>';
+        });
+        return html;
+    }
+    function clampIdx(v, allowNone) {
+        var n = $people.find('.split-row').length;
+        v = parseInt(v, 10);
+        if (allowNone && v === SETTLED) { return SETTLED; }
+        return (isFinite(v) && v >= 0 && v < n) ? v : 0;
+    }
+    // 행사 비용 항목의 낸 사람. 아직 고른 적 없으면 기본은 "이미 정산함" (대부분 행사 당일 따로 나눠 정산하므로)
+    function costPayerOf(list, i) {
+        return (list && list[i] != null) ? clampIdx(list[i], true) : SETTLED;
+    }
+    function readEventSel() {
+        var $f = $('#split-flow');
+        if (!$f.children().length) { return; }
+        eventSel.eventHolder  = clampIdx($f.find('[data-role="holder"]').val());
+        eventSel.paybackPayer = clampIdx($f.find('[data-role="payback"]').val(), true);
+        eventSel.costPayers   = $f.find('[data-role="cost"]').map(function () { return clampIdx($(this).val(), true); }).get();
+    }
+
+    function flowRow(cls, name, sub, amount, role, selected, label) {
+        var allowNone = cls === 'is-out';
+        var sel       = clampIdx(selected, allowNone);
+        return '<div class="split-flow-row ' + cls + (sel === SETTLED ? ' is-settled' : '') + '">'
+            + '<div class="split-flow-name">' + name + (sub ? '<small>' + sub + '</small>' : '') + '</div>'
+            + '<div class="split-flow-amt">' + amount + '</div>'
+            + '<select class="form-select" data-role="' + role + '" aria-label="' + esc(label) + '">' + personOptions(sel, allowNone) + '</select>'
+            + '</div>';
+    }
+
+    function renderFlow() {
+        if (!eventData) { $('#split-flow-card').addClass('d-none'); $('#split-flow').empty(); return; }
+        var t  = eventData.totals || {};
+        var pb = (eventData.people || []).filter(function (p) { return p.payback > 0; });
+        var pbUndone = pb.filter(function (p) { return !p.payback_done; }).length;
+        var html = '<div class="split-flow-head">들어온 돈 · 받은 사람</div>'
+            + flowRow('is-in', '실수입', '매출 ' + won(t.gross) + ' - 플랫폼 수수료 ' + won(t.platform_fee), '+' + won(t.income), 'holder', eventSel.eventHolder, '실수입 받은 사람')
+            + '<div class="split-flow-head">나간 돈 · 낸 사람 <span class="fw-normal">(이미 둘이 나눠 정산한 건 "이미 정산함"을 고르면 계산에서 빠져요)</span></div>';
+        if (t.payback > 0) {
+            html += flowRow('is-out', '페이백', pb.length + '명' + (pbUndone ? ' · 아직 입금 안 함 ' + pbUndone + '명 (포함해서 계산)' : ''), '-' + won(t.payback), 'payback', eventSel.paybackPayer, '페이백 보낸 사람');
+        }
+        (eventData.costs || []).forEach(function (c, i) {
+            html += flowRow('is-out', esc(c.name), '행사 비용', '-' + won(c.amount), 'cost', costPayerOf(eventSel.costPayers, i), c.name + ' 낸 사람');
+        });
+        if (!(t.payback > 0) && !(eventData.costs || []).length) {
+            html += '<div class="small text-secondary px-1">페이백과 행사 비용이 없어요.</div>';
+        }
+        $('#split-flow').html(html);
+        $('#split-flow-card').removeClass('d-none');
+    }
+
+    function loadEvent() {
+        if (currentMode !== 'event') { recalc(); return; }
+        var id = $('#split-event').val();
+        $('#split-event-link').toggleClass('d-none', !id).attr('href', id ? REVENUE_TPL.replace('__ID__', id) : '#');
+        $('#split-event-open-warn').toggleClass('d-none', !id || !!EVENT_CLOSED[id]);
+        if (!id) { eventData = null; renderFlow(); recalc(); return; }
+        $.getJSON(REVENUE_DATA_TPL.replace('__ID__', id)).done(function (res) {
+            eventData = res;
+            renderFlow();
+            recalc();
+        }).fail(function () {
+            eventData = null;
+            renderFlow();
+            recalc();
+            salert({ text: '행사 매출을 불러오지 못했어요.', cancel: false });
+        });
+    }
+
+    function recalcEvent(state, people, warn) {
+        if (!eventData) {
+            $('#split-summary').html('');
+            $('#split-result-head').html('');
+            $('#split-result').html('<tr><td class="text-center py-3">위에서 행사를 선택하세요.</td></tr>');
+            return;
+        }
+        var t       = eventData.totals || {};
+        var costs   = eventData.costs || [];
+        // "이미 정산함"(-1)으로 고른 나간 돈은 이번 정산에서 통째로 뺀다. (순이익에서도, 낸 사람 환급에서도)
+        var paybackOn = clampIdx(state.paybackPayer, true) !== SETTLED;
+        var costOn    = costs.map(function (c, i) { return costPayerOf(state.costPayers, i) !== SETTLED; });
+        var costSum   = costs.reduce(function (s, c, i) { return s + (costOn[i] ? (c.amount || 0) : 0); }, 0);
+        var settled   = (paybackOn ? 0 : (t.payback || 0)) + costs.reduce(function (s, c, i) { return s + (costOn[i] ? 0 : (c.amount || 0)); }, 0);
+        var income    = t.income || 0;
+        var payback   = paybackOn ? (t.payback || 0) : 0;
+        var profit    = income - payback - costSum;
+        var shares  = distribute(profit, people);
+
+        // 사람별: 먼저 낸 돈(페이백 · 비용) / 가지고 있는 수입
+        var paidOut  = people.map(function () { return 0; });
+        var received = people.map(function () { return 0; });
+        if (people.length) {
+            received[clampIdx(state.eventHolder)] += income;
+            if (paybackOn) { paidOut[clampIdx(state.paybackPayer)] += payback; }
+            costs.forEach(function (c, i) { if (costOn[i]) { paidOut[costPayerOf(state.costPayers, i)] += c.amount || 0; } });
+        }
+
+        $('#split-summary').html(
+            summaryRow('매출', won(t.gross)) +
+            summaryRow('(-) 플랫폼 수수료', '<span class="text-red">- ' + won(t.platform_fee) + '</span>') +
+            summaryRow('실수입', won(income), 'fw-bold border-top') +
+            summaryRow('(-) 페이백', '<span class="text-red">- ' + won(payback) + '</span>') +
+            summaryRow('(-) 행사 비용', '<span class="text-red">- ' + won(costSum) + '</span>') +
+            (settled > 0 ? summaryRow('<span class="text-secondary">이미 정산해서 뺀 돈</span>', '<span class="text-secondary">' + won(settled) + '</span>') : '') +
+            summaryRow('순이익', '<span class="' + (profit < 0 ? 'text-red' : 'text-green') + '">' + won(profit) + '</span>', 'fw-bold border-top')
+        );
+        $('#split-result-head').html('<tr><th class="text-center">이름</th><th class="text-center">이익 몫</th><th class="text-center">먼저 낸 돈</th><th class="text-center">가진 수입</th><th class="text-center">정산</th></tr>');
+
+        var balances = [];
+        var html = '';
+        people.forEach(function (p, i) {
+            var bal = shares[i] + paidOut[i] - received[i];
+            balances.push(bal);
+            var settle = bal > 0
+                ? '<span class="text-green fw-bold">' + won(bal) + ' 받기</span>'
+                : (bal < 0 ? '<span class="text-red fw-bold">' + won(-bal) + ' 보내기</span>' : '<span class="fw-bold">없음</span>');
+            html += '<tr>'
+                + '<td class="text-center fw-bold">' + esc(nameOf(p, i)) + '</td>'
+                + '<td class="text-end ' + (shares[i] < 0 ? 'text-red' : '') + '">' + won(shares[i]) + '</td>'
+                + '<td class="text-end">' + won(paidOut[i]) + '</td>'
+                + '<td class="text-end">' + won(received[i]) + '</td>'
+                + '<td class="text-end">' + settle + '</td>'
+                + '</tr>';
+        });
+        $('#split-result').html(html);
+
+        // 맨 위 답: 누가 누구에게 얼마 (보낼 사람 → 받을 사람, 큰 금액부터 짝짓기)
+        var senders = [], takers = [];
+        balances.forEach(function (b, i) {
+            if (b < 0) { senders.push({ i: i, amt: -b }); }
+            if (b > 0) { takers.push({ i: i, amt: b }); }
+        });
+        senders.sort(function (a, b) { return b.amt - a.amt; });
+        takers.sort(function (a, b) { return b.amt - a.amt; });
+        var lines = '';
+        var ti = 0;
+        senders.forEach(function (snd) {
+            while (snd.amt > 0 && ti < takers.length) {
+                var tk  = takers[ti];
+                var amt = Math.min(snd.amt, tk.amt);
+                lines += '<div class="split-answer-line">' + esc(nameOf(people[snd.i], snd.i)) + ' → ' + esc(nameOf(people[tk.i], tk.i)) + ' ' + won(amt) + '</div>';
+                snd.amt -= amt;
+                tk.amt  -= amt;
+                if (tk.amt <= 0) { ti++; }
+            }
+        });
+        $('#split-answer').html('<small>' + esc(eventData.event_title || $('#split-event option:selected').text()) + ' 정산</small>'
+            + (lines || '<div class="split-answer-line">주고받을 돈이 없어요</div>')).show();
+
+        if ((t.missing_price || 0) + (t.missing_transfer || 0) > 0) {
+            warn.push('참가비나 이체 금액이 비어 0원으로 계산한 신청자가 ' + ((t.missing_price || 0) + (t.missing_transfer || 0)) + '명 있어요. 행사별 매출에서 확인하세요.');
+        }
+        if (profit < 0) { warn.push('적자 ' + won(-profit) + '을 지분대로 나눠 부담합니다.'); }
+    }
+
+    $('#split-event').on('change', function () {
+        eventSel.costPayers = []; // 행사가 바뀌면 비용 항목이 달라지므로 낸 사람 선택을 초기화
+        loadEvent();
+    });
+    $app.on('change', '#split-flow select', function () { readEventSel(); renderFlow(); recalc(); });
+    // 이름을 바꾸면 돈 흐름 셀렉트의 이름도 다시 그린다.
+    $app.on('input', '.split-name', function () { if (currentMode === 'event') { readEventSel(); renderFlow(); } });
+
     // 금액 입력: 천 단위 콤마 자동 (커서 위치 보정)
     $app.on('input', '.split-money', function () {
         var el = this;
@@ -479,7 +765,7 @@ $(function () {
         if (!this.checked) { return; }
         currentMode = this.value;
         applyModeText();
-        recalc();
+        if (currentMode === 'event') { loadEvent(); } else { recalc(); }
     });
 
     $('#split-add').on('click', function () {
@@ -487,6 +773,7 @@ $(function () {
         $people.append(rowHtml({ name: '', paid: 0, share: 1 }, rowSeq++));
         reindexHolder(checked);
         applyModeText();
+        if (currentMode === 'event') { readEventSel(); renderFlow(); }
         recalc();
     });
 
@@ -498,12 +785,21 @@ $(function () {
         // 보관자 인덱스 보정
         var next = checked === removeIdx ? -1 : (checked > removeIdx ? checked - 1 : checked);
         reindexHolder(next);
+        // 행사별 수입 N빵: 지운 사람 뒤 순번을 하나씩 당기고, 지운 사람이 고른 항목은 첫 번째 사람으로 돌린다.
+        if (currentMode === 'event') {
+            var shift = function (v) { return v === removeIdx ? 0 : (v > removeIdx ? v - 1 : v); };
+            eventSel.eventHolder  = shift(eventSel.eventHolder);
+            eventSel.paybackPayer = shift(eventSel.paybackPayer);
+            eventSel.costPayers   = eventSel.costPayers.map(shift);
+            renderFlow();
+        }
         recalc();
     });
 
     $('#split-reset').on('click', function () {
         var s = JSON.parse(JSON.stringify(DEFAULT_STATE));
-        s.mode = currentMode; // 현재 모드는 유지
+        s.mode    = currentMode; // 현재 모드는 유지
+        s.eventId = $('#split-event').val() || ''; // 고른 행사도 유지
         render(s);
     });
 
@@ -511,6 +807,13 @@ $(function () {
     var initial = null;
     try { initial = JSON.parse(new URLSearchParams(window.location.search).get('d') || 'null'); } catch (e) { initial = null; }
     if (!initial || !Array.isArray(initial.people)) { initial = JSON.parse(JSON.stringify(DEFAULT_STATE)); }
+    // 행사 화면의 [N빵 정산] 버튼: ?eventId=12 로 들어오면 그 행사로 "행사별 수입 N빵"을 연다.
+    var qEventId = new URLSearchParams(window.location.search).get('eventId');
+    if (qEventId && /^\d+$/.test(qEventId)) {
+        if (String(initial.eventId) !== qEventId) { initial.costPayers = []; }
+        initial.mode    = 'event';
+        initial.eventId = qEventId;
+    }
     // URL 로 2명 미만이 들어와도 최소 인원까지 채운다.
     while (initial.people.length < MIN_PEOPLE) { initial.people.push({ name: '', paid: 0, share: 1 }); }
     render(initial);

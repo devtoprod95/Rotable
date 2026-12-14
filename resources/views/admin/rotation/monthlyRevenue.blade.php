@@ -6,6 +6,8 @@
 {{-- 월 선택 달력: flatpickr(레이아웃에서 이미 로드) 의 공식 monthSelect 플러그인 --}}
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/plugins/monthSelect/style.css">
 <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/plugins/monthSelect/index.js"></script>
+{{-- 월별 차트: ApexCharts (Tabler 가 공식으로 쓰는 차트 라이브러리. 이 화면에서만 불러온다) --}}
+<script src="https://cdn.jsdelivr.net/npm/apexcharts@3.54.1/dist/apexcharts.min.js"></script>
 
 <style>
     /* ── 조회 기간 ── */
@@ -67,15 +69,10 @@
     .mr-flow li.is-final.is-loss{ background:#fdecec; } .mr-flow li.is-final.is-loss b{ color:#d63939; }
 
     /* ── 월별 막대 ── */
-    .mr-chart-wrap{ overflow-x:auto; -webkit-overflow-scrolling:touch; }
-    .mr-chart{ display:flex; align-items:stretch; gap:.4rem; min-width:100%; height:190px; padding-top:.25rem; }
-    .mr-bar{ flex:1 0 40px; display:flex; flex-direction:column; align-items:center; cursor:default; }
-    .mr-bar-val{ font-size:.7rem; font-weight:800; color:#495057; white-space:nowrap; height:1rem; }
-    .mr-bar-track{ flex:1; width:100%; display:flex; align-items:flex-end; justify-content:center; border-bottom:2px solid #dee2e6; }
-    .mr-bar-fill{ width:64%; max-width:38px; min-height:3px; border-radius:7px 7px 0 0; background:#37b24d; transition:height .3s; }
-    .mr-bar-fill.is-loss{ background:#f03e3e; }
-    .mr-bar-fill.is-zero{ background:#dee2e6; }
-    .mr-bar-label{ margin-top:.3rem; font-size:.72rem; font-weight:800; color:#868e96; white-space:nowrap; }
+    /* 월별 차트 (ApexCharts) */
+    .mr-chart{ min-height:300px; margin:0 -.5rem; }
+    .mr-chart .apexcharts-tooltip{ font-family:inherit; }
+    .mr-chart .apexcharts-legend-text{ font-weight:700 !important; }
 
     /* ── 목록 (PC 표 / 모바일 카드) ── */
     .mr-table td, .mr-table th{ white-space:nowrap; vertical-align:middle; }
@@ -222,8 +219,8 @@
         /* 분류별 합계 */
         .mr-cat-row{ grid-template-columns:76px minmax(0, 1fr) auto; font-size:.8rem; }
 
-        /* 월별 막대: 손가락으로 가로 스크롤 */
-        .mr-bar{ flex-basis:44px; }
+        /* 월별 차트: 높이만 줄인다 (차트가 폭에 맞춰 다시 그려짐) */
+        .mr-chart{ min-height:260px; margin:0 -.75rem; }
     }
 </style>
 
@@ -309,9 +306,9 @@
     {{-- ③ 월별 (연·기간 조회일 때) --}}
     <div class="col-12 d-none" id="mrMonthsCard">
         <div class="card">
-            <div class="card-header"><h3 class="card-title"><i class="ti ti-chart-bar me-1"></i> 월별 최종 순이익</h3></div>
+            <div class="card-header"><h3 class="card-title"><i class="ti ti-chart-bar me-1"></i> 월별 매출 · 투자 · 최종 순이익</h3></div>
             <div class="card-body">
-                <div class="mr-chart-wrap"><div class="mr-chart" id="mrChart"></div></div>
+                <div class="mr-chart" id="mrChart"></div>
                 <div class="table-responsive mt-3 mr-desktop">
                     <table class="table table-sm table-hover mr-table">
                         <thead>
@@ -506,7 +503,25 @@
         var now = new Date();
         var locale = (flatpickr.l10ns && flatpickr.l10ns.ko) ? flatpickr.l10ns.ko : 'default';
 
-        state.month = new Date(now.getFullYear(), now.getMonth(), 1);
+        // 주소의 쿼리파라미터로 처음 조회 기간을 정한다. (API 와 같은 이름)
+        //  ?mode=month&month=2026-11 · ?mode=year&year=2026 · ?mode=range&from=2026-01-01&to=2026-06-30
+        //  값이 없거나 형식이 틀리면 이번 달로 시작한다.
+        var qs = new URLSearchParams(window.location.search);
+        function parseYmd(v){
+            var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || '');
+            return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null;
+        }
+        var qMonth = /^(\d{4})-(\d{2})$/.exec(qs.get('month') || '');
+        var qYear  = /^\d{4}$/.test(qs.get('year') || '') ? qs.get('year') : null;
+        var qFrom  = parseYmd(qs.get('from'));
+        var qTo    = parseYmd(qs.get('to'));
+        var qMode  = qs.get('mode');
+        if (!qMode) { qMode = qFrom && qTo ? 'range' : (qYear ? 'year' : 'month'); }
+        if (['month', 'year', 'range'].indexOf(qMode) === -1) { qMode = 'month'; }
+        if (qMode === 'range' && !(qFrom && qTo && qFrom <= qTo)) { qMode = 'month'; }
+
+        state.mode  = qMode;
+        state.month = qMonth ? new Date(+qMonth[1], +qMonth[2] - 1, 1) : new Date(now.getFullYear(), now.getMonth(), 1);
         var monthPicker = flatpickr('#mrMonth', {
             locale: locale,
             disableMobile: true,
@@ -517,7 +532,7 @@
             onChange: function(sel){ if (sel[0]) { state.month = sel[0]; load(); } },
         });
 
-        state.range = [new Date(now.getFullYear(), 0, 1), now];
+        state.range = qMode === 'range' ? [qFrom, qTo] : [new Date(now.getFullYear(), 0, 1), now];
         var rangePicker = flatpickr('#mrRange', {
             locale: locale,
             disableMobile: true,
@@ -537,14 +552,20 @@
         });
 
         for (var y = now.getFullYear() + 1; y >= 2024; y--) { $('#mrYear').append('<option value="' + y + '">' + y + '년</option>'); }
-        $('#mrYear').val(String(now.getFullYear())).on('change', load);
+        if (qYear && !$('#mrYear option[value="' + qYear + '"]').length) {
+            $('#mrYear').append('<option value="' + qYear + '">' + qYear + '년</option>');
+        }
+        $('#mrYear').val(qYear || String(now.getFullYear())).on('change', load);
 
-        $('.mr-mode button').on('click', function(){
-            state.mode = $(this).data('mode');
-            $('.mr-mode button').removeClass('is-on');
-            $(this).addClass('is-on');
+        function showMode(mode){
+            state.mode = mode;
+            $('.mr-mode button').removeClass('is-on').filter('[data-mode="' + mode + '"]').addClass('is-on');
             $('.mr-pick').addClass('d-none');
-            $('.mr-pick[data-for="' + state.mode + '"]').removeClass('d-none');
+            $('.mr-pick[data-for="' + mode + '"]').removeClass('d-none');
+        }
+        showMode(state.mode);
+        $('.mr-mode button').on('click', function(){
+            showMode($(this).data('mode'));
             load();
         });
         $('[data-for="month"] [data-step]').on('click', function(){
@@ -564,7 +585,10 @@
 
         /* ===== 불러오기 ===== */
         function load(){
-            $.getJSON(DATA_URL, params()).done(function(res){
+            var p = params();
+            // 지금 보는 기간을 주소에 남긴다. (새로고침 · 링크 공유 시 같은 기간으로 열림, 뒤로가기 기록은 쌓지 않음)
+            history.replaceState(null, '', window.location.pathname + '?' + $.param(p));
+            $.getJSON(DATA_URL, p).done(function(res){
                 $('#mrPeriodLabel').text(res.period.label);
                 renderSummary(res.totals, res.pending_events);
                 $('#fPaybackChips').html((res.payback_rates || []).length ? paybackChips(res.payback_rates) : '');
@@ -612,21 +636,48 @@
                 .html('<i class="ti ti-alert-triangle me-1"></i>참가비나 이체 금액이 비어 0원으로 계산한 신청자가 <b>' + t.missing + '명</b> 있어요. 아래 ⚠️ 행사에서 확인해 주세요.');
         }
 
+        /* ===== 월별 차트 (ApexCharts) =====
+         *  막대: 매출(파랑) · 투자(앰버) / 선: 최종 순이익(초록, 적자면 0 아래로)
+         *  같은 차트를 다시 쓰고 데이터만 바꾼다. (조회 기간을 바꿀 때마다 새로 만들지 않음) */
+        var chart = null;
+        function renderChart(months){
+            var labels = months.map(function(m){
+                return months.length > 12 ? m.month.slice(2).replace('-', '.') : Number(m.month.slice(5)) + '월';
+            });
+            var series = [
+                { name: '매출',        type: 'column', data: months.map(function(m){ return m.gross; }) },
+                { name: '투자',        type: 'column', data: months.map(function(m){ return m.invest; }) },
+                { name: '최종 순이익', type: 'line',   data: months.map(function(m){ return m.final; }) },
+            ];
+            if (chart) {
+                chart.updateOptions({ xaxis: { categories: labels } }, false, false);
+                chart.updateSeries(series);
+                return;
+            }
+            chart = new ApexCharts(document.getElementById('mrChart'), {
+                chart:       { height: 300, type: 'line', fontFamily: 'inherit', parentHeightOffset: 0, toolbar: { show: false }, zoom: { enabled: false }, animations: { speed: 300 } },
+                series:      series,
+                colors:      ['#206bc4', '#f59f00', '#2fb344'],
+                stroke:      { width: [0, 0, 3], curve: 'smooth' },
+                markers:     { size: 4, strokeWidth: 2, hover: { size: 6 } },
+                plotOptions: { bar: { columnWidth: '55%', borderRadius: 4 } },
+                dataLabels:  { enabled: false },
+                grid:        { strokeDashArray: 4, padding: { left: 4, right: 4 } },
+                legend:      { position: 'top', horizontalAlign: 'left', fontSize: '13px', markers: { radius: 12 } },
+                xaxis:       { categories: labels, axisBorder: { show: false }, axisTicks: { show: false }, labels: { style: { fontWeight: 700 } } },
+                yaxis:       { labels: { formatter: function(v){ return short(Math.round(v)); } } },
+                tooltip:     { shared: true, intersect: false, y: { formatter: function(v){ return signed(v); } } },
+                annotations: { yaxis: [{ y: 0, borderColor: '#adb5bd', strokeDashArray: 0 }] },
+                responsive:  [{ breakpoint: 576, options: { chart: { height: 260 }, legend: { fontSize: '12px' }, plotOptions: { bar: { columnWidth: '70%' } }, markers: { size: 3 } } }],
+            });
+            chart.render();
+        }
+
         function renderMonths(months, t){
             $('#mrMonthsCard').toggleClass('d-none', state.mode === 'month');
             if (state.mode === 'month') { return; }
 
-            var max = 1;
-            months.forEach(function(m){ max = Math.max(max, Math.abs(m.final)); });
-            $('#mrChart').html(months.map(function(m){
-                var h   = m.final ? Math.max(3, Math.round(Math.abs(m.final) / max * 100)) : 0;
-                var cls = m.final < 0 ? 'is-loss' : (m.final === 0 ? 'is-zero' : '');
-                return '<div class="mr-bar" title="' + esc(m.label) + ' 최종 순이익 ' + signed(m.final) + '">'
-                    + '<div class="mr-bar-val">' + (m.final ? short(m.final) : '') + '</div>'
-                    + '<div class="mr-bar-track"><div class="mr-bar-fill ' + cls + '" style="height:' + h + '%"></div></div>'
-                    + '<div class="mr-bar-label">' + Number(m.month.slice(5)) + '월</div>'
-                    + '</div>';
-            }).join(''));
+            renderChart(months);
 
             function row(m){
                 return '<tr>'

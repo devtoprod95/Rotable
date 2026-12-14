@@ -1279,7 +1279,8 @@
             //  - bucketFn(person) → { key(작을수록 위), label } | null. 같은 label 끼리 합친다.
             //  - 모집중 자리·해석 불가 값은 제외. 집계할 값이 없으면 블록을 그리지 않는다.
             //  - 재파싱 때 명단으로 읽히지 않도록 data-roster-dist 로 표시한다.
-            function distributionHtml(title, males, females, bucketFn){
+            //  - valueFn(person) → 숫자|NaN 을 주면 남/여 평균 행(avgLabel + 소수 1자리 + avgUnit)을 맨 아래에 추가한다.
+            function distributionHtml(title, males, females, bucketFn, valueFn, avgLabel, avgUnit){
                 var buckets = {};
                 function add(list, key){
                     (list || []).forEach(function(p){
@@ -1325,6 +1326,22 @@
                     out +=   '</div>';
                     out += '</div>';
                 });
+                if (valueFn) {
+                    function avgOf(list){
+                        var sum = 0, cnt = 0;
+                        (list || []).forEach(function(p){
+                            if (!p || p.recruit) { return; }
+                            var v = valueFn(p);
+                            if (isFinite(v)) { sum += v; cnt++; }
+                        });
+                        return cnt ? (sum / cnt).toFixed(1) + (avgUnit || '') : '-';
+                    }
+                    out += '<div style="display:flex; align-items:center; gap:6px; margin:10px 0 0; padding-top:8px; border-top:1px dashed #e5e7eb;">';
+                    out +=   '<div style="flex:1; text-align:right; font-weight:900; font-size:' + cellDateSize + '; color:#1d4ed8;">' + avgOf(males) + '</div>';
+                    out +=   '<div style="flex:0 0 auto; min-width:140px; text-align:center; font-weight:900; font-size:' + cellDateSize + '; color:#374151; white-space:nowrap;">' + esc(avgLabel || '평균') + '</div>';
+                    out +=   '<div style="flex:1; text-align:left; font-weight:900; font-size:' + cellDateSize + '; color:#be185d;">' + avgOf(females) + '</div>';
+                    out += '</div>';
+                }
                 out += '</div>';
                 return out;
             }
@@ -1371,8 +1388,8 @@
                 html +=       '</div>';
                 html +=     '</div>';
                 // 남/여 나이·키 분포도 (명단 값으로 자동 집계)
-                html +=     distributionHtml('📊 나이 분포', males, females, function(p){ return ageBucket(p.age); });
-                html +=     distributionHtml('📏 키 분포', males, females, function(p){ return heightBucket(p.height); });
+                html +=     distributionHtml('📊 나이 분포', males, females, function(p){ return ageBucket(p.age); }, function(p){ return ageSortValue(p.age); }, '평균 나이', '세');
+                html +=     distributionHtml('📏 키 분포', males, females, function(p){ return heightBucket(p.height); }, function(p){ var h = heightSortValue(p.height); return (isFinite(h) && h >= 100 && h <= 230) ? h : NaN; }, '평균 키', 'cm');
                 html +=   '</div>';
                 html += '</div>';
             });

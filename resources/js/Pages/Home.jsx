@@ -6,6 +6,7 @@ import MbtiMatchModal, { normalizeMbti } from '@/Components/MbtiMatchModal';
 import ProfileDetailModal from '@/Components/ProfileDetailModal';
 import ProfileSpecs from '@/Components/ProfileSpecs';
 import OnlineBanner from '@/Components/OnlineBanner';
+import MatchSaveBar from '@/Components/MatchSaveBar';
 import { requestReload, useRealtimeEvent } from '@/realtime';
 
 const ROUND_STATUS = {
@@ -372,7 +373,7 @@ export default function Home() {
             <div
                 className={
                     'flex min-h-full flex-col bg-gray-50 px-4 py-5 ' +
-                    (showSelectBar ? 'pb-24' : '')
+                    (showSelectBar ? 'pb-32' : '')
                 }
             >
                 <OnlineBanner className="mb-4" />
@@ -562,27 +563,16 @@ export default function Home() {
 
             {/* 1:1: 매칭 선택 저장 바 (하단 nav 바로 위 고정) */}
             {showSelectBar && (
-                <div className="fixed inset-x-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 mx-auto w-full max-w-[480px] px-4">
-                    <button
-                        type="button"
-                        onClick={saveMatch}
-                        disabled={!canSelectMatch || !dirty || saving}
-                        className={
-                            'w-full rounded-2xl py-3 text-center text-sm font-bold shadow-lg transition ' +
-                            (canSelectMatch && dirty && !saving
-                                ? 'bg-primary text-white hover:bg-primary-600 active:scale-[0.99]'
-                                : 'cursor-not-allowed bg-secondary-200 text-secondary-400')
-                        }
-                    >
-                        {saving ? '저장 중...' : `매칭 선택 저장 (${selected.length}/${maxVotes})`}
-                        {/* 대기(P): 아직 저장할 수 없음을 버튼 안에 작게 안내 */}
-                        {!canSelectMatch && (
-                            <span className="mt-0.5 block text-[11px] font-medium">
-                                로테이션이 시작되면 저장할 수 있어요
-                            </span>
-                        )}
-                    </button>
-                </div>
+                <MatchSaveBar
+                    count={selected.length}
+                    max={maxVotes}
+                    dirty={dirty}
+                    saving={saving}
+                    canSave={canSelectMatch}
+                    onSave={saveMatch}
+                    label="매칭 선택 저장"
+                    notice="로테이션이 시작되면 저장할 수 있어요"
+                />
             )}
 
             {/* 와인파티 메시지 전송 모달 */}

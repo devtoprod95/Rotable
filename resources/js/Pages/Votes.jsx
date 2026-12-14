@@ -6,6 +6,7 @@ import ProfileDetailModal from '@/Components/ProfileDetailModal';
 import { requestReload, useRealtimeEvent } from '@/realtime';
 import ProfileSpecs from '@/Components/ProfileSpecs';
 import OnlineBanner from '@/Components/OnlineBanner';
+import MatchSaveBar from '@/Components/MatchSaveBar';
 
 /**
  * 매칭 후보 카드. 홈(Home.jsx)의 MemberChip과 동일한 UI 위에
@@ -438,7 +439,7 @@ export default function Votes() {
             <Head title="Rotable" />
 
             {/* 투표중: 컨텐츠 높이만큼만 차지. 종료: 화면을 채워 위로 메시지를 중앙 배치. */}
-            <div className={'flex flex-col bg-gray-50 px-4 py-5 ' + (isClosed ? 'min-h-full flex-1 ' : '') + (canVote ? 'pb-20' : '')}>
+            <div className={'flex flex-col bg-gray-50 px-4 py-5 ' + (isClosed ? 'min-h-full flex-1 ' : '') + (canVote ? 'pb-28' : '')}>
                 <OnlineBanner className="mb-4" />
 
                 {!isClosed && (
@@ -619,21 +620,14 @@ export default function Votes() {
 
                 {/* 투표중일 때만 저장 바. 하단 nav(약 5.5rem) 바로 위에 fixed 로 고정 */}
                 {canVote && (
-                    <div className="fixed inset-x-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 mx-auto w-full max-w-[480px] px-4">
-                        <button
-                            type="button"
-                            onClick={save}
-                            disabled={!dirty || saving}
-                            className={
-                                'w-full rounded-2xl py-3 text-center text-sm font-bold shadow-lg transition ' +
-                                (dirty && !saving
-                                    ? 'bg-primary text-white hover:bg-primary-600 active:scale-[0.99]'
-                                    : 'cursor-not-allowed bg-secondary-200 text-secondary-400')
-                            }
-                        >
-                            {saving ? '저장 중...' : `매칭 저장 (${selected.length}/${maxVotes})`}
-                        </button>
-                    </div>
+                    <MatchSaveBar
+                        count={selected.length}
+                        max={maxVotes}
+                        dirty={dirty}
+                        saving={saving}
+                        onSave={save}
+                        label="매칭 저장"
+                    />
                 )}
             </div>
 

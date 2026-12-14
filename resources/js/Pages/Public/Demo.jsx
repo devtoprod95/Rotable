@@ -38,18 +38,26 @@ const TABS = [
     { key: 'note',      icon: '💌', label: '어필' },
 ];
 
-/** 체험 미션 (위에서부터 차례로 안내) */
+/**
+ * 체험 미션. 위에서부터 차례로만 진행한다. (순서 밖의 버튼은 눌러도 동작하지 않고 안내만 뜬다)
+ *  - tab   : 이 미션을 하는 탭. 다른 탭에 있으면 먼저 그 탭으로 가라고 안내한다.
+ *  - target: 이 미션에서 누를 수 있는 것. null 이면 탭에 들어가기만 하면 완료.
+ */
 const MISSIONS = [
-    { key: 'pick',      text: '홈에서 마음에 드는 상대 카드를 눌러 골라보세요' },
-    { key: 'save',      text: '아래 [매칭 선택 저장] 버튼을 눌러보세요' },
-    { key: 'detail',    text: '카드의 [ℹ️ 상세]를 눌러 프로필을 봐보세요' },
-    { key: 'questions', text: '아래 [질문카드] 탭을 눌러보세요' },
-    { key: 'after',     text: '마지막 로테이션 카드의 [☕ 애프터]를 눌러보세요' },
-    { key: 'end',       text: '[매칭 결과] 탭에서 "행사 끝내기"를 눌러보세요' },
-    { key: 'noteRead',  text: '[어필] 탭에서 받은 어필을 확인해보세요' },
-    { key: 'note',      text: '아래 [어필 보내기]에서 💌 어필을 보내보세요' },
-    { key: 'noteSent',  text: '[보낸 어필] 탭을 눌러 보낸 어필을 확인해보세요' },
+    { key: 'pick',      tab: 'home',      target: 'card',     text: '마음에 드는 상대 카드를 눌러 골라보세요' },
+    { key: 'save',      tab: 'home',      target: 'save',     text: '아래 [매칭 선택 저장] 버튼을 눌러보세요' },
+    { key: 'detail',    tab: 'home',      target: 'detail',   text: '카드의 [ℹ️ 상세]를 눌러 프로필을 봐보세요' },
+    { key: 'questions', tab: 'questions', target: null,       text: '아래 [질문카드] 탭을 눌러보세요' },
+    { key: 'after',     tab: 'home',      target: 'after',    text: '만난 상대 중 한 명의 카드에서 [☕ 애프터]를 눌러보세요' },
+    { key: 'end',       tab: 'result',    target: 'end',      text: '"(체험) 행사 끝내기" 버튼을 눌러보세요' },
+    { key: 'afterRes',  tab: 'home',      target: null,       text: '아래 [홈] 탭에서 애프터 결과를 확인해보세요 (앱과 같이 홈에 나와요)' },
+    { key: 'noteRead',  tab: 'note',      target: null,       text: '아래 [어필] 탭을 눌러 받은 어필을 확인해보세요' },
+    { key: 'note',      tab: 'note',      target: 'noteSend', text: '아래 [어필 보내기]에서 💌 전달을 눌러 보내보세요' },
+    { key: 'noteSent',  tab: 'note',      target: 'sentTab',  text: '[보낸 어필] 탭을 눌러 보낸 어필을 확인해보세요' },
 ];
+
+/** 지금 눌러야 할 곳 강조 */
+const HL = ' ring-4 ring-sky-400 ring-offset-2 animate-pulse';
 
 export default function Demo() {
     const [tab, setTab]                 = useState('home');
@@ -86,8 +94,35 @@ export default function Demo() {
 
     const mission = MISSIONS.find((m) => !done[m.key]) ?? null;
 
+    // ── 순서대로만 누르게 하는 안내 ──
+    //  free(모두 완료) 이면 자유롭게. 아니면 지금 미션의 탭 · 대상만 동작하고, 나머지는 안내 토스트만 띄운다.
+    const [nudge, setNudge] = useState(0); // 순서 밖을 누른 시각 (0 이면 안내 숨김)
+
+    const free       = mission === null;
+    const onRightTab = !free && tab === mission.tab;
+    const guide      = {
+        can:   (target) => free || (onRightTab && mission.target === target),
+        hl:    (target) => !free && onRightTab && mission.target === target,
+        block: () => setNudge(Date.now()),
+    };
+    const canTab     = (key) => free || key === mission.tab || key === tab;
+    const hlTab      = (key) => !free && !onRightTab && key === mission.tab;
+    const tabLabelOf = (key) => TABS.find((t) => t.key === key)?.label ?? '';
+
+    useEffect(() => {
+        if (!nudge) {
+            return undefined;
+        }
+        const timer = setTimeout(() => setNudge(0), 1600);
+        return () => clearTimeout(timer);
+    }, [nudge]);
+
     const toggleSelect = (id) => {
         if (ended) {
+            return;
+        }
+        if (!guide.can('card')) {
+            guide.block();
             return;
         }
         setSelected((prev) => {
@@ -103,8 +138,19 @@ export default function Demo() {
     };
 
     const save = () => {
+        if (!guide.can('save')) {
+            guide.block();
+            return;
+        }
         setSavedIds(selected);
         mark('save');
+    };
+
+    // 탭에 들어가기만 하면 끝나는 미션(target: null)은 그 탭에 들어갈 때 완료한다.
+    const markEnter = (key) => {
+        if (mission && mission.target === null && mission.tab === key) {
+            mark(mission.key);
+        }
     };
 
     // 저장 안 한 선택이 있으면 탭을 옮기기 전에 확인받는다. (앱의 나가기 확인과 같은 동작)
@@ -112,14 +158,16 @@ export default function Demo() {
         if (key === tab) {
             return;
         }
+        if (!canTab(key)) {
+            guide.block();
+            return;
+        }
         if (tab === 'home' && dirty && !ended) {
             setPendingTab(key);
             return;
         }
         setTab(key);
-        if (key === 'questions') {
-            mark('questions');
-        }
+        markEnter(key);
         window.scrollTo({ top: 0 });
     };
 
@@ -128,9 +176,7 @@ export default function Demo() {
         const key = pendingTab;
         setPendingTab(null);
         setTab(key);
-        if (key === 'questions') {
-            mark('questions');
-        }
+        markEnter(key);
     };
 
     const restart = () => {
@@ -168,7 +214,9 @@ export default function Demo() {
                             </span>
                             <span className="flex flex-col">
                                 <span className="text-xs font-extrabold text-sky-100">📣 이대로 따라해 보세요!</span>
-                                <span className="mt-0.5 text-base font-extrabold leading-snug">👉 {mission.text}</span>
+                                <span className="mt-0.5 text-base font-extrabold leading-snug">
+                                    👉 {onRightTab || mission.target === null ? mission.text : `먼저 아래 [${tabLabelOf(mission.tab)}] 탭을 눌러 주세요`}
+                                </span>
                             </span>
                         </div>
                     ) : (
@@ -177,6 +225,16 @@ export default function Demo() {
                         </div>
                     )}
                 </header>
+
+                {/* 순서 밖을 눌렀을 때 안내: 위 안내 표지 바로 아래에 붙여 띄운다 (가리키는 방향 👆 과 위치를 맞춤) */}
+                {nudge > 0 && (
+                    <div
+                        style={{ top: headerHeight + 8 }}
+                        className="fixed inset-x-0 z-40 mx-auto w-fit max-w-[calc(100%-2rem)] rounded-2xl bg-gray-900/90 px-4 py-2.5 text-center text-sm font-bold text-white shadow-xl"
+                    >
+                        👆 위 안내 순서대로 눌러 주세요
+                    </div>
+                )}
 
                 <main
                     style={{ paddingTop: headerHeight + 20 }}
@@ -188,9 +246,11 @@ export default function Demo() {
                             ended={ended}
                             savedIds={savedIds}
                             afterId={afterId}
+                            afterMatch={afterMatch}
                             onToggle={toggleSelect}
-                            onDetail={(m) => { setDetail(m); mark('detail'); }}
-                            onAfter={(m) => setAfterTarget(m)}
+                            onDetail={(m) => { if (!guide.can('detail')) { guide.block(); return; } setDetail(m); mark('detail'); }}
+                            onAfter={(m) => { if (!guide.can('after')) { guide.block(); return; } setAfterTarget(m); }}
+                            guide={guide}
                         />
                     )}
                     {tab === 'questions' && <QuestionsTab />}
@@ -198,9 +258,8 @@ export default function Demo() {
                         <ResultTab
                             ended={ended}
                             matched={matched}
-                            afterId={afterId}
-                            afterMatch={afterMatch}
-                            onEnd={() => { setEnded(true); setSelected(savedIds); mark('end'); }}
+                            onEnd={() => { if (!guide.can('end')) { guide.block(); return; } setEnded(true); setSelected(savedIds); mark('end'); }}
+                            guide={guide}
                         />
                     )}
                     {tab === 'note' && (
@@ -212,6 +271,7 @@ export default function Demo() {
                             onRead={() => mark('noteRead')}
                             onSend={(m, body) => { setSentNotes([{ id: m.id, name: m.name, body, sent_at: '방금' }]); mark('note'); }}
                             onViewSent={() => mark('noteSent')}
+                            guide={guide}
                         />
                     )}
                 </main>
@@ -229,6 +289,12 @@ export default function Demo() {
                     />
                 )}
 
+                {guide.hl('save') && (
+                    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(9.5rem+env(safe-area-inset-bottom))] z-40 mx-auto w-fit animate-bounce rounded-full bg-sky-500 px-4 py-1.5 text-sm font-extrabold text-white shadow-lg">
+                        👇 여기를 눌러요
+                    </div>
+                )}
+
                 {/* 하단 nav (앱과 같은 탭 4개) */}
                 <div className="fixed inset-x-0 bottom-0 z-30">
                     <div className="mx-auto w-full max-w-[480px]">
@@ -240,7 +306,9 @@ export default function Demo() {
                                     onClick={() => goTab(t.key)}
                                     className={
                                         'flex flex-1 flex-col items-center gap-0.5 rounded-2xl py-1.5 text-[11px] transition ' +
-                                        (tab === t.key ? 'font-extrabold text-primary' : 'font-semibold text-secondary-400')
+                                        (tab === t.key ? 'font-extrabold text-primary' : 'font-semibold text-secondary-400') +
+                                        (hlTab(t.key) ? ' bg-sky-50 text-sky-600' + HL : '') +
+                                        (!canTab(t.key) ? ' opacity-40' : '')
                                     }
                                 >
                                     <span className="text-xl leading-6">{t.icon}</span>
@@ -281,7 +349,8 @@ export default function Demo() {
 }
 
 /** 홈: 로테이션별 만난 상대 카드 (최신 로테이션이 위) */
-function HomeTab({ selected, ended, savedIds, afterId, onToggle, onDetail, onAfter }) {
+function HomeTab({ selected, ended, savedIds, afterId, afterMatch, onToggle, onDetail, onAfter, guide }) {
+    const afterPartner = PARTNERS.find((p) => p.id === afterId);
     const rounds = [...PARTNERS].map((p, i) => ({ no: i + 1, partner: p })).reverse();
 
     return (
@@ -311,14 +380,31 @@ function HomeTab({ selected, ended, savedIds, afterId, onToggle, onDetail, onAft
                 <div className="mt-3 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-800">
                     <p className="text-sm font-extrabold">☕ 애프터 신청이 열렸어요</p>
                     <p className="mt-1">
-                        마지막 로테이션이에요. 만난 상대 카드의 <b>☕ 애프터</b> 버튼으로 <b>딱 1명</b>만 선택할 수 있어요.
+                        마지막 로테이션이에요. 지금까지 만난 상대 <b>누구든</b> 카드의 <b>☕ 애프터</b> 버튼으로 <b>딱 1명</b>만 선택할 수 있어요.
                     </p>
                 </div>
             )}
-            {afterId !== null && (
+            {/* 애프터: 운영과 같이 결과도 홈에 나온다. (선택 완료 → 운영진 발표(=행사 끝내기) 뒤 결과) */}
+            {afterId !== null && !ended && (
                 <div className="mt-3 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
                     <p className="text-sm font-extrabold">☕ 애프터 선택을 완료했어요</p>
-                    <p className="mt-1">결과는 운영진이 발표하면 확인할 수 있어요.</p>
+                    <p className="mt-1">결과는 운영진이 발표하면 이 화면에서 확인할 수 있어요.</p>
+                </div>
+            )}
+            {afterId !== null && ended && afterMatch && afterPartner && (
+                <div className="mt-3 rounded-2xl border border-rose-200 bg-gradient-to-br from-rose-50 to-pink-50 p-4 text-center shadow-sm">
+                    <p className="text-2xl">☕💘</p>
+                    <p className="mt-1 text-base font-extrabold text-rose-600">{afterPartner.name}호님과 서로 애프터를 선택했어요!</p>
+                    <p className="mt-1 text-xs text-rose-500/90">먼저 연락해서 식사나 카페에 함께 가보세요 ☕🍽️</p>
+                    <p className="mt-3 inline-block rounded-xl bg-white px-4 py-2 text-lg font-extrabold text-rose-600 shadow-sm ring-1 ring-rose-100">010-0000-000{afterPartner.id}</p>
+                    <p className="mt-1 text-[10px] text-gray-400">(체험용 가짜 번호예요)</p>
+                </div>
+            )}
+            {afterId !== null && ended && !afterMatch && (
+                <div className="mt-3 rounded-2xl border border-gray-200 bg-white p-3.5 text-center text-xs leading-relaxed text-gray-500">
+                    <p className="text-sm font-extrabold text-secondary-700">☕ 애프터 결과</p>
+                    <p className="mt-1">이번에는 서로 연결되지 않았어요.🍀</p>
+                    <p className="mt-1 text-[10px] text-gray-400">(체험에서는 4호 · 9호를 고르면 서로 연결돼요)</p>
                 </div>
             )}
 
@@ -341,7 +427,8 @@ function HomeTab({ selected, ended, savedIds, afterId, onToggle, onDetail, onAft
                                     onClick={() => onToggle(partner.id)}
                                     className={
                                         'block w-full rounded-xl border border-rose-100 bg-rose-50/60 p-3 text-left transition active:scale-[0.99]' +
-                                        (isSel ? ' ring-2 ring-primary ring-offset-1' : '')
+                                        (isSel ? ' ring-2 ring-primary ring-offset-1' : '') +
+                                        (guide.hl('card') ? HL : '')
                                     }
                                 >
                                     <div className="flex items-center gap-2">
@@ -351,16 +438,16 @@ function HomeTab({ selected, ended, savedIds, afterId, onToggle, onDetail, onAft
                                             role="button"
                                             tabIndex={0}
                                             onClick={(e) => { e.stopPropagation(); onDetail(partner); }}
-                                            className="rounded-full bg-secondary-100 px-2 py-0.5 text-[11px] font-bold text-secondary-600"
+                                            className={'rounded-full bg-secondary-100 px-2 py-0.5 text-[11px] font-bold text-secondary-600' + (guide.hl('detail') ? HL : '')}
                                         >
                                             ℹ️ 상세
                                         </span>
-                                        {isLast && !ended && afterId === null && (
+                                        {!ended && afterId === null && (
                                             <span
                                                 role="button"
                                                 tabIndex={0}
                                                 onClick={(e) => { e.stopPropagation(); onAfter(partner); }}
-                                                className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-700"
+                                                className={'rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-700' + (guide.hl('after') ? HL : '')}
                                             >
                                                 ☕ 애프터
                                             </span>
@@ -415,7 +502,7 @@ function QuestionsTab() {
     );
 }
 
-function ResultTab({ ended, matched, afterId, afterMatch, onEnd }) {
+function ResultTab({ ended, matched, onEnd, guide }) {
     if (!ended) {
         return (
             <div className="flex flex-1 flex-col gap-4">
@@ -427,7 +514,7 @@ function ResultTab({ ended, matched, afterId, afterMatch, onEnd }) {
                 <button
                     type="button"
                     onClick={onEnd}
-                    className="rounded-2xl border-2 border-dashed border-sky-300 bg-sky-50 py-3 text-sm font-extrabold text-sky-700"
+                    className={'rounded-2xl border-2 border-dashed border-sky-300 bg-sky-50 py-3 text-sm font-extrabold text-sky-700' + (guide.hl('end') ? HL : '')}
                 >
                     ⏩ (체험) 행사 끝내기 · 결과 보기
                 </button>
@@ -437,15 +524,6 @@ function ResultTab({ ended, matched, afterId, afterMatch, onEnd }) {
 
     return (
         <div className="flex flex-col gap-3">
-            {afterId !== null && (
-                <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-center">
-                    <p className="text-2xl">☕</p>
-                    <p className="mt-1 text-sm font-extrabold text-amber-800">
-                        {afterMatch ? '서로 애프터를 선택했어요! 먼저 연락해 보세요 ☕🍽️' : '이번 애프터는 서로 연결되지 않았어요 🍀'}
-                    </p>
-                    {afterMatch && <p className="mt-2 inline-block rounded-xl bg-white px-4 py-1.5 font-black text-amber-700">010-0000-0000</p>}
-                </div>
-            )}
             {matched.length > 0 ? (
                 <div className="rounded-2xl border border-rose-200 bg-gradient-to-br from-rose-50 to-pink-50 p-4 text-center">
                     <p className="text-3xl">💘</p>
@@ -466,10 +544,10 @@ function ResultTab({ ended, matched, afterId, afterMatch, onEnd }) {
 }
 
 /** 체험용 받은 어필 (매칭되지 않은 상대가 보냈다고 가정) */
-const RECEIVED_NOTE = { name: '12', body: '오늘 대화 정말 즐거웠어요 :) 다음에 커피 한잔해요!', sent_at: '10분 전' };
+const RECEIVED_NOTE = { name: '12', body: '오늘 대화 즐거웠어요! 제 번호는 010-1234-5678 이에요. 연락 주세요 :)', sent_at: '10분 전' };
 
 /** 어필: 받은/보낸 탭 + 어필 보내기(1회, 번호표 공개). Notes.jsx · MessageSender 와 같은 모양 */
-function NoteTab({ ended, candidates, sent, read, onRead, onSend, onViewSent }) {
+function NoteTab({ ended, candidates, sent, read, onRead, onSend, onViewSent, guide }) {
     const [tab, setTab]       = useState('received');
     const [target, setTarget] = useState(null);
 
@@ -491,6 +569,15 @@ function NoteTab({ ended, candidates, sent, read, onRead, onSend, onViewSent }) 
     }
 
     const changeTab = (key) => {
+        if (key === tab) {
+            return;
+        }
+        // 보낸 어필 탭은 마지막 미션에서만, 받은 어필로 돌아가기는 체험을 다 마친 뒤에만
+        const allowed = key === 'sent' ? guide.can('sentTab') : guide.can('__free__');
+        if (!allowed) {
+            guide.block();
+            return;
+        }
         setTab(key);
         if (key === 'sent') {
             onViewSent();
@@ -515,7 +602,8 @@ function NoteTab({ ended, candidates, sent, read, onRead, onSend, onViewSent }) 
                         onClick={() => changeTab(t.key)}
                         className={
                             'flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2 text-sm font-bold transition ' +
-                            (tab === t.key ? 'bg-white text-primary shadow-sm' : 'text-secondary-400')
+                            (tab === t.key ? 'bg-white text-primary shadow-sm' : 'text-secondary-400') +
+                            (t.key === 'sent' && guide.hl('sentTab') ? HL : '')
                         }
                     >
                         {t.label}
@@ -572,8 +660,8 @@ function NoteTab({ ended, candidates, sent, read, onRead, onSend, onViewSent }) 
                                 <button
                                     type="button"
                                     disabled={remaining === 0}
-                                    onClick={() => setTarget(m)}
-                                    className="ml-auto rounded-full bg-primary px-2.5 py-1 text-[11px] font-bold text-white disabled:opacity-40"
+                                    onClick={() => { if (!guide.can('noteSend')) { guide.block(); return; } setTarget(m); }}
+                                    className={'ml-auto rounded-full bg-primary px-2.5 py-1 text-[11px] font-bold text-white disabled:opacity-40' + (guide.hl('noteSend') ? HL : '')}
                                 >
                                     💌 전달
                                 </button>
@@ -625,7 +713,7 @@ function NoteSendModal({ target, onClose, onSent }) {
                             rows={4}
                             maxLength={1000}
                             autoFocus
-                            placeholder="전달할 메시지를 입력하세요. (예: 오늘 즐거웠어요!)"
+                            placeholder="전달할 메시지를 입력하세요. (예: 제 번호는 010-0000-0000 이에요. 연락 주세요!)"
                             className="w-full resize-none rounded-xl border border-secondary-100 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-primary"
                         />
                         <div className="flex gap-2">

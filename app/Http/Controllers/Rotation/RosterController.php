@@ -243,6 +243,7 @@ class RosterController extends RotationBaseController
         }
         $data['age']           = $m->birth_year ? (now()->year - $m->birth_year + 1) : null;
         $data['last_login_at']      = $m->last_login_at?->format('Y-m-d H:i');
+        $data['last_active_at']     = $m->last_active_at?->format('Y-m-d H:i');
         $data['result_reviewed_at'] = $m->result_reviewed_at?->format('Y-m-d H:i');
         $data['label']              = $this->memberLabelService->label($labelMap, $m->gender, $m->name, $m->platform);
 

@@ -256,6 +256,7 @@ class EventController extends RotationBaseController
         }
         $data['age']           = $member->birth_year ? (now()->year - $member->birth_year + 1) : null;
         $data['last_login_at']      = $member->last_login_at?->format('Y-m-d H:i');
+        $data['last_active_at']     = $member->last_active_at?->format('Y-m-d H:i');
         $data['result_reviewed_at'] = $member->result_reviewed_at?->format('Y-m-d H:i');
         $data['label']              = $this->memberLabelService->label($labelMap, $member->gender, $member->name, $member->platform);
 

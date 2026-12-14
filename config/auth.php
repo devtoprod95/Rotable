@@ -133,6 +133,6 @@ return [
     |
     */
 
-    'member_login_minutes' => (int) env('MEMBER_LOGIN_MINUTES', 120),
+    'member_login_minutes' => (int) env('MEMBER_LOGIN_MINUTES', 720),
 
 ];

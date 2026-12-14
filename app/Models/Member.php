@@ -185,6 +185,8 @@ class Member extends Authenticatable
         'drink_served_at',
         // 회원이 직접 입장한 마지막 시각 (관리자 대리 로그인 제외)
         'last_login_at',
+        // 회원이 마지막으로 활동한 시각 (1분 단위 갱신, 관리자 대리 로그인 제외)
+        'last_active_at',
         // 매칭 결과 리뷰 인증 완료 시각
         'result_reviewed_at',
     ];
@@ -250,6 +252,7 @@ class Member extends Authenticatable
             'result_reviewed_at' => 'datetime',
             'drink_served_at'    => 'datetime',
             'last_login_at'      => 'datetime',
+            'last_active_at'     => 'datetime',
         ];
     }
 

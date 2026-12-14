@@ -584,7 +584,7 @@
             if(r.registered && r.registered_at){ times.push('입장등록 ' + esc(hhmm(r.registered_at))); }
             if(times.length){ info += `<div><dt>시각</dt><dd>${times.join(' · ')}</dd></div>`; }
             if(r.registered && r.member){
-                info += `<div><dt>접속</dt><dd>${r.member.last_login_at ? '마지막 로그인 ' + esc(String(r.member.last_login_at).slice(5)) : '<span class="text-secondary">로그인 기록 없음</span>'}</dd></div>`;
+                info += `<div><dt>접속</dt><dd>${r.member.last_login_at ? '마지막 로그인 ' + esc(String(r.member.last_login_at).slice(5)) : '<span class="text-secondary">로그인 기록 없음</span>'}${r.member.last_active_at ? ' · 마지막 활동 ' + esc(String(r.member.last_active_at).slice(5)) : ''}</dd></div>`;
                 info += `<div><dt>리뷰</dt><dd>${r.member.result_reviewed_at
                     ? '<span class="badge bg-green-lt"><i class="ti ti-photo-check me-1"></i>첨부 완료</span> <span class="text-secondary small">' + esc(String(r.member.result_reviewed_at).slice(5)) + '</span>'
                     : '<span class="badge bg-secondary-lt">미첨부</span>'}</dd></div>`;

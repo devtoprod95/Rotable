@@ -11,6 +11,7 @@ use App\Http\Controllers\Rotation\EventMessageController;
 use App\Http\Controllers\Rotation\GuideController;
 use App\Http\Controllers\Rotation\MatchController;
 use App\Http\Controllers\Rotation\MeetingHistoryController;
+use App\Http\Controllers\Rotation\MonthlyRevenueController;
 use App\Http\Controllers\Rotation\PaybackController;
 use App\Http\Controllers\Rotation\PromotionController;
 use App\Http\Controllers\Rotation\QrController;
@@ -46,6 +47,17 @@ Route::middleware('role')->group(function () {
         Route::get('/manual/summary', [GuideController::class, 'manualSummary'])->name('manual.summary');
 
         // 로테이션 소개팅 관리 (행사 목록 / 당일 운영[체크인·로테이션 진행] / 홍보 / 안내 / 분석·도구)
+        // 정산 — 손익 현황 (종료된 행사 순이익 합계 - 운영 지출 = 최종 매출, 월 · 연 · 기간)
+        Route::prefix('finance')->name('finance.')->group(function () {
+            Route::prefix('monthly-revenue')->name('monthlyRevenue.')->group(function () {
+                Route::get('/', [MonthlyRevenueController::class, 'monthlyIndex'])->name('index');
+                Route::get('/data', [MonthlyRevenueController::class, 'monthlyData'])->name('data');
+                Route::post('/expenses', [MonthlyRevenueController::class, 'expenseStore'])->name('expenses.store');
+                Route::put('/expenses/{expenseId}', [MonthlyRevenueController::class, 'expenseUpdate'])->whereNumber('expenseId')->name('expenses.update');
+                Route::delete('/expenses/{expenseId}', [MonthlyRevenueController::class, 'expenseDelete'])->whereNumber('expenseId')->name('expenses.delete');
+            });
+        });
+
         Route::prefix('rotation')->name('rotation.')->group(function () {
             // 사이드바 "체크인" 진입점 — 지금 운영할 행사의 체크인 화면으로 이동한다.
             Route::get('/checkin', [RosterController::class, 'checkinCurrent'])->name('checkin.current');

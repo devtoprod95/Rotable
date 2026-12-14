@@ -135,7 +135,7 @@
 
     {{-- 바로가기 버튼 (상세일 때만) — 정보 수정 영역과 분리, 같은 크기 --}}
     @if ($isEdit)
-        @include('admin.rotation._eventResultButtons', ['eventId' => $event->id, 'eventLabel' => $event->label, 'showList' => true])
+        @include('admin.rotation._eventResultButtons', ['eventId' => $event->id, 'eventLabel' => $event->label, 'showList' => true, 'showAfter' => $event->isOneToOne()])
     @endif
 
     {{-- 행사 정보 (생성/상세 공용) --}}

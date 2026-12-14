@@ -8,6 +8,7 @@ enum Menu: string
 {
     case Dashboard = 'dashboard';
     case Rotation  = 'rotation';
+    case Finance   = 'finance';
     case Manual    = 'manual';
     case Admin     = 'admin';
     case Settings  = 'settings';
@@ -30,7 +31,8 @@ enum Menu: string
                     [
                         // 행사 목록 → 행사 상세 → 체크인 → 로테이션 진행 (행사 하나를 만들고 당일 운영하는 흐름)
                         'name'     => '행사 운영',
-                        'pattern'  => ['admin.rotation.event*', 'admin.rotation.checkin*', 'admin.rotation.seating*', 'admin.rotation.payback*', 'admin.rotation.revenue*'],
+                        // 행사 매출(event.revenue)은 정산 메뉴로 옮겼으므로 event* 전체가 아니라 운영 화면만 나열한다.
+                        'pattern'  => ['admin.rotation.event.index*', 'admin.rotation.event.create*', 'admin.rotation.event.detail*', 'admin.rotation.event.checkin*', 'admin.rotation.event.payback*', 'admin.rotation.checkin*', 'admin.rotation.seating*', 'admin.rotation.payback*'],
                         'children' => [
                             // 목록/생성만. (상세·체크인 등 event.* 하위 화면은 아래 메뉴가 각각 맡는다)
                             ['name' => '행사 목록', 'route' => 'admin.rotation.event.index', 'pattern' => ['admin.rotation.event.index*', 'admin.rotation.event.create*']],
@@ -41,8 +43,6 @@ enum Menu: string
                             ['name' => '로테이션 진행', 'route' => 'admin.rotation.seating.index', 'pattern' => 'admin.rotation.seating*'],
                             // 행사 후 페이백(100%/80%) 입금 관리
                             ['name' => '페이백 관리', 'route' => 'admin.rotation.payback.current', 'pattern' => ['admin.rotation.event.payback*', 'admin.rotation.payback*']],
-                            // 행사별 매출 (결제 합계 · 수수료 · 페이백 · 비용 · 순이익)
-                            ['name' => '매출', 'route' => 'admin.rotation.revenue.current', 'pattern' => ['admin.rotation.event.revenue*', 'admin.rotation.event.costs*', 'admin.rotation.revenue*']],
                         ],
                     ],
                     [
@@ -81,6 +81,17 @@ enum Menu: string
                             ['name' => 'N빵 계산기', 'route' => 'admin.rotation.split.index', 'pattern' => 'admin.rotation.split*'],
                         ],
                     ],
+                ],
+            ],
+            self::Finance->value => [
+                'name'     => '정산',
+                'icon'     => 'report-money',
+                'pattern'  => ['admin.finance*', 'admin.rotation.event.revenue*', 'admin.rotation.event.costs*', 'admin.rotation.revenue*'],
+                'children' => [
+                    // 행사별 매출 (결제 합계 · 수수료 · 페이백 · 비용 · 순이익)
+                    ['name' => '행사 매출', 'route' => 'admin.rotation.revenue.current', 'pattern' => ['admin.rotation.event.revenue*', 'admin.rotation.event.costs*', 'admin.rotation.revenue*']],
+                    // 손익 현황 (종료된 행사 순이익 합계 - 운영 지출 = 최종 매출, 월 · 연 · 기간)
+                    ['name' => '손익 현황', 'route' => 'admin.finance.monthlyRevenue.index', 'pattern' => 'admin.finance.monthlyRevenue*'],
                 ],
             ],
             self::Manual->value => [

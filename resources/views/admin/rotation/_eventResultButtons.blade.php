@@ -12,7 +12,7 @@
       $showList     (bool=false)   true 면 [목록] 버튼을 함께 그린다. (행사 상세 전용)
       $eventSelect  (string|null)  행사가 화면 안에서 바뀌는 경우 행사 id 를 읽을 셀렉트 선택자 (예: '#eventSelect').
                                    없으면 $eventId 고정.
-      $showAfter    (bool=false)   true 면 [애프터 결과] 버튼(1:1 전용)과 모달을 함께 그린다. (로테이션 진행 전용)
+      $showAfter    (bool=false)   true 면 [애프터 결과] 버튼(1:1 전용)과 모달을 함께 그린다. (1:1 행사에서 모든 운영 화면이 넘긴다)
 
     JS: window.EventResultButtons.refresh() — 건수(매칭 쌍/메시지/요청)를 다시 불러온다.
 --}}

@@ -1,0 +1,674 @@
+@extends('layouts.app')
+
+@section('title', '손익 현황')
+
+@section('content')
+{{-- 월 선택 달력: flatpickr(레이아웃에서 이미 로드) 의 공식 monthSelect 플러그인 --}}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/plugins/monthSelect/style.css">
+<script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/plugins/monthSelect/index.js"></script>
+
+<style>
+    /* ── 조회 기간 ── */
+    .mr-toolbar{ display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.6rem; }
+    .mr-mode{ display:grid; grid-template-columns:repeat(3, 1fr); gap:.25rem; padding:.25rem; border-radius:12px; background:#f1f3f5; }
+    .mr-mode button{ min-height:40px; min-width:64px; padding:0 .9rem; border-radius:9px; border:0; background:transparent; color:#495057; font-weight:800; }
+    .mr-mode button.is-on{ background:#fff; color:#206bc4; box-shadow:0 1px 3px rgba(0,0,0,.12); }
+    .mr-pick{ display:flex; align-items:center; gap:.3rem; }
+    .mr-pick .btn{ min-height:42px; min-width:42px; padding:0; }
+    .mr-pick input, .mr-pick select{ min-height:42px; min-width:170px; text-align:center; font-weight:800; cursor:pointer; background:#fff; }
+    @media (max-width: 575.98px){
+        .mr-toolbar{ flex-direction:column; align-items:stretch; }
+        .mr-pick{ width:100%; }
+        .mr-pick input, .mr-pick select{ flex:1 1 auto; min-width:0; }
+    }
+
+    /* ── 최종 매출 (히어로) ── */
+    .mr-hero{ border-radius:16px; padding:1.1rem 1.2rem; background:linear-gradient(135deg,#2b8a3e,#37b24d); color:#fff; }
+    .mr-hero.is-loss{ background:linear-gradient(135deg,#c92a2a,#f03e3e); }
+    .mr-hero-label{ font-size:.9rem; font-weight:700; opacity:.9; }
+    .mr-hero-num{ font-size:clamp(1.8rem, 8vw, 2.6rem); font-weight:900; line-height:1.15; letter-spacing:-.5px; overflow-wrap:anywhere; }
+    .mr-hero-sub{ display:flex; flex-wrap:wrap; gap:.35rem .9rem; margin-top:.35rem; font-size:.85rem; font-weight:700; opacity:.95; }
+    .mr-notice{ margin-top:.6rem; padding:.55rem .75rem; border-radius:10px; font-size:.85rem; word-break:keep-all; }
+    .mr-notice.is-info{ background:#e7f5ff; color:#1864ab; }
+    .mr-notice.is-warn{ background:#fff4e6; color:#a6420c; }
+
+    /* ── 계산 흐름 (결제 → 최종) ── */
+    .mr-flow{ margin:0; padding:0; list-style:none; }
+    .mr-flow li{ display:flex; justify-content:space-between; align-items:center; gap:.5rem; padding:.55rem .25rem; border-bottom:1px dashed #e9ecef; font-weight:700; }
+    .mr-flow li:last-child{ border-bottom:0; }
+    .mr-flow li span{ color:#495057; }
+    .mr-flow li small{ display:block; font-size:.74rem; font-weight:600; color:#868e96; }
+    .mr-flow li b{ font-size:1.02rem; white-space:nowrap; font-variant-numeric:tabular-nums; }
+    .mr-flow li.is-minus b{ color:#d63939; }
+    .mr-flow li.is-sub{ background:#f8f9fa; border-radius:10px; border-bottom:0; margin:.25rem 0; padding:.6rem .6rem; }
+    .mr-flow li.is-sub b{ color:#087f5b; }
+    .mr-flow li.is-final{ background:#ebfbee; border-radius:10px; border-bottom:0; margin-top:.25rem; padding:.7rem .6rem; }
+    .mr-flow li.is-final span{ color:#212529; font-weight:900; }
+    .mr-flow li.is-final b{ color:#2b8a3e; font-size:1.2rem; }
+    .mr-flow li.is-final.is-loss{ background:#fdecec; } .mr-flow li.is-final.is-loss b{ color:#d63939; }
+
+    /* ── 월별 막대 ── */
+    .mr-chart-wrap{ overflow-x:auto; -webkit-overflow-scrolling:touch; }
+    .mr-chart{ display:flex; align-items:stretch; gap:.4rem; min-width:100%; height:190px; padding-top:.25rem; }
+    .mr-bar{ flex:1 0 40px; display:flex; flex-direction:column; align-items:center; cursor:default; }
+    .mr-bar-val{ font-size:.7rem; font-weight:800; color:#495057; white-space:nowrap; height:1rem; }
+    .mr-bar-track{ flex:1; width:100%; display:flex; align-items:flex-end; justify-content:center; border-bottom:2px solid #dee2e6; }
+    .mr-bar-fill{ width:64%; max-width:38px; min-height:3px; border-radius:7px 7px 0 0; background:#37b24d; transition:height .3s; }
+    .mr-bar-fill.is-loss{ background:#f03e3e; }
+    .mr-bar-fill.is-zero{ background:#dee2e6; }
+    .mr-bar-label{ margin-top:.3rem; font-size:.72rem; font-weight:800; color:#868e96; white-space:nowrap; }
+
+    /* ── 목록 (PC 표 / 모바일 카드) ── */
+    .mr-table td, .mr-table th{ white-space:nowrap; vertical-align:middle; }
+    .mr-table .is-num{ text-align:right; font-variant-numeric:tabular-nums; }
+    .mr-table tfoot td{ font-weight:800; background:#f8f9fa; }
+    .is-minus-txt{ color:#d63939; }
+    .is-plus-txt{ color:#2b8a3e; font-weight:800; }
+    .mr-cards{ display:none; }
+    @media (max-width: 767.98px){
+        .mr-desktop{ display:none; }
+        .mr-cards{ display:flex; flex-direction:column; gap:.6rem; }
+    }
+    .mr-card{ border:1px solid #e9ecef; border-radius:14px; padding:.75rem .85rem; background:#fff; }
+    .mr-card-head{ display:flex; justify-content:space-between; align-items:flex-start; gap:.5rem; }
+    .mr-card-title{ font-weight:800; overflow-wrap:anywhere; }
+    .mr-card-title a{ color:inherit; }
+    .mr-card-meta{ font-size:.78rem; color:#868e96; font-weight:600; margin-top:.1rem; }
+    .mr-card-big{ font-size:1.15rem; font-weight:900; white-space:nowrap; }
+    .mr-card-grid{ display:grid; grid-template-columns:1fr 1fr; gap:.2rem .75rem; margin-top:.55rem; padding-top:.5rem; border-top:1px dashed #e9ecef; font-size:.82rem; }
+    .mr-card-grid div{ display:flex; justify-content:space-between; gap:.3rem; }
+    .mr-card-grid dt{ color:#868e96; font-weight:600; margin:0; }
+    .mr-card-grid dd{ margin:0; font-weight:700; white-space:nowrap; }
+    /* 행사 1건 내역 칩: 결제 유형 · 페이백 · 비용 항목 */
+    .mr-detail{ display:flex; flex-direction:column; gap:.3rem; font-size:.78rem; }
+    .mr-detail-row{ display:flex; flex-wrap:wrap; align-items:center; gap:.25rem .3rem; }
+    .mr-detail-k{ flex:0 0 auto; min-width:3.6rem; font-weight:800; color:#868e96; }
+    .mr-chip{ display:inline-flex; align-items:center; gap:.25rem; padding:.12rem .5rem; border-radius:999px; background:#f1f3f5; color:#495057; font-weight:700; white-space:nowrap; }
+    .mr-chip b{ font-weight:900; }
+    .mr-chip.is-N{ background:#f1f3f5; color:#495057; }
+    .mr-chip.is-E{ background:#f3f0ff; color:#6741d9; }
+    .mr-chip.is-F{ background:#e6fcf5; color:#087f5b; }
+    .mr-chip.is-T{ background:#edf2ff; color:#3b5bdb; }
+    .mr-chip.is-pb{ background:#fff0f6; color:#c2255c; }
+    .mr-chip.is-cost{ background:#fff5f5; color:#c92a2a; }
+    .mr-chip.is-none{ background:transparent; color:#adb5bd; padding-left:0; }
+    /* +/− 는 글꼴마다 기준선이 달라 글자로 두면 위아래로 치우친다 → 가로·세로 막대(::before/::after)로 그려 정중앙에 둔다 */
+    .mr-toggle{ position:relative; display:inline-block; vertical-align:middle; width:28px; height:28px; padding:0; border-radius:8px; border:1px solid #dee2e6; background:#fff; color:#495057; font-size:0; }
+    .mr-toggle::before, .mr-toggle::after{ content:''; position:absolute; left:50%; top:50%; width:12px; height:2px; margin:-1px 0 0 -6px; border-radius:2px; background:currentColor; }
+    .mr-toggle::after{ transform:rotate(90deg); transition:transform .15s; }
+    .mr-toggle[aria-expanded="true"]::after{ transform:rotate(0deg); }
+    .mr-toggle[aria-expanded="true"]{ background:#206bc4; border-color:#206bc4; color:#fff; }
+    .mr-table tr.mr-ev-tr{ cursor:pointer; }
+    .mr-table tr.mr-detail-tr{ display:none; }
+    .mr-table tr.mr-detail-tr.is-open{ display:table-row; }
+    .mr-card .mr-detail-wrap{ display:none; }
+    .mr-card.is-open .mr-detail-wrap{ display:block; }
+    .mr-card-toggle{ width:100%; margin-top:.5rem; min-height:36px; border-radius:9px; border:1px dashed #ced4da; background:#f8f9fa; color:#495057; font-size:.8rem; font-weight:800; }
+    .mr-table tr.mr-detail-tr td{ border-top:0; padding-top:0; padding-bottom:.75rem; white-space:normal; }
+    .mr-table tr.mr-ev-tr.is-open td{ border-bottom:0; background:#f8fbff; }
+    .mr-table tr.mr-detail-tr td{ background:#f8fbff; }
+    .mr-card .mr-detail{ margin-top:.55rem; padding-top:.5rem; border-top:1px dashed #e9ecef; }
+    .mr-flow-chips{ display:flex; flex-wrap:wrap; gap:.25rem; margin-top:.3rem; font-size:.76rem; }
+    .mr-gender{ font-size:.78rem; font-weight:700; color:#868e96; }
+    .mr-gender .is-m{ color:#1c5aa6; }
+    .mr-gender .is-f{ color:#c2255c; }
+    .mr-type{ display:inline-block; padding:.1rem .45rem; border-radius:999px; font-size:.7rem; font-weight:800; }
+    .mr-type.is-one{ background:#fff0f6; color:#c2255c; }
+    .mr-type.is-wine{ background:#f3f0ff; color:#6741d9; }
+    .mr-empty{ padding:1.6rem 1rem; text-align:center; color:#868e96; word-break:keep-all; border:1px dashed #dee2e6; border-radius:12px; }
+
+    /* ── 운영 지출 ── */
+    .mr-exp-form{ display:grid; grid-template-columns:150px 140px minmax(0, 1fr) 150px minmax(0, 1fr) auto; gap:.4rem; align-items:center; }
+    .mr-exp-form .form-control, .mr-exp-form .form-select, .mr-exp-form .btn{ min-height:44px; }
+    @media (max-width: 991.98px){ .mr-exp-form{ grid-template-columns:1fr 1fr; } .mr-exp-form .mr-wide{ grid-column:1 / -1; } }
+    .mr-cat{ display:flex; flex-direction:column; gap:.4rem; }
+    .mr-cat-row{ display:grid; grid-template-columns:90px minmax(0, 1fr) auto; align-items:center; gap:.5rem; font-size:.82rem; font-weight:700; }
+    .mr-cat-bar{ height:10px; border-radius:999px; background:#f1f3f5; overflow:hidden; }
+    .mr-cat-bar span{ display:block; height:100%; background:#fa5252; border-radius:999px; }
+    .mr-cat-row b{ color:#d63939; white-space:nowrap; }
+</style>
+
+<div class="row row-cards">
+    {{-- ① 조회 기간 --}}
+    <div class="col-12">
+        <div class="card">
+            <div class="card-body mr-toolbar">
+                <div class="mr-mode" role="tablist" aria-label="조회 방식">
+                    <button type="button" data-mode="month" class="is-on">월</button>
+                    <button type="button" data-mode="year">연</button>
+                    <button type="button" data-mode="range">기간</button>
+                </div>
+                <div class="mr-pick" data-for="month">
+                    <button type="button" class="btn btn-outline-secondary" data-step="-1" aria-label="이전 달"><i class="ti ti-chevron-left"></i></button>
+                    <input type="text" class="form-control" id="mrMonth" readonly aria-label="조회 월">
+                    <button type="button" class="btn btn-outline-secondary" data-step="1" aria-label="다음 달"><i class="ti ti-chevron-right"></i></button>
+                </div>
+                <div class="mr-pick d-none" data-for="year">
+                    <button type="button" class="btn btn-outline-secondary" data-step="-1" aria-label="이전 해"><i class="ti ti-chevron-left"></i></button>
+                    <select class="form-select" id="mrYear" aria-label="조회 연도"></select>
+                    <button type="button" class="btn btn-outline-secondary" data-step="1" aria-label="다음 해"><i class="ti ti-chevron-right"></i></button>
+                </div>
+                <div class="mr-pick d-none" data-for="range">
+                    <input type="text" class="form-control" id="mrRange" readonly placeholder="시작일 ~ 종료일" aria-label="조회 기간">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {{-- ② 최종 매출 + 계산 흐름 --}}
+    <div class="col-12 col-lg-5">
+        <div class="card h-100">
+            <div class="card-body">
+                <div class="mr-hero" id="mrHero">
+                    <div class="mr-hero-label"><span id="mrPeriodLabel"></span> 최종 매출</div>
+                    <div class="mr-hero-num" id="tFinal">0원</div>
+                    <div class="mr-hero-sub">
+                        <span>종료 행사 <span id="tEvents">0</span>건</span>
+                        <span>이익률 <span id="tMargin">0</span>%</span>
+                    </div>
+                </div>
+                <div class="mr-notice is-info d-none" id="mrPendingNotice"></div>
+                <div class="mr-notice is-warn d-none" id="mrMissingNotice"></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-lg-7">
+        <div class="card h-100">
+            <div class="card-header"><h3 class="card-title"><i class="ti ti-list-numbers me-1"></i> 어떻게 계산됐나요?</h3></div>
+            <div class="card-body py-2">
+                <ul class="mr-flow">
+                    <li><span>결제 합계<small>종료된 행사 신청자 결제 (노쇼 포함)</small></span><b id="fGross">0원</b></li>
+                    <li class="is-minus"><span>플랫폼 수수료</span><b id="fFee">0원</b></li>
+                    <li class="is-minus"><span>페이백<span class="mr-flow-chips" id="fPaybackChips"></span></span><b id="fPayback">0원</b></li>
+                    <li class="is-minus"><span>행사 비용<small>각 행사 매출 화면에서 입력</small><span class="mr-flow-chips" id="fCostChips"></span></span><b id="fEventCost">0원</b></li>
+                    <li class="is-sub"><span>= 행사 순이익</span><b id="fEventProfit">0원</b></li>
+                    <li class="is-minus"><span>운영 지출<small>아래 운영 지출에서 입력</small></span><b id="fExpense">0원</b></li>
+                    <li class="is-final" id="fFinalRow"><span>= 최종 매출</span><b id="fFinal">0원</b></li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    {{-- ③ 월별 (연·기간 조회일 때) --}}
+    <div class="col-12 d-none" id="mrMonthsCard">
+        <div class="card">
+            <div class="card-header"><h3 class="card-title"><i class="ti ti-chart-bar me-1"></i> 월별 최종 매출</h3></div>
+            <div class="card-body">
+                <div class="mr-chart-wrap"><div class="mr-chart" id="mrChart"></div></div>
+                <div class="table-responsive mt-3 mr-desktop">
+                    <table class="table table-sm table-hover mr-table">
+                        <thead>
+                            <tr>
+                                <th>월</th>
+                                <th class="is-num">행사</th>
+                                <th class="is-num">결제</th>
+                                <th class="is-num">수수료·페이백</th>
+                                <th class="is-num">행사 비용</th>
+                                <th class="is-num">행사 순이익</th>
+                                <th class="is-num">운영 지출</th>
+                                <th class="is-num">최종 매출</th>
+                            </tr>
+                        </thead>
+                        <tbody id="mrMonthsBody"></tbody>
+                        <tfoot id="mrMonthsFoot"></tfoot>
+                    </table>
+                </div>
+                <div class="mr-cards mt-3" id="mrMonthsCards"></div>
+            </div>
+        </div>
+    </div>
+
+    {{-- ④ 행사별 --}}
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center gap-2">
+                <h3 class="card-title mb-0"><i class="ti ti-calendar-event me-1"></i> 종료된 행사별 매출</h3>
+                <button type="button" class="btn btn-sm btn-outline-secondary" id="mrExpandAll" aria-expanded="false"><i class="ti ti-arrows-vertical me-1"></i>모두 펼치기</button>
+            </div>
+            <div class="card-body">
+                <div class="text-secondary small mb-2">행사 매출 화면과 같은 계산이에요. <b>+</b> 를 누르면 결제 유형 · 페이백 · 행사 비용 내역이 펼쳐지고, 행사명을 누르면 그 행사의 매출 화면으로 이동해요.</div>
+                <div class="table-responsive mr-desktop">
+                    <table class="table table-sm table-hover mr-table">
+                        <thead>
+                            <tr>
+                                <th style="width:40px"></th>
+                                <th>일시</th>
+                                <th>행사</th>
+                                <th class="is-num">신청</th>
+                                <th class="is-num">결제</th>
+                                <th class="is-num">수수료</th>
+                                <th class="is-num">페이백</th>
+                                <th class="is-num">행사 비용</th>
+                                <th class="is-num">순이익</th>
+                            </tr>
+                        </thead>
+                        <tbody id="mrEventsBody"></tbody>
+                    </table>
+                </div>
+                <div class="mr-cards" id="mrEventsCards"></div>
+            </div>
+        </div>
+    </div>
+
+    {{-- ⑤ 운영 지출 --}}
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header"><h3 class="card-title"><i class="ti ti-receipt me-1"></i> 운영 지출</h3></div>
+            <div class="card-body">
+                <div class="text-secondary small mb-2">광고비·구독료·소모품처럼 <b>특정 행사에 묶이지 않는 지출</b>을 적어요. 대관비처럼 행사 하나에 쓴 돈은 그 행사 매출 화면의 <b>비용</b>에 적어 주세요. (두 곳에 적으면 두 번 빠져요)</div>
+                <form class="mr-exp-form" id="mrExpForm" autocomplete="off">
+                    <input type="hidden" name="id" value="">
+                    <input type="text" class="form-control" name="spent_on" id="mrExpDate" readonly placeholder="지출일" aria-label="지출일">
+                    <select class="form-select" name="category" aria-label="분류">
+                        @foreach ($categories as $category)
+                            <option value="{{ $category }}">{{ $category }}</option>
+                        @endforeach
+                    </select>
+                    <input type="text" class="form-control mr-wide" name="name" maxlength="50" placeholder="항목명 (예: 인스타 광고)" required>
+                    <input type="text" class="form-control money-input" name="amount" inputmode="numeric" placeholder="금액 (원)" required>
+                    <input type="text" class="form-control mr-wide" name="memo" maxlength="200" placeholder="메모 (선택)">
+                    <div class="d-flex gap-1 mr-wide">
+                        <button type="submit" class="btn btn-primary flex-fill" id="mrExpSubmit"><i class="ti ti-plus me-1"></i>추가</button>
+                        <button type="button" class="btn btn-outline-secondary d-none" id="mrExpCancel">취소</button>
+                    </div>
+                </form>
+
+                <div class="mr-cat mt-3" id="mrCategory"></div>
+
+                <div class="table-responsive mt-3 mr-desktop">
+                    <table class="table table-sm table-hover mr-table">
+                        <thead>
+                            <tr>
+                                <th>지출일</th>
+                                <th>분류</th>
+                                <th>항목</th>
+                                <th class="is-num">금액</th>
+                                <th>메모</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody id="mrExpBody"></tbody>
+                    </table>
+                </div>
+                <div class="mr-cards mt-3" id="mrExpCards"></div>
+            </div>
+        </div>
+    </div>
+
+    {{-- ⚠️ 위험 구역 [운영 전용]: 운영 → 개발 DB 덮어쓰기 (행사 목록과 같은 파셜) --}}
+    @include('admin.rotation._syncDevPanel', ['canSyncToDev' => $canSyncToDev])
+</div>
+
+<script>
+    $(document).ready(function(){
+        var DATA_URL       = @json(route('admin.finance.monthlyRevenue.data'));
+        var EXP_STORE_URL  = @json(route('admin.finance.monthlyRevenue.expenses.store'));
+        var EXP_UPDATE_TPL = @json(route('admin.finance.monthlyRevenue.expenses.update', '__ID__'));
+        var EXP_DELETE_TPL = @json(route('admin.finance.monthlyRevenue.expenses.delete', '__ID__'));
+        var MAX_MONTHS     = {{ $maxMonths }};
+
+        var state = { mode: 'month', month: null, range: null, expenses: [] };
+
+        function esc(v){ return $('<div>').text(v == null ? '' : v).html(); }
+        function won(n){ return (Number(n) || 0).toLocaleString('ko-KR') + '원'; }
+        function minus(n){ return Number(n) > 0 ? '-' + won(n) : won(0); }
+        function signed(n){ return (n < 0 ? '-' : '') + won(Math.abs(n || 0)); }
+        function short(n){ var a = Math.abs(n || 0); var v = a >= 10000 ? Math.round(a / 10000).toLocaleString('ko-KR') + '만' : a.toLocaleString('ko-KR'); return (n < 0 ? '-' : '') + v; }
+        function digits(v){ var d = String(v == null ? '' : v).replace(/[^\d]/g, ''); return d === '' ? null : parseInt(d, 10); }
+        function ajaxError(xhr){ alert(xhr?.responseJSON?.error?.message ?? xhr?.responseJSON?.msg ?? '오류가 발생했습니다.'); }
+        function pad(n){ return String(n).padStart(2, '0'); }
+        function ymd(d){ return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+        function ym(d){ return d.getFullYear() + '-' + pad(d.getMonth() + 1); }
+        // 행사 1건 내역: 결제 유형(얼리버드 할인율 포함) · 페이백(비율별 인원·금액) · 비용 항목
+        function payTypeChips(list){
+            return list.map(function(p){
+                var extra = '';
+                if (p.code === 'E' && p.rates && p.rates.length) {
+                    extra = ' (' + p.rates.map(function(r){ return esc(r.platform) + ' -' + r.rate + '%'; }).join(', ') + ')';
+                }
+                return '<span class="mr-chip is-' + p.code + '">' + esc(p.label) + ' <b>' + p.people + '명</b>' + extra + '</span>';
+            }).join('');
+        }
+        function paybackChips(list){
+            if (!list.length) { return '<span class="mr-chip is-none">없음</span>'; }
+            return list.map(function(p){
+                return '<span class="mr-chip is-pb"><span class="mr-chip is-' + esc(p.pay_type) + '" style="padding:0 .4rem">' + esc(p.pay_label) + '</span>'
+                    + p.rate + '% <b>' + p.people + '명</b> ' + minus(p.amount)
+                    + (p.done < p.people ? ' · 미입금 ' + (p.people - p.done) + '명' : '') + '</span>';
+            }).join('');
+        }
+        function costChips(list){
+            if (!list.length) { return '<span class="mr-chip is-none">입력 안 함</span>'; }
+            return list.map(function(c){ return '<span class="mr-chip is-cost">' + esc(c.name) + ' ' + won(c.amount) + '</span>'; }).join('');
+        }
+        function detailHtml(e){
+            return '<div class="mr-detail">'
+                + '<div class="mr-detail-row"><span class="mr-detail-k">결제 유형</span>' + payTypeChips(e.pay_types) + '</div>'
+                + '<div class="mr-detail-row"><span class="mr-detail-k">페이백</span>' + paybackChips(e.paybacks) + '</div>'
+                + '<div class="mr-detail-row"><span class="mr-detail-k">행사 비용</span>' + costChips(e.costs) + '</div>'
+                + '</div>';
+        }
+        function peopleText(e){ return e.people + '명 <span class="mr-gender"><span class="is-m">남 ' + e.male + '</span> · <span class="is-f">여 ' + e.female + '</span></span>'; }
+        function typeBadge(e){ return '<span class="mr-type ' + (e.type === 'one' ? 'is-one' : 'is-wine') + '">' + esc(e.type_label) + '</span>'; }
+
+        $(document).on('input', '.money-input', function(){
+            var n = digits(this.value);
+            this.value = n === null ? '' : n.toLocaleString('ko-KR');
+        });
+
+        /* ===== 조회 기간 (flatpickr) ===== */
+        var now = new Date();
+        var locale = (flatpickr.l10ns && flatpickr.l10ns.ko) ? flatpickr.l10ns.ko : 'default';
+
+        state.month = new Date(now.getFullYear(), now.getMonth(), 1);
+        var monthPicker = flatpickr('#mrMonth', {
+            locale: locale,
+            disableMobile: true,
+            defaultDate: state.month,
+            plugins: [new monthSelectPlugin({ shorthand: false, dateFormat: 'Y-m', altFormat: 'Y년 n월', theme: 'light' })],
+            altInput: true,
+            altInputClass: 'form-control',
+            onChange: function(sel){ if (sel[0]) { state.month = sel[0]; load(); } },
+        });
+
+        state.range = [new Date(now.getFullYear(), 0, 1), now];
+        var rangePicker = flatpickr('#mrRange', {
+            locale: locale,
+            disableMobile: true,
+            mode: 'range',
+            dateFormat: 'Y-m-d',
+            altInput: true,
+            altFormat: 'Y.m.d',
+            altInputClass: 'form-control',
+            defaultDate: state.range,
+            onClose: function(sel){
+                if (sel.length !== 2) { return; }
+                var months = (sel[1].getFullYear() - sel[0].getFullYear()) * 12 + sel[1].getMonth() - sel[0].getMonth() + 1;
+                if (months > MAX_MONTHS) { alert('기간은 최대 ' + MAX_MONTHS + '개월까지 조회할 수 있어요.'); rangePicker.setDate(state.range, false); return; }
+                state.range = sel;
+                load();
+            },
+        });
+
+        for (var y = now.getFullYear() + 1; y >= 2024; y--) { $('#mrYear').append('<option value="' + y + '">' + y + '년</option>'); }
+        $('#mrYear').val(String(now.getFullYear())).on('change', load);
+
+        $('.mr-mode button').on('click', function(){
+            state.mode = $(this).data('mode');
+            $('.mr-mode button').removeClass('is-on');
+            $(this).addClass('is-on');
+            $('.mr-pick').addClass('d-none');
+            $('.mr-pick[data-for="' + state.mode + '"]').removeClass('d-none');
+            load();
+        });
+        $('[data-for="month"] [data-step]').on('click', function(){
+            var d = new Date(state.month.getFullYear(), state.month.getMonth() + Number($(this).data('step')), 1);
+            monthPicker.setDate(d, true);
+        });
+        $('[data-for="year"] [data-step]').on('click', function(){
+            var next = String(Number($('#mrYear').val()) + Number($(this).data('step')));
+            if ($('#mrYear option[value="' + next + '"]').length) { $('#mrYear').val(next).trigger('change'); }
+        });
+
+        function params(){
+            if (state.mode === 'year') { return { mode: 'year', year: $('#mrYear').val() }; }
+            if (state.mode === 'range') { return { mode: 'range', from: ymd(state.range[0]), to: ymd(state.range[1]) }; }
+            return { mode: 'month', month: ym(state.month) };
+        }
+
+        /* ===== 불러오기 ===== */
+        function load(){
+            $.getJSON(DATA_URL, params()).done(function(res){
+                $('#mrPeriodLabel').text(res.period.label);
+                renderSummary(res.totals, res.pending_events);
+                $('#fPaybackChips').html((res.payback_rates || []).length ? paybackChips(res.payback_rates) : '');
+                $('#fCostChips').html((res.cost_items || []).length ? costChips(res.cost_items) : '');
+                renderMonths(res.months, res.totals);
+                renderEvents(res.events);
+                $('#mrExpandAll').attr('aria-expanded', 'false').html('<i class="ti ti-arrows-vertical me-1"></i>모두 펼치기');
+                state.expenses = res.expenses || [];
+                renderExpenses(res.by_category || []);
+            }).fail(ajaxError);
+        }
+
+        function renderSummary(t, pending){
+            var loss = t.final < 0;
+            $('#mrHero').toggleClass('is-loss', loss);
+            $('#tFinal').text(signed(t.final));
+            $('#tEvents').text(t.events);
+            $('#tMargin').text(t.gross > 0 ? Math.round(t.final * 1000 / t.gross) / 10 : 0);
+
+            $('#fGross').text(won(t.gross));
+            $('#fFee').text(minus(t.platform_fee));
+            $('#fPayback').text(minus(t.payback));
+            $('#fEventCost').text(minus(t.event_cost));
+            $('#fEventProfit').text(signed(t.event_profit));
+            $('#fExpense').text(minus(t.expense));
+            $('#fFinal').text(signed(t.final));
+            $('#fFinalRow').toggleClass('is-loss', loss);
+
+            $('#mrPendingNotice').toggleClass('d-none', !pending)
+                .html('<i class="ti ti-info-circle me-1"></i>아직 종료되지 않은 행사 <b>' + pending + '건</b>은 빠져 있어요. 행사를 종료하면 여기에 더해져요.');
+            $('#mrMissingNotice').toggleClass('d-none', !t.missing)
+                .html('<i class="ti ti-alert-triangle me-1"></i>참가비나 이체 금액이 비어 0원으로 계산한 신청자가 <b>' + t.missing + '명</b> 있어요. 아래 ⚠️ 행사에서 확인해 주세요.');
+        }
+
+        function renderMonths(months, t){
+            $('#mrMonthsCard').toggleClass('d-none', state.mode === 'month');
+            if (state.mode === 'month') { return; }
+
+            var max = 1;
+            months.forEach(function(m){ max = Math.max(max, Math.abs(m.final)); });
+            $('#mrChart').html(months.map(function(m){
+                var h   = m.final ? Math.max(3, Math.round(Math.abs(m.final) / max * 100)) : 0;
+                var cls = m.final < 0 ? 'is-loss' : (m.final === 0 ? 'is-zero' : '');
+                return '<div class="mr-bar" title="' + esc(m.label) + ' 최종 매출 ' + signed(m.final) + '">'
+                    + '<div class="mr-bar-val">' + (m.final ? short(m.final) : '') + '</div>'
+                    + '<div class="mr-bar-track"><div class="mr-bar-fill ' + cls + '" style="height:' + h + '%"></div></div>'
+                    + '<div class="mr-bar-label">' + Number(m.month.slice(5)) + '월</div>'
+                    + '</div>';
+            }).join(''));
+
+            function row(m){
+                return '<tr>'
+                    + '<td>' + esc(m.label) + '</td>'
+                    + '<td class="is-num">' + m.events + '건</td>'
+                    + '<td class="is-num">' + won(m.gross) + '</td>'
+                    + '<td class="is-num is-minus-txt">' + minus(m.platform_fee + m.payback) + '</td>'
+                    + '<td class="is-num is-minus-txt">' + minus(m.event_cost) + '</td>'
+                    + '<td class="is-num">' + signed(m.event_profit) + '</td>'
+                    + '<td class="is-num is-minus-txt">' + minus(m.expense) + '</td>'
+                    + '<td class="is-num ' + (m.final < 0 ? 'is-minus-txt' : 'is-plus-txt') + '">' + signed(m.final) + '</td>'
+                    + '</tr>';
+            }
+            $('#mrMonthsBody').html(months.map(row).join(''));
+            $('#mrMonthsFoot').html(row(t));
+
+            $('#mrMonthsCards').html(months.map(function(m){
+                return '<div class="mr-card">'
+                    + '<div class="mr-card-head"><div><div class="mr-card-title">' + esc(m.label) + '</div><div class="mr-card-meta">종료 행사 ' + m.events + '건</div></div>'
+                    + '<div class="mr-card-big ' + (m.final < 0 ? 'is-minus-txt' : 'is-plus-txt') + '">' + signed(m.final) + '</div></div>'
+                    + '<dl class="mr-card-grid">'
+                    +   '<div><dt>행사 순이익</dt><dd>' + signed(m.event_profit) + '</dd></div>'
+                    +   '<div><dt>운영 지출</dt><dd class="is-minus-txt">' + minus(m.expense) + '</dd></div>'
+                    + '</dl></div>';
+            }).join(''));
+        }
+
+        function renderEvents(events){
+            if (!events.length) {
+                var empty = '<div class="mr-empty">이 기간에 종료된 행사가 없어요.</div>';
+                $('#mrEventsBody').html('<tr><td colspan="9">' + empty + '</td></tr>');
+                $('#mrEventsCards').html(empty);
+                return;
+            }
+            $('#mrEventsBody').html(events.map(function(e){
+                return '<tr class="mr-ev-tr" data-ev="' + e.id + '">'
+                    + '<td><button type="button" class="mr-toggle" aria-expanded="false" aria-label="내역 펼치기"></button></td>'
+                    + '<td>' + esc(e.date) + '</td>'
+                    + '<td><a href="' + esc(e.revenue_url) + '">' + (e.missing ? '⚠️ ' : '') + esc(e.title) + '</a> ' + typeBadge(e) + '</td>'
+                    + '<td class="is-num">' + peopleText(e) + '</td>'
+                    + '<td class="is-num">' + won(e.gross) + '</td>'
+                    + '<td class="is-num is-minus-txt">' + minus(e.platform_fee) + '</td>'
+                    + '<td class="is-num is-minus-txt">' + minus(e.payback) + '</td>'
+                    + '<td class="is-num is-minus-txt">' + minus(e.event_cost) + '</td>'
+                    + '<td class="is-num ' + (e.event_profit < 0 ? 'is-minus-txt' : 'is-plus-txt') + '">' + signed(e.event_profit) + '</td>'
+                    + '</tr>'
+                    + '<tr class="mr-detail-tr" data-ev-detail="' + e.id + '"><td></td><td colspan="8">' + detailHtml(e) + '</td></tr>';
+            }).join(''));
+            $('#mrEventsCards').html(events.map(function(e){
+                return '<div class="mr-card">'
+                    + '<div class="mr-card-head"><div>'
+                    +   '<div class="mr-card-title"><a href="' + esc(e.revenue_url) + '">' + (e.missing ? '⚠️ ' : '') + esc(e.title) + '</a></div>'
+                    +   '<div class="mr-card-meta">' + esc(e.date) + ' · ' + peopleText(e) + ' ' + typeBadge(e) + '</div>'
+                    + '</div><div class="mr-card-big ' + (e.event_profit < 0 ? 'is-minus-txt' : 'is-plus-txt') + '">' + signed(e.event_profit) + '</div></div>'
+                    + '<dl class="mr-card-grid">'
+                    +   '<div><dt>결제</dt><dd>' + won(e.gross) + '</dd></div>'
+                    +   '<div><dt>수수료</dt><dd class="is-minus-txt">' + minus(e.platform_fee) + '</dd></div>'
+                    +   '<div><dt>페이백</dt><dd class="is-minus-txt">' + minus(e.payback) + '</dd></div>'
+                    +   '<div><dt>행사 비용</dt><dd class="is-minus-txt">' + minus(e.event_cost) + '</dd></div>'
+                    + '</dl>'
+                    + '<button type="button" class="mr-card-toggle" aria-expanded="false">+ 결제 유형 · 페이백 · 비용 내역</button>'
+                    + '<div class="mr-detail-wrap">' + detailHtml(e) + '</div>'
+                    + '</div>';
+            }).join(''));
+        }
+
+        function renderExpenses(byCategory){
+            var max = 1;
+            byCategory.forEach(function(c){ max = Math.max(max, c.amount); });
+            $('#mrCategory').html(byCategory.map(function(c){
+                return '<div class="mr-cat-row"><span>' + esc(c.category) + '</span>'
+                    + '<div class="mr-cat-bar"><span style="width:' + Math.round(c.amount / max * 100) + '%"></span></div>'
+                    + '<b>' + minus(c.amount) + '</b></div>';
+            }).join(''));
+
+            if (!state.expenses.length) {
+                var empty = '<div class="mr-empty">이 기간에 적은 운영 지출이 없어요.</div>';
+                $('#mrExpBody').html('<tr><td colspan="6">' + empty + '</td></tr>');
+                $('#mrExpCards').html(empty);
+                return;
+            }
+            function actions(e){
+                return '<button type="button" class="btn btn-sm btn-outline-secondary mr-exp-edit" data-id="' + e.id + '" aria-label="수정"><i class="ti ti-pencil"></i></button> '
+                    + '<button type="button" class="btn btn-sm btn-outline-danger mr-exp-del" data-id="' + e.id + '" aria-label="삭제"><i class="ti ti-trash"></i></button>';
+            }
+            $('#mrExpBody').html(state.expenses.map(function(e){
+                return '<tr>'
+                    + '<td>' + esc(e.spent_on) + '</td>'
+                    + '<td><span class="badge bg-secondary-lt">' + esc(e.category) + '</span></td>'
+                    + '<td>' + esc(e.name) + '</td>'
+                    + '<td class="is-num is-minus-txt">' + minus(e.amount) + '</td>'
+                    + '<td class="text-secondary">' + esc(e.memo) + '</td>'
+                    + '<td class="text-end">' + actions(e) + '</td>'
+                    + '</tr>';
+            }).join(''));
+            $('#mrExpCards').html(state.expenses.map(function(e){
+                return '<div class="mr-card">'
+                    + '<div class="mr-card-head"><div>'
+                    +   '<div class="mr-card-title">' + esc(e.name) + '</div>'
+                    +   '<div class="mr-card-meta">' + esc(e.spent_on) + ' · <span class="badge bg-secondary-lt">' + esc(e.category) + '</span></div>'
+                    +   (e.memo ? '<div class="mr-card-meta">' + esc(e.memo) + '</div>' : '')
+                    + '</div><div class="text-end"><div class="mr-card-big is-minus-txt">' + minus(e.amount) + '</div><div class="mt-1">' + actions(e) + '</div></div></div>'
+                    + '</div>';
+            }).join(''));
+        }
+
+        /* ===== 행사별 내역 펼치기 ===== */
+        function setRow($tr, open){
+            $tr.toggleClass('is-open', open);
+            $tr.find('.mr-toggle').attr('aria-expanded', open ? 'true' : 'false').attr('aria-label', open ? '내역 접기' : '내역 펼치기');
+            $('#mrEventsBody [data-ev-detail="' + $tr.data('ev') + '"]').toggleClass('is-open', open);
+        }
+        function setCard($card, open){
+            $card.toggleClass('is-open', open);
+            $card.find('.mr-card-toggle').attr('aria-expanded', open ? 'true' : 'false')
+                .text((open ? '− ' : '+ ') + '결제 유형 · 페이백 · 비용 내역');
+        }
+        // 행 아무 곳이나 눌러도 펼친다. (행사명 링크는 그대로 이동)
+        $(document).on('click', '#mrEventsBody tr.mr-ev-tr', function(e){
+            if ($(e.target).closest('a').length) { return; }
+            setRow($(this), !$(this).hasClass('is-open'));
+        });
+        $(document).on('click', '#mrEventsCards .mr-card-toggle', function(){
+            var $card = $(this).closest('.mr-card');
+            setCard($card, !$card.hasClass('is-open'));
+        });
+        $('#mrExpandAll').on('click', function(){
+            var open = $(this).attr('aria-expanded') !== 'true';
+            $(this).attr('aria-expanded', open ? 'true' : 'false')
+                .html('<i class="ti ti-arrows-vertical me-1"></i>' + (open ? '모두 접기' : '모두 펼치기'));
+            $('#mrEventsBody tr.mr-ev-tr').each(function(){ setRow($(this), open); });
+            $('#mrEventsCards .mr-card').each(function(){ setCard($(this), open); });
+        });
+
+        /* ===== 운영 지출 추가 · 수정 · 삭제 ===== */
+        var $form      = $('#mrExpForm');
+        var datePicker = flatpickr('#mrExpDate', {
+            locale: locale,
+            disableMobile: true,
+            dateFormat: 'Y-m-d',
+            altInput: true,
+            altFormat: 'Y.m.d (D)',
+            altInputClass: 'form-control',
+            defaultDate: now,
+        });
+
+        function resetForm(){
+            $form[0].reset();
+            $form.find('[name=id]').val('');
+            datePicker.setDate(now, false);
+            $('#mrExpSubmit').html('<i class="ti ti-plus me-1"></i>추가');
+            $('#mrExpCancel').addClass('d-none');
+        }
+
+        $form.on('submit', function(e){
+            e.preventDefault();
+            var id   = $form.find('[name=id]').val();
+            var data = {
+                spent_on: $form.find('[name=spent_on]').val(),
+                category: $form.find('[name=category]').val(),
+                name:     $form.find('[name=name]').val(),
+                amount:   $form.find('[name=amount]').val(),
+                memo:     $form.find('[name=memo]').val(),
+            };
+            $.ajax({
+                url:     id ? EXP_UPDATE_TPL.replace('__ID__', id) : EXP_STORE_URL,
+                type:    id ? 'PUT' : 'POST',
+                data:    data,
+                success: function(){ resetForm(); load(); },
+                error:   ajaxError,
+            });
+        });
+
+        $('#mrExpCancel').on('click', resetForm);
+
+        $(document).on('click', '.mr-exp-edit', function(){
+            var id = Number($(this).data('id'));
+            var e  = state.expenses.find(function(x){ return x.id === id; });
+            if (!e) { return; }
+            $form.find('[name=id]').val(e.id);
+            datePicker.setDate(e.spent_on, false);
+            $form.find('[name=category]').val(e.category);
+            $form.find('[name=name]').val(e.name);
+            $form.find('[name=amount]').val(Number(e.amount).toLocaleString('ko-KR'));
+            $form.find('[name=memo]').val(e.memo || '');
+            $('#mrExpSubmit').html('<i class="ti ti-check me-1"></i>수정');
+            $('#mrExpCancel').removeClass('d-none');
+            $form[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
+        });
+
+        $(document).on('click', '.mr-exp-del', function(){
+            if (!confirm('이 지출을 삭제할까요?')) { return; }
+            $.ajax({
+                url:     EXP_DELETE_TPL.replace('__ID__', $(this).data('id')),
+                type:    'DELETE',
+                success: function(){ load(); },
+                error:   ajaxError,
+            });
+        });
+
+        load();
+    });
+</script>
+@endsection

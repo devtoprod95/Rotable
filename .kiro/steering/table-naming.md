@@ -41,6 +41,7 @@ class Vote extends Model
 |---|---|---|
 | 행사(소개팅 회차) 및 그 하위 데이터 | `event_` | `event_rounds`, `event_votes`, `event_page_details`, `event_paybacks`, `event_costs` |
 | 로테이션(좌석 배치) | `rotation_` | `rotation_tables`, `rotation_seats` |
+| 운영 재무(행사에 묶이지 않는 지출) | `finance_` | `finance_expenses` |
 
 - 회원 간 **투표**는 행사(event)에 종속되므로 테이블명은 **`event_votes`**.
 - 상세페이지(홍보용) 제작 결과는 행사 도메인이므로 **`event_page_details`** (유형별 1행).

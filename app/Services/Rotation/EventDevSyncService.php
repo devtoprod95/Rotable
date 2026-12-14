@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Schema;
  *
  * - 운영(production) 환경에서만 동작한다. (그 밖의 환경에서는 isAvailable() 가 false)
  * - 개발 DB 접속 정보는 .env 의 DEV_DB_* 로 받고, config/database.php 의 `dev_sync` 연결을 쓴다.
- * - 개발 DB 의 TABLES 에 적힌 테이블 행(행사 관련 + 방문 통계)을 전부 지운 뒤, 운영 DB 의 같은 테이블 행을 ID 그대로 넣는다.
+ * - 개발 DB 의 TABLES 에 적힌 테이블 행(행사 관련 + 운영 지출 + 방문 통계)을 전부 지운 뒤, 운영 DB 의 같은 테이블 행을 ID 그대로 넣는다.
  *   (관리자 계정·권한·QR·상세페이지, 방문자 원본 로그(visitor_logs: IP/UA) 등은 건드리지 않는다.)
  * - 개발 DB 에서 하나의 트랜잭션으로 처리하므로 중간에 실패하면 전부 롤백된다.
  * - 운영 DB 는 읽기만 한다.
@@ -37,10 +37,14 @@ class EventDevSyncService
         'event_rosters',
         'rotation_seats',
         'event_votes',
+        // 1:1 애프터 선택. member_id · target_id 가 members 를 참조하므로 members 뒤에 둔다.
+        'event_afters',
         'messages',
         'admin_requests',
         'event_paybacks',
         'event_costs',
+        // 운영 지출 (손익 현황). 행사와 FK 가 없어 순서는 상관없다.
+        'finance_expenses',
         // 방문 통계 (행사 목록의 방문 통계 · 사이트 통계). 서로 FK 가 없어 순서는 상관없다.
         'event_visit_snapshots',
         'site_statistics',

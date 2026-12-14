@@ -47,8 +47,20 @@ Route::middleware('role')->group(function () {
         Route::get('/manual/summary', [GuideController::class, 'manualSummary'])->name('manual.summary');
 
         // 로테이션 소개팅 관리 (행사 목록 / 당일 운영[체크인·로테이션 진행] / 홍보 / 안내 / 분석·도구)
-        // 정산 — 손익 현황 (종료된 행사 순이익 합계 - 운영 지출 = 최종 순이익, 월 · 연 · 기간)
+        // 정산 — 행사별 매출 · 손익 현황 (종료된 행사 순이익 합계 - 운영 지출 = 최종 순이익, 월 · 연 · 기간)
         Route::prefix('finance')->name('finance.')->group(function () {
+            // 사이드바 "행사별 매출" 진입점 — 지금 운영할 행사의 매출 화면으로 이동한다.
+            Route::get('/revenue', [RevenueController::class, 'revenueCurrent'])->name('revenue.current');
+
+            // 행사별 매출 — 결제 합계 · 수수료 · 페이백 · 비용 · 순이익 (+ 결제 유형 · 페이백 비율 변경)
+            Route::prefix('event')->name('event.')->group(function () {
+                Route::get('/{id}/revenue', [RevenueController::class, 'revenueIndex'])->whereNumber('id')->name('revenue');
+                Route::get('/{id}/revenue/data', [RevenueController::class, 'revenueData'])->whereNumber('id')->name('revenue.data');
+                Route::put('/{id}/costs', [RevenueController::class, 'costSave'])->whereNumber('id')->name('costs.save');
+                Route::patch('/{id}/rosters/{rosterId}/pay-type', [RevenueController::class, 'rosterPayType'])->whereNumber('id')->whereNumber('rosterId')->name('rosters.payType');
+                Route::patch('/{id}/rosters/{rosterId}/payback-rate', [RevenueController::class, 'rosterPaybackRate'])->whereNumber('id')->whereNumber('rosterId')->name('rosters.paybackRate');
+            });
+
             Route::prefix('monthly-revenue')->name('monthlyRevenue.')->group(function () {
                 Route::get('/', [MonthlyRevenueController::class, 'monthlyIndex'])->name('index');
                 Route::get('/data', [MonthlyRevenueController::class, 'monthlyData'])->name('data');
@@ -63,8 +75,6 @@ Route::middleware('role')->group(function () {
             Route::get('/checkin', [RosterController::class, 'checkinCurrent'])->name('checkin.current');
             // 사이드바 "페이백 관리" 진입점 — 지금 운영할 행사의 페이백 화면으로 이동한다.
             Route::get('/payback', [PaybackController::class, 'paybackCurrent'])->name('payback.current');
-            // 사이드바 "매출" 진입점 — 지금 운영할 행사의 매출 화면으로 이동한다.
-            Route::get('/revenue', [RevenueController::class, 'revenueCurrent'])->name('revenue.current');
 
             Route::prefix('event')->name('event.')->group(function () {
                 Route::get('/', [EventController::class, 'eventIndex'])->name('index');
@@ -113,11 +123,6 @@ Route::middleware('role')->group(function () {
                 Route::patch('/{id}/paybacks/{paybackId}/transfer', [PaybackController::class, 'paybackTransfer'])->whereNumber('id')->whereNumber('paybackId')->name('paybacks.transfer');
                 Route::delete('/{id}/paybacks/{paybackId}', [PaybackController::class, 'paybackDelete'])->whereNumber('id')->whereNumber('paybackId')->name('paybacks.delete');
                 // 매출 — 결제 합계(노쇼 포함, 무료 제외) · 플랫폼 수수료 · 페이백 · 비용 · 순이익
-                Route::get('/{id}/revenue', [RevenueController::class, 'revenueIndex'])->whereNumber('id')->name('revenue');
-                Route::get('/{id}/revenue/data', [RevenueController::class, 'revenueData'])->whereNumber('id')->name('revenue.data');
-                Route::put('/{id}/costs', [RevenueController::class, 'costSave'])->whereNumber('id')->name('costs.save');
-                Route::patch('/{id}/rosters/{rosterId}/pay-type', [RevenueController::class, 'rosterPayType'])->whereNumber('id')->whereNumber('rosterId')->name('rosters.payType');
-                Route::patch('/{id}/rosters/{rosterId}/payback-rate', [RevenueController::class, 'rosterPaybackRate'])->whereNumber('id')->whereNumber('rosterId')->name('rosters.paybackRate');
                 // 참여자 정보 수정 (번호표·성별·테이블은 체크인에서만)
                 // 음료 전달 완료 체크/해제 (1:1)
                 Route::patch('/{id}/members/{memberId}/drink-served', [EventController::class, 'eventMemberDrinkServed'])->whereNumber('id')->whereNumber('memberId')->name('members.drinkServed');

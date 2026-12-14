@@ -28,7 +28,7 @@
             'info'    => route('admin.rotation.event.detail', ['id' => $id]),
             'checkin' => route('admin.rotation.event.checkin', ['id' => $id]),
             'payback' => route('admin.rotation.event.payback', ['id' => $id]),
-            'revenue' => route('admin.rotation.event.revenue', ['id' => $id]),
+            'revenue' => route('admin.finance.event.revenue', ['id' => $id]),
             default   => route('admin.rotation.seating.index', ['eventId' => $id]),
         };
     };

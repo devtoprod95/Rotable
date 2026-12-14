@@ -41,7 +41,7 @@ class RevenueController extends RotationBaseController
             return redirect()->route('admin.rotation.event.create');
         }
 
-        return redirect()->route('admin.rotation.event.revenue', ['id' => $eventId]);
+        return redirect()->route('admin.finance.event.revenue', ['id' => $eventId]);
     }
 
     /**

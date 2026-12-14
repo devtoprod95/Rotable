@@ -137,16 +137,42 @@
     .mr-empty{ padding:1.6rem 1rem; text-align:center; color:#868e96; word-break:keep-all; border:1px dashed #dee2e6; border-radius:12px; }
 
     /* ── 운영 지출 ── */
-    .mr-exp-form{ display:grid; grid-template-columns:120px 150px 140px minmax(0, 1fr) 150px minmax(0, 1fr) auto; gap:.4rem; align-items:center; }
-    /* 지출(-) / 수입(+) 토글 */
+    .mr-exp-form{ display:grid; gap:.5rem .5rem; align-items:end;
+        grid-template-columns:170px 150px 140px minmax(0, 1fr) 160px minmax(0, 1fr) 120px;
+        grid-template-areas:"sign date cat name amount memo btn"; }
+    .mr-f{ display:flex; flex-direction:column; gap:.2rem; min-width:0; margin:0; }
+    .mr-f-label{ font-size:.75rem; font-weight:800; color:#495057; }
+    .mr-f-label small{ font-weight:600; color:#adb5bd; }
+    .mr-f-sign{ grid-area:sign; } .mr-f-date{ grid-area:date; } .mr-f-cat{ grid-area:cat; } .mr-f-name{ grid-area:name; }
+    .mr-f-amount{ grid-area:amount; } .mr-f-memo{ grid-area:memo; } .mr-f-btn{ grid-area:btn; }
+    .mr-exp-form .form-control, .mr-exp-form .form-select, .mr-exp-form .btn, .mr-exp-form .input-group-text{ min-height:44px; }
+    /* 태블릿: 2열 */
+    @media (max-width: 1199.98px){
+        .mr-exp-form{ grid-template-columns:minmax(0, 1fr) minmax(0, 1fr);
+            grid-template-areas:"sign date" "cat amount" "name name" "memo memo" "btn btn"; }
+        .mr-f-btn .mr-f-label{ display:none; }
+    }
+    /* 모바일: 구분(−/+)만 한 줄 전체, 나머지도 한 줄씩. 금액은 크게 */
+    @media (max-width: 575.98px){
+        .mr-exp-form{ grid-template-columns:minmax(0, 1fr) minmax(0, 1fr);
+            grid-template-areas:"sign sign" "date cat" "name name" "amount amount" "memo memo" "btn btn"; gap:.6rem .5rem; }
+        .mr-exp-form .form-control, .mr-exp-form .form-select, .mr-exp-form .btn, .mr-exp-form .input-group-text{ min-height:48px; font-size:16px; }
+        .mr-f-amount .form-control{ font-size:1.15rem; font-weight:800; }
+        .mr-f-btn .btn{ font-size:1rem; font-weight:800; }
+    }
     .mr-sign{ display:grid; grid-template-columns:1fr 1fr; gap:.2rem; padding:.2rem; border-radius:10px; background:#f1f3f5; min-height:44px; }
     .mr-sign input{ position:absolute; opacity:0; pointer-events:none; }
-    .mr-sign label{ display:flex; align-items:center; justify-content:center; margin:0; border-radius:8px; font-size:1.1rem; font-weight:900; color:#868e96; cursor:pointer; }
+    .mr-sign label{ display:flex; align-items:center; justify-content:center; margin:0; border-radius:8px; font-size:.95rem; font-weight:900; color:#868e96; cursor:pointer; white-space:nowrap; }
     .mr-sign input:checked + label.is-out{ background:#fa5252; color:#fff; }
     .mr-sign input:checked + label.is-in{ background:#40c057; color:#fff; }
     .mr-sign input:focus-visible + label{ outline:3px solid #74c0fc; }
     .mr-exp-form .form-control, .mr-exp-form .form-select, .mr-exp-form .btn{ min-height:44px; }
-    @media (max-width: 991.98px){ .mr-exp-form{ grid-template-columns:1fr 1fr; } .mr-exp-form .mr-wide{ grid-column:1 / -1; } }
+    .mr-exp-card{ border-left:4px solid #fa5252; }
+    .mr-exp-card.is-in{ border-left-color:#40c057; }
+    .mr-exp-card-top{ display:flex; justify-content:space-between; align-items:flex-start; gap:.5rem; }
+    .mr-exp-card-memo{ margin-top:.3rem; padding:.4rem .55rem; border-radius:8px; background:#f8f9fa; font-size:.8rem; color:#495057; overflow-wrap:anywhere; }
+    .mr-exp-card-actions{ display:grid; grid-template-columns:1fr 1fr; gap:.4rem; margin-top:.6rem; }
+    .mr-exp-card-actions .btn{ min-height:44px; font-weight:700; }
     .mr-cat{ display:flex; flex-direction:column; gap:.4rem; }
     .mr-cat-row{ display:grid; grid-template-columns:90px minmax(0, 1fr) auto; align-items:center; gap:.5rem; font-size:.82rem; font-weight:700; }
     .mr-cat-bar{ height:10px; border-radius:999px; background:#f1f3f5; overflow:hidden; }
@@ -154,6 +180,51 @@
     .mr-cat-row b{ color:#d63939; white-space:nowrap; }
     .mr-cat-row.is-in b{ color:#2b8a3e; }
     .mr-cat-row.is-in .mr-cat-bar span{ background:#40c057; }
+
+    /* ══════════ 모바일 (576px 미만) ══════════
+       - 눌러야 하는 버튼은 최소 44px 높이 (손가락 터치 영역)
+       - 금액이 잘리지 않게 가로 3칸 → 세로 줄(항목 왼쪽 · 금액 오른쪽)
+       - 카드 머리의 버튼은 제목 아래 한 줄 전체 */
+    @media (max-width: 575.98px){
+        /* 조회 방식 · 기간 */
+        .mr-mode button{ min-height:44px; }
+        .mr-pick .btn{ min-height:44px; min-width:44px; }
+        .mr-pick input, .mr-pick select{ min-height:44px; }
+
+        /* 최종 순이익 히어로 */
+        .mr-hero{ padding:1rem; }
+        .mr-roi{ grid-template-columns:minmax(0, 1fr); gap:0; padding:.35rem .75rem; }
+        .mr-roi-step{ display:flex; justify-content:space-between; align-items:center; gap:.5rem; padding:.45rem 0; }
+        .mr-roi-step + .mr-roi-step{ border-top:1px dashed rgba(255,255,255,.35); }
+        .mr-roi-step:not(:last-child)::after{ content:none; }
+        .mr-roi small{ font-size:.8rem; }
+        .mr-roi b{ font-size:1.05rem; overflow:visible; }
+        .mr-roi-rate{ justify-content:space-between; }
+
+        /* 계산 흐름: 칩이 많으면 금액이 밀리므로 금액을 위로, 칩은 아래 한 줄 전체 */
+        .mr-flow li{ flex-wrap:wrap; align-items:flex-start; }
+        .mr-flow li > span{ flex:1 1 0; min-width:0; }
+        .mr-flow-chips{ width:100%; }
+
+        /* 카드 머리: 제목 + 버튼을 위아래로 */
+        .card-header.d-flex{ flex-wrap:wrap; }
+        #mrExpandAll{ width:100%; min-height:44px; }
+
+        /* 행사 카드 · 지출 카드 버튼 */
+        .mr-card-toggle{ min-height:44px; font-size:.85rem; }
+        .mr-card-head{ flex-wrap:wrap; }
+        .mr-card-big{ font-size:1.05rem; }
+
+        /* 운영 지출 입력: 배치는 .mr-exp-form 의 grid-template-areas 에서 */
+        .mr-sign{ min-height:48px; }
+        .mr-sign label{ font-size:1.05rem; }
+
+        /* 분류별 합계 */
+        .mr-cat-row{ grid-template-columns:76px minmax(0, 1fr) auto; font-size:.8rem; }
+
+        /* 월별 막대: 손가락으로 가로 스크롤 */
+        .mr-bar{ flex-basis:44px; }
+    }
 </style>
 
 <div class="row row-cards">
@@ -302,24 +373,49 @@
             <div class="card-header"><h3 class="card-title"><i class="ti ti-receipt me-1"></i> 운영 지출</h3></div>
             <div class="card-body">
                 <div class="text-secondary small mb-2">광고비·구독료·소모품처럼 <b>특정 행사에 묶이지 않는 돈</b>을 적어요. <b class="text-danger">−</b> 는 지출(최종 순이익에서 뺌), <b class="text-success">+</b> 는 환급·제휴비 같은 수입(더함)이에요. 대관비처럼 행사 하나에 쓴 돈은 그 행사 매출 화면의 <b>비용</b>에 적어 주세요. (두 곳에 적으면 두 번 빠져요)</div>
+                {{-- 입력 칸마다 라벨을 두고, 화면 폭에 따라 grid-template-areas 로 배치만 바꾼다 (PC 1줄 · 태블릿 2열 · 모바일 세로) --}}
                 <form class="mr-exp-form" id="mrExpForm" autocomplete="off">
                     <input type="hidden" name="id" value="">
-                    <div class="mr-sign" role="radiogroup" aria-label="지출 또는 수입">
-                        <input type="radio" name="type" id="mrTypeOut" value="O" checked><label for="mrTypeOut" class="is-out" title="지출 (최종 순이익에서 뺌)">−</label>
-                        <input type="radio" name="type" id="mrTypeIn" value="I"><label for="mrTypeIn" class="is-in" title="수입 (최종 순이익에 더함)">+</label>
+                    <div class="mr-f mr-f-sign">
+                        <span class="mr-f-label">구분</span>
+                        <div class="mr-sign" role="radiogroup" aria-label="지출 또는 수입">
+                            <input type="radio" name="type" id="mrTypeOut" value="O" checked><label for="mrTypeOut" class="is-out" title="지출 (최종 순이익에서 뺌)">− 지출</label>
+                            <input type="radio" name="type" id="mrTypeIn" value="I"><label for="mrTypeIn" class="is-in" title="수입 (최종 순이익에 더함)">+ 수입</label>
+                        </div>
                     </div>
-                    <input type="text" class="form-control" name="spent_on" id="mrExpDate" readonly placeholder="날짜" aria-label="날짜">
-                    <select class="form-select" name="category" aria-label="분류">
-                        @foreach ($categories as $category)
-                            <option value="{{ $category }}">{{ $category }}</option>
-                        @endforeach
-                    </select>
-                    <input type="text" class="form-control mr-wide" name="name" maxlength="50" placeholder="항목명 (예: 인스타 광고)" required>
-                    <input type="text" class="form-control money-input" name="amount" inputmode="numeric" placeholder="금액 (원)" required>
-                    <input type="text" class="form-control mr-wide" name="memo" maxlength="200" placeholder="메모 (선택)">
-                    <div class="d-flex gap-1 mr-wide">
-                        <button type="submit" class="btn btn-primary flex-fill" id="mrExpSubmit"><i class="ti ti-plus me-1"></i>추가</button>
-                        <button type="button" class="btn btn-outline-secondary d-none" id="mrExpCancel">취소</button>
+                    <label class="mr-f mr-f-date">
+                        <span class="mr-f-label">날짜</span>
+                        <input type="text" class="form-control" name="spent_on" id="mrExpDate" readonly placeholder="날짜 선택">
+                    </label>
+                    <label class="mr-f mr-f-cat">
+                        <span class="mr-f-label">분류</span>
+                        <select class="form-select" name="category">
+                            @foreach ($categories as $category)
+                                <option value="{{ $category }}">{{ $category }}</option>
+                            @endforeach
+                        </select>
+                    </label>
+                    <label class="mr-f mr-f-name">
+                        <span class="mr-f-label">항목명</span>
+                        <input type="text" class="form-control" name="name" maxlength="50" placeholder="예: 인스타 광고" required>
+                    </label>
+                    <label class="mr-f mr-f-amount">
+                        <span class="mr-f-label">금액</span>
+                        <div class="input-group">
+                            <input type="text" class="form-control money-input text-end" name="amount" inputmode="numeric" placeholder="0" required>
+                            <span class="input-group-text">원</span>
+                        </div>
+                    </label>
+                    <label class="mr-f mr-f-memo">
+                        <span class="mr-f-label">메모 <small>(선택)</small></span>
+                        <input type="text" class="form-control" name="memo" maxlength="200" placeholder="메모">
+                    </label>
+                    <div class="mr-f mr-f-btn">
+                        <span class="mr-f-label">&nbsp;</span>
+                        <div class="d-flex gap-1">
+                            <button type="submit" class="btn btn-primary flex-fill" id="mrExpSubmit"><i class="ti ti-plus me-1"></i>추가</button>
+                            <button type="button" class="btn btn-outline-secondary d-none" id="mrExpCancel">취소</button>
+                        </div>
                     </div>
                 </form>
 
@@ -633,13 +729,20 @@
                     + '<td class="text-end">' + actions(e) + '</td>'
                     + '</tr>';
             }).join(''));
+            // 모바일 카드: 금액(큰 글씨) · 항목명 → 날짜·분류 → 메모 → [수정][삭제] 버튼 한 줄 (버튼은 글자와 함께 44px 이상)
             $('#mrExpCards').html(state.expenses.map(function(e){
-                return '<div class="mr-card">'
-                    + '<div class="mr-card-head"><div>'
+                return '<div class="mr-card mr-exp-card' + (e.type === 'I' ? ' is-in' : '') + '">'
+                    + '<div class="mr-exp-card-top">'
                     +   '<div class="mr-card-title">' + esc(e.name) + '</div>'
-                    +   '<div class="mr-card-meta">' + esc(e.spent_on) + ' · <span class="badge bg-secondary-lt">' + esc(e.category) + '</span></div>'
-                    +   (e.memo ? '<div class="mr-card-meta">' + esc(e.memo) + '</div>' : '')
-                    + '</div><div class="text-end"><div class="mr-card-big">' + expAmount(e) + '</div><div class="mt-1">' + actions(e) + '</div></div></div>'
+                    +   '<div class="mr-card-big">' + expAmount(e) + '</div>'
+                    + '</div>'
+                    + '<div class="mr-card-meta">' + esc(e.spent_on) + ' · <span class="badge bg-secondary-lt">' + esc(e.category) + '</span>'
+                    +   ' · ' + (e.type === 'I' ? '<b class="is-plus-txt">수입</b>' : '<b class="is-minus-txt">지출</b>') + '</div>'
+                    + (e.memo ? '<div class="mr-exp-card-memo">' + esc(e.memo) + '</div>' : '')
+                    + '<div class="mr-exp-card-actions">'
+                    +   '<button type="button" class="btn btn-outline-secondary mr-exp-edit" data-id="' + e.id + '"><i class="ti ti-pencil me-1"></i>수정</button>'
+                    +   '<button type="button" class="btn btn-outline-danger mr-exp-del" data-id="' + e.id + '"><i class="ti ti-trash me-1"></i>삭제</button>'
+                    + '</div>'
                     + '</div>';
             }).join(''));
         }

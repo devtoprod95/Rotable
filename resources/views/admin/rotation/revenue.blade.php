@@ -319,10 +319,10 @@
 
 <script>
     $(document).ready(function(){
-        var DATA_URL     = @json(route('admin.rotation.event.revenue.data', $event->id));
-        var COST_URL     = @json(route('admin.rotation.event.costs.save', $event->id));
-        var PAYTYPE_TPL  = @json(route('admin.rotation.event.rosters.payType', [$event->id, '__RID__']));
-        var PBRATE_TPL   = @json(route('admin.rotation.event.rosters.paybackRate', [$event->id, '__RID__']));
+        var DATA_URL     = @json(route('admin.finance.event.revenue.data', $event->id));
+        var COST_URL     = @json(route('admin.finance.event.costs.save', $event->id));
+        var PAYTYPE_TPL  = @json(route('admin.finance.event.rosters.payType', [$event->id, '__RID__']));
+        var PBRATE_TPL   = @json(route('admin.finance.event.rosters.paybackRate', [$event->id, '__RID__']));
         var RATE_LABEL   = @json($rateOptions);
         var PLATFORMS    = @json($platformOptions);
         var PAY_LABEL    = @json($payTypeOptions);

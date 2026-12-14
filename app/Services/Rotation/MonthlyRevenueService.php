@@ -139,7 +139,7 @@ class MonthlyRevenueService
                 'event_cost'   => $t['cost'],
                 'event_profit' => $t['net_profit'],
                 'missing'      => $t['missing_price'] + $t['missing_transfer'],
-                'revenue_url'  => route('admin.rotation.event.revenue', $event->id),
+                'revenue_url'  => route('admin.finance.event.revenue', $event->id),
                 'pay_types'    => $detail['pay_types'],
                 'paybacks'     => $detail['paybacks'],
                 'costs'        => $detail['costs'],

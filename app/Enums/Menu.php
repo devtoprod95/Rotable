@@ -31,7 +31,7 @@ enum Menu: string
                     [
                         // 행사 목록 → 행사 상세 → 체크인 → 로테이션 진행 (행사 하나를 만들고 당일 운영하는 흐름)
                         'name'     => '행사 운영',
-                        // 행사 매출(event.revenue)은 정산 메뉴로 옮겼으므로 event* 전체가 아니라 운영 화면만 나열한다.
+                        // 행사별 매출은 정산(admin.finance.*) 으로 옮겼다. 운영 화면만 나열한다.
                         'pattern'  => ['admin.rotation.event.index*', 'admin.rotation.event.create*', 'admin.rotation.event.detail*', 'admin.rotation.event.checkin*', 'admin.rotation.event.payback*', 'admin.rotation.checkin*', 'admin.rotation.seating*', 'admin.rotation.payback*'],
                         'children' => [
                             // 목록/생성만. (상세·체크인 등 event.* 하위 화면은 아래 메뉴가 각각 맡는다)
@@ -86,10 +86,10 @@ enum Menu: string
             self::Finance->value => [
                 'name'     => '정산',
                 'icon'     => 'report-money',
-                'pattern'  => ['admin.finance*', 'admin.rotation.event.revenue*', 'admin.rotation.event.costs*', 'admin.rotation.revenue*'],
+                'pattern'  => 'admin.finance*',
                 'children' => [
                     // 행사별 매출 (결제 합계 · 수수료 · 페이백 · 비용 · 순이익)
-                    ['name' => '행사 매출', 'route' => 'admin.rotation.revenue.current', 'pattern' => ['admin.rotation.event.revenue*', 'admin.rotation.event.costs*', 'admin.rotation.revenue*']],
+                    ['name' => '행사별 매출', 'route' => 'admin.finance.revenue.current', 'pattern' => ['admin.finance.event.revenue*', 'admin.finance.event.costs*', 'admin.finance.revenue*']],
                     // 손익 현황 (종료된 행사 순이익 합계 - 운영 지출 = 최종 순이익, 월 · 연 · 기간)
                     ['name' => '손익 현황', 'route' => 'admin.finance.monthlyRevenue.index', 'pattern' => 'admin.finance.monthlyRevenue*'],
                 ],

@@ -486,6 +486,8 @@
                             <option value="cast_asc">보낸 투표 적은 순</option>
                             <option value="login_desc">최근 접속 순</option>
                             <option value="login_asc">오래된 접속 순 (기록 없음 먼저)</option>
+                            <option value="active_desc">마지막 활동 최신순</option>
+                            <option value="active_asc">마지막 활동 오래된 순 (기록 없음 먼저)</option>
                         </select>
                         </div>
                         {{-- 참여자 카드: 모바일 1열 / 768px↑ 2열 / 1200px↑ 3열. 번호표 순(서버 정렬) --}}
@@ -536,7 +538,7 @@
                                     $visitCounts = $member->visit_counts ?? [];
                                 @endphp
                                 <div class="pm-card {{ $isFemale ? 'is-f' : 'is-m' }}" data-member-row data-gender="{{ $member->gender }}"
-                                     data-order="{{ $loop->index }}" data-received="{{ (int) $member->received_votes_count }}" data-cast="{{ (int) $member->cast_votes_count }}" data-login="{{ $member->last_login_at?->timestamp ?? 0 }}">
+                                     data-order="{{ $loop->index }}" data-received="{{ (int) $member->received_votes_count }}" data-cast="{{ (int) $member->cast_votes_count }}" data-login="{{ $member->last_login_at?->timestamp ?? 0 }}" data-active="{{ $member->last_active_at?->timestamp ?? 0 }}">
                                     {{-- ① 번호표 · 라벨 · 플랫폼 · 방문 횟수 --}}
                                     <div class="pm-head">
                                         @php $isLeftMember = str_starts_with((string) $member->name, '이탈'); @endphp
@@ -891,11 +893,12 @@
         var MEMBER_SORT_LABEL = {
             ticket: '번호표 순', received_desc: '받은 투표 많은 순', received_asc: '받은 투표 적은 순',
             cast_desc: '보낸 투표 많은 순', cast_asc: '보낸 투표 적은 순',
-            login_desc: '최근 접속 순', login_asc: '오래된 접속 순'
+            login_desc: '최근 접속 순', login_asc: '오래된 접속 순',
+            active_desc: '마지막 활동 최신순', active_asc: '마지막 활동 오래된 순'
         };
         $('#memberSortSelect').on('change', function(){
             var mode = this.value;
-            var key = mode.indexOf('received') === 0 ? 'received' : (mode.indexOf('cast') === 0 ? 'cast' : (mode.indexOf('login') === 0 ? 'login' : null));
+            var key = ['received', 'cast', 'login', 'active'].filter(function(k){ return mode.indexOf(k) === 0; })[0] || null;
             var dir = mode.slice(-3) === 'asc' ? 1 : -1;
             // 남/여 칸마다 따로 정렬한다.
             $('.pm-grid').each(function(){
@@ -922,6 +925,25 @@
                 $('#memberSortSelect').val(saved).trigger('change');
             }
         })();
+
+        // ===== 상세: 남/여 칸을 나란히 볼 때 같은 줄(순번)의 카드 높이를 맞춘다 =====
+        // 두 칸은 서로 독립된 목록이라 줄이 어긋나 보이므로, 위에서부터 같은 순번 카드끼리 큰 쪽 높이로 맞춘다.
+        // (PC 좌우 2칸일 때만. 한 성별만 보거나 모바일 1열이면 해제)
+        function equalizePmRows(){
+            $('.pm-card').css('min-height', '');
+            if(window.innerWidth < 992 || $('.pm-cols').hasClass('is-solo')){ return; }
+            var m = $('.pm-col[data-gender-col="M"] .pm-card:visible').get();
+            var f = $('.pm-col[data-gender-col="F"] .pm-card:visible').get();
+            for(var i = 0; i < Math.min(m.length, f.length); i++){
+                var h = Math.max(m[i].offsetHeight, f[i].offsetHeight);
+                m[i].style.minHeight = h + 'px';
+                f[i].style.minHeight = h + 'px';
+            }
+        }
+        $('input[name="memberGenderFilter"], #memberSortSelect').on('change', equalizePmRows);
+        $(document).on('shown.bs.collapse hidden.bs.collapse', '.pm-collapse', equalizePmRows);
+        $(window).on('load resize', equalizePmRows);
+        equalizePmRows();
 
         // ===== 상세: 받은 투표수(나를 선택한 사람) 모달 =====
         $(document).on('click', '.btn-voters', function(){

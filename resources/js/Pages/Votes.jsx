@@ -58,7 +58,8 @@ function CandidateCard({ candidate, tone, selected, disabled, closed, onToggle, 
                     ? 'border-rose-300 bg-gradient-to-br from-rose-50 to-pink-50 shadow-md shadow-rose-100 ring-1 ring-rose-200'
                     : toneCls) +
                 (selected ? ' ring-2 ring-primary ring-offset-1' : '') +
-                (clickable ? ' active:scale-[0.99]' : closed ? '' : ' opacity-50')
+                // 최대 인원을 이미 골라 더 고를 수 없는 카드도 흐리게 하지 않는다. (상세 버튼이 꺼진 것처럼 보이지 않게, 체크 표시만 회색)
+                (clickable ? ' active:scale-[0.99]' : closed ? '' : ' cursor-default')
             }
         >
             <div className="flex items-center gap-2">
@@ -102,11 +103,14 @@ function CandidateCard({ candidate, tone, selected, disabled, closed, onToggle, 
                 {/* 투표중일 때만 선택 체크 표시 (우측 정렬) */}
                 {!closed && (
                     <span
+                        title={!clickable ? '최대 인원을 골랐어요. 다른 상대를 해제하면 고를 수 있어요.' : undefined}
                         className={
                             'ml-auto flex h-6 w-6 items-center justify-center rounded-full border text-sm font-bold ' +
                             (selected
                                 ? 'border-primary bg-primary text-white'
-                                : 'border-secondary-200 text-transparent')
+                                : clickable
+                                    ? 'border-secondary-200 text-transparent'
+                                    : 'border-dashed border-gray-300 bg-gray-100 text-transparent')
                         }
                     >
                         ✓

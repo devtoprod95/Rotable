@@ -25,8 +25,10 @@ class SeatingService
     /** @var array<string, mixed> 기본 응답 메시지 템플릿 */
     protected array $returnMsg = [];
 
-    public function __construct(protected MatchService $matchService)
-    {
+    public function __construct(
+        protected MatchService $matchService,
+        protected RosterService $rosterService,
+    ) {
         $this->returnMsg = helpersDefaultMessage();
     }
 
@@ -281,12 +283,13 @@ class SeatingService
     }
 
     /**
-     * 0턴 자동 정리: 체크인한 참가자의 기준(홈) 테이블을 성별마다 고르게 다시 배정한다.
+     * 0턴 테이블 최적화: 체크인한 참가자의 기준(홈) 테이블을 성별마다 고르게 다시 배정한다.
      *
      * 여자는 고정, 남자는 매 턴 +1 이동하므로 "여자(남자)가 없는 테이블"이 서로 붙어 있으면 상대 성별이
-     * 연속으로 쉬게 된다. 그래서 각 성별을 테이블 수 T 에 균등 분배(인원 k 일 때 j번째 테이블 = floor((j+1)k/T) - floor(jk/T))해
-     * 빈 테이블을 최대한 떨어뜨린다. 테이블은 지우지 않으므로 늦게 오는 사람은 빈 홈 자리에 넣으면 된다.
-     * 사람의 순서는 현재 테이블 순서를 유지해 이동이 최소가 되게 한다.
+     * 연속으로 쉬게 된다. 그래서 문제가 있는 성별만 균등 분배(인원 k 일 때 j번째 테이블 = floor((j+1)k/T) - floor(jk/T))로 바꿔
+     * 빈 테이블을 떨어뜨린다. 균등 분배를 한 칸씩 돌린 배치 중 지금과 가장 많이 겹치는 것을 고르고,
+     * 지금 앉은 사람은 그대로 두고 넘치는 사람만 가장 가까운 빈자리로 옮겨 이동 인원을 최소로 한다. (arrangeTargetCounts)
+     * 테이블은 지우지 않으므로 늦게 오는 사람은 빈 홈 자리에 넣으면 된다.
      *
      * @param bool $apply false 면 미리보기만 하고 저장하지 않는다.
      * @return array<string, mixed>
@@ -296,10 +299,10 @@ class SeatingService
         try {
             $event = EventRound::findOrFail($eventId);
             if ((int) $event->current_round > 0) {
-                throw new Exception('로테이션이 시작된 뒤에는 자동 정리를 할 수 없습니다. 0턴에서만 가능합니다.');
+                throw new Exception('로테이션이 시작된 뒤에는 테이블 최적화를 할 수 없습니다. 0턴에서만 가능합니다.');
             }
             if ($event->status === EventRound::STATUS_CLOSED) {
-                throw new Exception('종료된 행사는 자동 정리를 할 수 없습니다.');
+                throw new Exception('종료된 행사는 테이블 최적화를 할 수 없습니다.');
             }
 
             $tables = RotationTable::where('event_id', $eventId)->orderBy('table_no')->get(['id', 'table_no']);
@@ -350,31 +353,87 @@ class SeatingService
                     throw new Exception("1:1 소개팅은 테이블당 같은 성별 1명이라 {$label} {$total}명을 테이블 {$tableCount}개에 앉힐 수 없습니다. 테이블을 먼저 추가해 주세요.");
                 }
 
-                // 현재 테이블 순서 → 번호표 순서로 줄 세워, 같은 순서로 균등 분배된 자리에 채운다. (이동 최소화)
-                usort($people, fn (array $a, array $b): int => [$indexById[$a['table_id']], $a['ticket']] <=> [$indexById[$b['table_id']], $b['ticket']]);
+                // 성별마다 "테이블별 목표 인원"을 정하고, 지금 앉은 사람은 최대한 그 자리에 두고 넘치는 사람만 옮긴다.
+                $current = array_fill(0, $tableCount, 0);
+                foreach ($people as $p) {
+                    $current[$indexById[$p['table_id']]]++;
+                }
+                $target = $this->arrangeTargetCounts($current, $total, $tableCount);
 
-                $cursor = 0;
-                for ($j = 0; $j < $tableCount; $j++) {
-                    $slots = intdiv(($j + 1) * $total, $tableCount) - intdiv($j * $total, $tableCount);
-                    for ($k = 0; $k < $slots; $k++) {
-                        $person                          = $people[$cursor++];
-                        $newTableIdByKey[$person['key']] = $tableIds[$j];
-                        $perTable[$j][$gender][]         = $person['ticket'];
+                // 테이블별로 번호표 순으로 남길 사람(목표 인원만큼)을 정하고, 나머지는 옮길 사람으로 모은다.
+                usort($people, fn (array $a, array $b): int => [$indexById[$a['table_id']], $a['ticket']] <=> [$indexById[$b['table_id']], $b['ticket']]);
+                $kept   = array_fill(0, $tableCount, 0);
+                $movers = [];
+                foreach ($people as $p) {
+                    $j = $indexById[$p['table_id']];
+                    if ($kept[$j] < $target[$j]) {
+                        $kept[$j]++;
+                        $newTableIdByKey[$p['key']] = $tableIds[$j];
+                        $perTable[$j][$gender][]    = $p['ticket'];
+                    } else {
+                        $movers[] = $p;
                     }
+                }
+
+                // 옮길 사람은 자리가 빈 테이블 중 가장 가까운 곳(순환 거리)으로 보낸다. (가까운 이동이 현장에서 덜 헷갈린다)
+                foreach ($movers as $p) {
+                    $from = $indexById[$p['table_id']];
+                    $best = null;
+                    for ($j = 0; $j < $tableCount; $j++) {
+                        if ($kept[$j] >= $target[$j]) {
+                            continue;
+                        }
+                        $dist = min(abs($j - $from), $tableCount - abs($j - $from));
+                        if ($best === null || $dist < $best[1]) {
+                            $best = [$j, $dist];
+                        }
+                    }
+                    $j = $best[0];
+                    $kept[$j]++;
+                    $newTableIdByKey[$p['key']] = $tableIds[$j];
+                    $perTable[$j][$gender][]    = $p['ticket'];
+                }
+                foreach (array_keys($perTable) as $j) {
+                    sort($perTable[$j][$gender]);
                 }
             }
 
             $tableNoById = array_combine($tableIds, $tableNos);
-            $moves       = [];
+
+            // 1:1 은 번호표 = 테이블 번호로 운영하므로, 옮기는 사람의 번호표도 새 테이블 번호로 바꾼다.
+            // (그 번호를 같은 성별의 다른 사람이 이미 쓰고 있으면 번호표는 그대로 두고 테이블만 옮긴다)
+            // 번호표 변경은 체크인 화면과 같은 RosterService::rosterSetTicket 으로 한다. (명단 + 입장등록 회원 번호 함께)
+            $newTicketByKey = [];
+            if ($event->isOneToOne()) {
+                foreach ($participants as $p) {
+                    $newId    = $newTableIdByKey[$p['key']] ?? null;
+                    $rosterId = $p['seat']->event_roster_id !== null ? (int) $p['seat']->event_roster_id : null;
+                    if ($newId === null || $newId === $p['table_id'] || $rosterId === null) {
+                        continue;
+                    }
+                    $wanted = (int) $tableNoById[$newId];
+                    if ($wanted !== $p['ticket'] && ! $this->rosterService->ticketTaken($eventId, $p['gender'], $wanted, $rosterId)) {
+                        $newTicketByKey[$p['key']] = $wanted;
+                        $j                         = $indexById[$newId];
+                        $list                      = array_values(array_diff($perTable[$j][$p['gender']], [$p['ticket']]));
+                        $list[]                    = $wanted;
+                        sort($list);
+                        $perTable[$j][$p['gender']] = $list;
+                    }
+                }
+            }
+
+            $moves = [];
             foreach ($participants as $p) {
                 $newId = $newTableIdByKey[$p['key']] ?? null;
                 if ($newId !== null && $newId !== $p['table_id']) {
                     $moves[] = [
-                        'gender'    => $p['gender'],
-                        'ticket_no' => $p['ticket'],
-                        'name'      => $p['name'],
-                        'from'      => $tableNoById[$p['table_id']] ?? null,
-                        'to'        => $tableNoById[$newId],
+                        'gender'        => $p['gender'],
+                        'ticket_no'     => $p['ticket'],
+                        'new_ticket_no' => $newTicketByKey[$p['key']] ?? null, // null = 번호표는 그대로
+                        'name'          => $p['name'],
+                        'from'          => $tableNoById[$p['table_id']] ?? null,
+                        'to'            => $tableNoById[$newId],
                     ];
                 }
             }
@@ -390,29 +449,45 @@ class SeatingService
                 ];
             }
 
-            $warnings = [];
-            foreach ([Member::GENDER_FEMALE => ['여자', '남자'], Member::GENDER_MALE => ['남자', '여자']] as $gender => [$label, $other]) {
-                $key = $gender === Member::GENDER_FEMALE ? 'female' : 'male';
-                if (array_sum(array_map('count', array_column($tableRows, $key))) === 0) {
-                    continue;
-                }
-                $empty = array_keys(array_filter($tableRows, fn (array $row): bool => $row[$key] === []));
-                for ($i = 0, $n = count($empty); $tableCount > 2 && $i < $n; $i++) {
-                    $next = $empty[($i + 1) % $n];
-                    if ($n > 1 && ($next - $empty[$i] + $tableCount) % $tableCount === 1) {
-                        $warnings[] = "{$label} 없는 테이블이 붙어 있어 {$other} 참가자가 연속으로 쉴 수 있습니다. ({$tableRows[$empty[$i]]['table_no']}번·{$tableRows[$next]['table_no']}번)";
-                        break;
-                    }
+            $warnings = $this->adjacentEmptyWarnings(
+                $tableNos,
+                array_map(fn (array $row): int => count($row['male']), $tableRows),
+                array_map(fn (array $row): int => count($row['female']), $tableRows),
+            );
+
+            // 지금(정리 전) 배치에서 테이블 최적화가 필요한지: 성별마다 테이블별 인원 차이가 2명 이상이거나,
+            // 한 성별이 없는 테이블이 붙어 있어 상대 성별이 연속으로 쉬는 경우. 정리로 실제 이동이 생길 때만 필요로 본다.
+            $currentCounts = [Member::GENDER_MALE => array_fill(0, $tableCount, 0), Member::GENDER_FEMALE => array_fill(0, $tableCount, 0)];
+            foreach ($participants as $p) {
+                $currentCounts[$p['gender']][$indexById[$p['table_id']]]++;
+            }
+            $reasons = [];
+            foreach ([Member::GENDER_MALE => '남자', Member::GENDER_FEMALE => '여자'] as $gender => $label) {
+                $counts = $currentCounts[$gender];
+                if ($this->isUnevenCounts($counts)) {
+                    $reasons[] = "{$label} 인원이 테이블마다 고르지 않습니다. (테이블당 최소 " . min($counts) . '명 · 최대 ' . max($counts) . '명)';
                 }
             }
+            $reasons = array_merge($reasons, $this->adjacentEmptyWarnings($tableNos, $currentCounts[Member::GENDER_MALE], $currentCounts[Member::GENDER_FEMALE]));
+            $needed  = $moved > 0 && $reasons !== [];
 
             if ($apply) {
-                DB::transaction(function () use ($participants, $newTableIdByKey): void {
+                DB::transaction(function () use ($participants, $newTableIdByKey, $newTicketByKey): void {
                     foreach ($participants as $p) {
                         $newId = $newTableIdByKey[$p['key']] ?? null;
                         if ($newId !== null && $newId !== $p['table_id']) {
                             $p['seat']->rotation_table_id = $newId;
                             $p['seat']->save();
+                        }
+                    }
+                    // 번호표 변경 (하나라도 실패하면 테이블 이동까지 전부 되돌린다)
+                    foreach ($participants as $p) {
+                        if (! isset($newTicketByKey[$p['key']])) {
+                            continue;
+                        }
+                        $r = $this->rosterService->rosterSetTicket((int) $p['seat']->event_roster_id, $newTicketByKey[$p['key']]);
+                        if (! ($r['isSuccess'] ?? false)) {
+                            throw new Exception('번호표 변경에 실패해 최적화를 되돌렸습니다. (' . ($r['msg'] ?? '') . ')');
                         }
                     }
                 });
@@ -423,17 +498,117 @@ class SeatingService
                 }
             }
 
-            $res             = helpersSuccessMessage($apply ? "자동 정리했습니다. ({$moved}명 이동)" : "미리보기입니다. {$moved}명이 이동합니다.");
+            $renumbered      = count($newTicketByKey) > 0 ? ', 번호표 ' . count($newTicketByKey) . '명 변경' : '';
+            $res             = helpersSuccessMessage($apply ? "테이블을 최적화했습니다. ({$moved}명 이동{$renumbered})" : "미리보기입니다. {$moved}명이 이동합니다.");
             $res['applied']  = $apply;
             $res['moved']    = $moved;
             $res['moves']    = $moves;
             $res['tables']   = $tableRows;
             $res['warnings'] = $warnings;
+            // 정리 전(현재) 배치 진단 — 로테이션 시작 전에 테이블 최적화를 권할지 판단한다.
+            $res['needed']   = $needed;
+            $res['reasons']  = $reasons;
 
             return $res;
         } catch (\Throwable $th) {
             return helpersFailMessage($th->getMessage());
         }
+    }
+
+    /**
+     * 테이블 최적화의 성별별 "테이블별 목표 인원"을 정한다. (이동 인원을 최소로)
+     *
+     * - 지금 배치에 문제가 없으면(테이블별 차이 1명 이하 + 빈 테이블이 붙어 있지 않음) 그대로 둔다. → 0명 이동
+     * - 문제가 있으면 균등 분배(j번째 = floor((j+1)k/T) - floor(jk/T))를 한 칸씩 돌려 본 T가지 중,
+     *   지금 인원과 가장 많이 겹치는(= 옮길 사람이 가장 적은) 배치를 고른다. 균등 분배라 빈 테이블은 최대한 떨어진다.
+     *
+     * @param  list<int>  $current  테이블별 현재 인원 (table_no 오름차순)
+     * @return list<int>
+     */
+    private function arrangeTargetCounts(array $current, int $total, int $tableCount): array
+    {
+        if (! $this->isUnevenCounts($current) && $this->findAdjacentEmpty($current) === null) {
+            return $current;
+        }
+
+        $base = [];
+        for ($j = 0; $j < $tableCount; $j++) {
+            $base[] = intdiv(($j + 1) * $total, $tableCount) - intdiv($j * $total, $tableCount);
+        }
+
+        $best      = $base;
+        $bestMoves = PHP_INT_MAX;
+        for ($shift = 0; $shift < $tableCount; $shift++) {
+            $candidate = [];
+            $moves     = 0;
+            for ($j = 0; $j < $tableCount; $j++) {
+                $candidate[] = $base[($j + $shift) % $tableCount];
+                $moves      += max(0, $current[$j] - $candidate[$j]);
+            }
+            if ($moves < $bestMoves) {
+                $best      = $candidate;
+                $bestMoves = $moves;
+            }
+        }
+
+        return $best;
+    }
+
+    /**
+     * 한 성별이 없는 테이블이 (순환 기준으로) 바로 붙어 있으면 상대 성별이 연속으로 쉬게 된다는 경고를 만든다.
+     * 성별마다 처음 발견한 한 쌍만 알린다. 테이블이 2개 이하이거나 그 성별이 아무도 없으면 판단하지 않는다.
+     *
+     * @param  list<int>  $tableNos      테이블 번호 (table_no 오름차순 = 이동 순서)
+     * @param  list<int>  $maleCounts    테이블별 남자 수 (같은 순서)
+     * @param  list<int>  $femaleCounts  테이블별 여자 수 (같은 순서)
+     * @return list<string>
+     */
+    private function adjacentEmptyWarnings(array $tableNos, array $maleCounts, array $femaleCounts): array
+    {
+        $warnings = [];
+
+        foreach ([['여자', '남자', $femaleCounts], ['남자', '여자', $maleCounts]] as [$label, $other, $counts]) {
+            $pair = $this->findAdjacentEmpty($counts);
+            if ($pair !== null) {
+                $warnings[] = "{$label} 없는 테이블이 붙어 있어 {$other} 참가자가 연속으로 쉴 수 있습니다. ({$tableNos[$pair[0]]}번·{$tableNos[$pair[1]]}번)";
+            }
+        }
+
+        return $warnings;
+    }
+
+    /**
+     * 테이블별 인원 차이가 2명 이상인지. (그 성별이 아무도 없으면 false)
+     *
+     * @param  list<int>  $counts  테이블별 인원 (table_no 오름차순)
+     */
+    private function isUnevenCounts(array $counts): bool
+    {
+        return array_sum($counts) > 0 && max($counts) - min($counts) > 1;
+    }
+
+    /**
+     * 인원 0명인 테이블이 (마지막 → 첫 번째 순환 포함) 바로 붙어 있는 첫 쌍의 위치. 없으면 null.
+     * 테이블이 2개 이하이거나 그 성별이 아무도 없으면 판단하지 않는다.
+     *
+     * @param  list<int>  $counts  테이블별 인원 (table_no 오름차순)
+     * @return array{0:int, 1:int}|null
+     */
+    private function findAdjacentEmpty(array $counts): ?array
+    {
+        $tableCount = count($counts);
+        if ($tableCount <= 2 || array_sum($counts) === 0) {
+            return null;
+        }
+        $empty = array_keys(array_filter($counts, fn (int $c): bool => $c === 0));
+        for ($i = 0, $n = count($empty); $n > 1 && $i < $n; $i++) {
+            $next = $empty[($i + 1) % $n];
+            if (($next - $empty[$i] + $tableCount) % $tableCount === 1) {
+                return [$empty[$i], $next];
+            }
+        }
+
+        return null;
     }
 
     /**

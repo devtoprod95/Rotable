@@ -124,6 +124,44 @@
     }
     /* 빈 테이블(지금 앉은 사람 없음): 점선 테두리로 구분하고, 카드 헤더에 바로 삭제 버튼을 둔다. */
     .seat-card.is-empty { border:2px dashed #cbd5e1; background:#f8fafc; }
+
+    /* 테이블 최적화 미리보기 (SweetAlert 안). 모바일은 한 줄씩, 표는 스크롤 */
+    .opt-modal { text-align:left; font-size:.92rem; }
+    .opt-help { background:#f1f5f9; border-radius:10px; padding:.55rem .75rem; color:#475569; font-size:.85rem; line-height:1.5; }
+    .opt-sum { display:flex; align-items:baseline; justify-content:center; gap:.6rem; margin:.9rem 0 .4rem; }
+    .opt-sum__big { font-size:1.35rem; color:#1f2937; }
+    .opt-sum__big b { color:#206bc4; font-size:1.7rem; }
+    .opt-sum__sub { color:#64748b; font-weight:600; }
+    .opt-title { font-weight:800; font-size:.85rem; color:#334155; margin:.9rem 0 .4rem; display:flex; align-items:center; gap:.35rem; }
+    .opt-moves { display:flex; flex-direction:column; gap:.4rem; max-height:26vh; overflow:auto; }
+    .opt-move { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem .5rem; padding:.55rem .7rem; border:1px solid #e2e8f0; border-radius:12px; background:#fffbeb; }
+    .opt-who { border-radius:999px; padding:.15rem .6rem; font-weight:800; font-size:.82rem; color:#fff; background:#206bc4; }
+    .opt-who.is-f { background:#d6336c; }
+    .opt-name { color:#475569; font-weight:600; }
+    .opt-path { margin-left:auto; display:inline-flex; align-items:center; gap:.35rem; font-weight:800; white-space:nowrap; }
+    .opt-from { color:#94a3b8; text-decoration:line-through; }
+    .opt-to { color:#206bc4; }
+    .opt-note { font-size:.75rem; font-weight:700; color:#92400e; background:#fef3c7; border-radius:999px; padding:.1rem .5rem; }
+    .opt-keep { font-size:.78rem; font-weight:700; color:#64748b; }
+    .opt-table-wrap { max-height:34vh; overflow:auto; border:1px solid #e2e8f0; border-radius:12px; }
+    .opt-table { width:100%; border-collapse:collapse; }
+    .opt-table th, .opt-table td { padding:.4rem .6rem; border-bottom:1px solid #f1f5f9; vertical-align:middle; }
+    .opt-table thead th { position:sticky; top:0; background:#f8fafc; font-size:.78rem; color:#64748b; z-index:1; }
+    .opt-table thead th.is-m { color:#206bc4; }
+    .opt-table thead th.is-f { color:#d6336c; }
+    .opt-table tbody th { width:64px; font-weight:800; color:#334155; white-space:nowrap; }
+    .opt-table tr.is-target { background:#fffbeb; }
+    .opt-chip { display:inline-flex; align-items:center; justify-content:center; min-width:1.7rem; height:1.7rem; padding:0 .4rem; margin:.1rem .15rem .1rem 0;
+                border-radius:8px; background:#f1f5f9; color:#334155; font-weight:700; font-size:.85rem; }
+    .opt-chip.is-moved { background:#facc15; color:#422006; box-shadow:0 0 0 2px #fde68a; }
+    .opt-title .opt-chip { min-width:1.4rem; height:1.4rem; font-size:.75rem; margin:0; }
+    .opt-empty { color:#cbd5e1; font-size:.8rem; font-weight:700; }
+    .opt-warn { margin-top:.75rem; background:#fef2f2; border:1px solid #fecaca; color:#b91c1c; border-radius:10px; padding:.55rem .75rem; font-size:.85rem; line-height:1.5; }
+    @media (max-width: 575.98px){
+        .opt-modal { font-size:.88rem; }
+        .opt-path { margin-left:0; width:100%; }
+        .opt-table th, .opt-table td { padding:.35rem .45rem; }
+    }
 </style>
 
 {{-- 행사 운영 공용 탭바: 행사 선택 + [행사 정보][체크인][로테이션 진행] --}}
@@ -159,6 +197,8 @@
                         <div class="seating-summary__hint" id="actionHint"></div>
                         {{-- 투표 참여 현황: 매칭중(V)·1:1 진행(S)·종료(X)에서만 노출 --}}
                         <div class="seating-summary__hint d-none" id="voteProgress"></div>
+                        {{-- 시작 전(0턴)에만: 테이블 최적화가 무엇인지 안내 (문구는 스크립트의 TABLE_OPT_HELP 한 곳에서 관리) --}}
+                        <div class="seating-summary__hint small text-secondary mt-1 d-none" id="autoArrangeHint"></div>
                     </div>
 
                     <div class="seating-actionbar" id="seatingActionBar">
@@ -171,8 +211,8 @@
                             </button>
                             {{-- 0턴(시작 전)에만: 로테이션 시작 옆. 남/여 홈 테이블을 고르게 재배정해 연속으로 쉬는 턴을 줄인다. --}}
                             <button type="button" class="btn btn-outline-primary flex-fill d-none" id="autoArrangeBtn"
-                                    title="남/여 홈 테이블을 고르게 재배정해 연속으로 쉬는 턴을 줄입니다">
-                                <i class="ti ti-wand me-1"></i>자동 정리
+                                    title="테이블 최적화: 남/여를 테이블마다 고르게 다시 배치해 연속으로 쉬는 턴을 줄입니다">
+                                <i class="ti ti-wand me-1"></i>테이블 최적화
                             </button>
                             <button type="button" class="btn btn-success w-100 d-none" id="finishBtn">
                                 <i class="ti ti-checkbox me-1"></i>매칭 시작
@@ -283,6 +323,8 @@
         const rotateResetUrl = "{{ route('admin.rotation.seating.rotateReset') }}";
         const rotationLimitUrl = "{{ route('admin.rotation.seating.rotationLimit') }}";
         const autoArrangeUrl   = "{{ route('admin.rotation.seating.autoArrange') }}";
+        // 테이블 최적화 설명 — 버튼 아래 안내·미리보기·시작 전 확인창이 모두 이 문구를 쓴다.
+        const TABLE_OPT_HELP   = '<b>테이블 최적화</b>: 남녀를 테이블마다 고르게 다시 앉혀 <b>연속으로 쉬는 사람</b>을 줄여요. (시작 전에만)';
         const tableDeleteUrl   = "{{ route('admin.rotation.seating.tableDelete') }}";
         const tableAddUrl      = "{{ route('admin.rotation.seating.tableAdd') }}";
         const finishUrl  = "{{ route('admin.rotation.seating.finish') }}";
@@ -640,8 +682,9 @@
             var locked = cur > 0 || meta.event_status !== 'P';
 
             // 시작 전(0턴·대기)에만 보인다. 시작 후 총 턴 수는 위 진행 요약에 표시된다.
-            // 자동 정리 버튼은 횟수 입력과 같은 조건(시작 전·테이블 있음)에서만 로테이션 시작 옆에 보인다.
+            // 테이블 최적화 버튼은 횟수 입력과 같은 조건(시작 전·테이블 있음)에서만 로테이션 시작 옆에 보인다.
             $('#autoArrangeBtn').toggleClass('d-none', !tables || locked);
+            $('#autoArrangeHint').html('<i class="ti ti-wand me-1"></i>' + TABLE_OPT_HELP).toggleClass('d-none', !tables || locked);
             if(!tables || locked){ $box.addClass('d-none'); return; }
             $box.removeClass('d-none');
 
@@ -664,7 +707,7 @@
             if(e.key === 'Enter'){ e.preventDefault(); $(this).blur(); }
         });
 
-        // 0턴 자동 정리: 성별마다 홈 테이블을 고르게 재배정해 빈 테이블(상대가 쉬는 자리)을 떨어뜨린다. 미리보기 → 확인 → 저장.
+        // 0턴 테이블 최적화: 성별마다 홈 테이블을 고르게 재배정해 빈 테이블(상대가 쉬는 자리)을 떨어뜨린다. 미리보기 → 확인 → 저장.
         $('#autoArrangeBtn').on('click', function(){
             var eventId = $('#eventSelect').val();
             $.ajax({
@@ -673,39 +716,78 @@
                 data: { event_id: eventId, apply: 0 },
                 success: async function(res){
                     if(res?.status !== 200){ alert(res?.msg || '미리보기에 실패했습니다.'); return; }
+                    var warnings = res.warnings || [];
+                    if(res.moved === 0 && !warnings.length){ alert('이미 고르게 배치되어 있어 옮길 사람이 없습니다.'); return; }
+
+                    // 이동하는 사람(성별+번호표)과 그 사람이 들어가는 테이블을 표시용으로 모은다.
                     var movedKey = {};
-                    var moveRows = (res.moves || []).map(function(m){
-                        movedKey[m.gender + m.ticket_no] = true;
-                        var gCls = m.gender === 'F' ? 'bg-pink-lt' : 'bg-blue-lt';
-                        var who  = '<span class="badge ' + gCls + ' me-1">' + (m.gender === 'F' ? '여' : '남') + ' ' + m.ticket_no + '번</span>'
-                                 + (m.name ? '<span class="text-secondary small">' + escHtml(m.name) + '</span>' : '');
-                        return '<div class="d-flex flex-wrap align-items-center justify-content-between gap-1 py-2 border-bottom">'
-                             +   '<div>' + who + '</div>'
-                             +   '<div class="fw-bold text-nowrap">' + (m.from != null ? m.from + '번' : '-')
-                             +     ' <i class="ti ti-arrow-right text-primary"></i> <span class="text-primary">' + m.to + '번 테이블</span></div>'
+                    var toTable  = {};
+                    var maleMoved = 0, femaleMoved = 0;
+                    (res.moves || []).forEach(function(m){
+                        // 번호표가 바뀌면(1:1) 배치 표에는 새 번호로 나온다.
+                        movedKey[m.gender + (m.new_ticket_no ?? m.ticket_no)] = true;
+                        toTable[m.to] = true;
+                        if(m.gender === 'F'){ femaleMoved++; } else { maleMoved++; }
+                    });
+
+                    // ① 이동 대상: "여 6번 나야 · 6번 → 11번 테이블" 카드
+                    var moveCards = (res.moves || []).map(function(m){
+                        var g = m.gender === 'F' ? 'f' : 'm';
+                        return '<div class="opt-move">'
+                             +   '<span class="opt-who is-' + g + '">' + (g === 'f' ? '여' : '남') + '</span>'
+                             +   (m.name ? '<span class="opt-name">' + escHtml(m.name) + '</span>' : '')
+                             +   '<span class="opt-path">'
+                             +     (m.new_ticket_no != null
+                                        ? '<span class="opt-from">' + m.ticket_no + '번</span><i class="ti ti-arrow-right"></i><span class="opt-to">' + m.new_ticket_no + '번</span>'
+                                          + '<span class="opt-note">번호표·테이블 함께 변경</span>'
+                                        : '<span class="opt-keep">번호표 ' + m.ticket_no + '번 유지</span>'
+                                          + '<span class="opt-from">' + (m.from != null ? m.from + '번' : '-') + '</span><i class="ti ti-arrow-right"></i><span class="opt-to">' + m.to + '번 테이블</span>')
+                             +   '</span>'
                              + '</div>';
                     }).join('');
-                    function cell(list, g){
-                        return list.length ? list.map(function(n){
-                            return movedKey[g + n] ? '<span class="badge bg-yellow text-yellow-fg">' + n + '</span>' : '<span>' + n + '</span>';
-                        }).join(' ') : '-';
+
+                    // ② 최적화 후 배치: 이동하는 사람은 노란 칩, 빈 자리는 "비어요", 사람이 들어오는 테이블 행은 강조
+                    function chips(list, g){
+                        if(!list.length){ return '<span class="opt-empty">비어요</span>'; }
+                        return list.map(function(n){
+                            return '<span class="opt-chip' + (movedKey[g + n] ? ' is-moved' : '') + '">' + n + '</span>';
+                        }).join('');
                     }
                     var rows = (res.tables || []).map(function(t){
-                        return '<tr><td>' + t.table_no + '번</td><td>' + cell(t.male, 'M') + '</td><td>' + cell(t.female, 'F') + '</td></tr>';
+                        return '<tr' + (toTable[t.table_no] ? ' class="is-target"' : '') + '>'
+                             +   '<th>' + t.table_no + '번</th>'
+                             +   '<td>' + chips(t.male, 'M') + '</td>'
+                             +   '<td>' + chips(t.female, 'F') + '</td>'
+                             + '</tr>';
                     }).join('');
-                    var warn = (res.warnings || []).map(function(w){
-                        return '<div class="text-danger small mt-1">' + escHtml(w) + '</div>';
-                    }).join('');
-                    var html = '<div class="text-start">'
-                        + '<div class="mb-2 text-center"><b>' + res.moved + '명</b>이 이동합니다. 적용하시겠습니까?</div>'
-                        + (moveRows ? '<div class="fw-bold small mb-1">이동 대상</div><div style="max-height:30vh;overflow:auto">' + moveRows + '</div>' : '')
-                        + '<div class="fw-bold small mt-3 mb-1">정리 후 배치 <span class="badge bg-yellow text-yellow-fg">노란색</span> = 이동하는 사람</div>'
-                        + '<div class="table-responsive" style="max-height:30vh;overflow:auto"><table class="table table-sm mb-0">'
-                        + '<thead><tr><th>테이블</th><th>남(번호표)</th><th>여(번호표)</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
-                        + warn
+
+                    var warn = warnings.map(function(w){ return '<div><i class="ti ti-alert-triangle me-1"></i>' + escHtml(w) + '</div>'; }).join('');
+                    var html = '<div class="opt-modal">'
+                        + '<div class="opt-help">' + TABLE_OPT_HELP + '</div>'
+                        + '<div class="opt-sum">'
+                        +   '<div class="opt-sum__big"><b>' + res.moved + '명</b> 이동</div>'
+                        +   '<div class="opt-sum__sub">남 ' + maleMoved + '명 · 여 ' + femaleMoved + '명</div>'
+                        + '</div>'
+                        + (moveCards ? '<div class="opt-title">이동 대상</div><div class="opt-moves">' + moveCards + '</div>' : '')
+                        + '<div class="opt-title">최적화 후 배치 <span class="opt-chip is-moved">N</span> = 이동하는 사람</div>'
+                        + '<div class="opt-table-wrap"><table class="opt-table">'
+                        +   '<thead><tr><th>테이블</th><th class="is-m">남 (번호표)</th><th class="is-f">여 (번호표)</th></tr></thead>'
+                        +   '<tbody>' + rows + '</tbody></table></div>'
+                        + (warn ? '<div class="opt-warn">' + warn + '</div>' : '')
                         + '</div>';
-                    if(res.moved === 0 && !warn){ alert('이미 고르게 배치되어 있어 이동할 사람이 없습니다.'); return; }
-                    if(!(await salert({html: html}))){ return; }
+
+                    var ok = await Swal.fire({
+                        title: '테이블 최적화 미리보기',
+                        html: html,
+                        width: 640,
+                        showCancelButton: true,
+                        reverseButtons: true,
+                        confirmButtonText: res.moved > 0 ? res.moved + '명 이동 적용' : '확인',
+                        cancelButtonText: '취소',
+                        confirmButtonColor: '#3085d6',
+                        cancelButtonColor: '#d33',
+                    });
+                    if(!ok.isConfirmed || res.moved === 0){ return; }
 
                     $.ajax({
                         url: autoArrangeUrl,
@@ -1031,7 +1113,52 @@
                 : null;
             // 확인창을 띄우기 전 턴을 기억해, 그 사이 다른 곳에서 진행되었거나 연타되면 서버가 거부하게 한다.
             let expectedRound = currentRound;
-            if(!(await salert(html !== null ? {html: html} : {text: msg}))) return;
+
+            // 로테이션 시작(0턴) 전: 지금 배치가 테이블 최적화가 필요한 상태인지 서버에 물어보고(미리보기, 저장 안 함),
+            // 필요하면 [테이블 최적화 확인 / 그대로 시작 / 취소] 중 고르게 한다. 진단에 실패하면 기존처럼 그냥 진행한다.
+            // "테이블 최적화 확인"은 바로 적용하지 않고, 이 창을 닫은 뒤 [테이블 최적화] 버튼과 같은 미리보기를 연다.
+            // (누가 어디로 옮기는지 확인하고 적용한 다음, 로테이션 시작은 다시 누른다)
+            let decided = false;
+            if(viewRound === 0 && currentRound === 0){
+                let check = await new Promise(function(resolve){
+                    $.ajax({
+                        url: autoArrangeUrl,
+                        type: 'POST',
+                        data: { event_id: $('#eventSelect').val(), apply: 0 },
+                        success: function(res){ resolve(res); },
+                        error: function(){ resolve(null); }
+                    });
+                });
+                if(check?.status === 200 && check.needed){
+                    let reasons = (check.reasons || []).map(function(r){ return '<div><i class="ti ti-alert-triangle me-1"></i>' + escHtml(r) + '</div>'; }).join('');
+                    let choice = await Swal.fire({
+                        icon: 'warning',
+                        title: '시작 전에 테이블 최적화를 권해요',
+                        html: '<div class="opt-modal">'
+                            + '<div class="opt-warn mt-0">' + reasons + '</div>'
+                            + '<div class="opt-sum"><div class="opt-sum__big"><b>' + check.moved + '명</b>만 옮기면 돼요</div></div>'
+                            + '<div class="opt-help">' + TABLE_OPT_HELP + '</div>'
+                            + '</div>',
+                        width: 560,
+                        showDenyButton: true,
+                        showCancelButton: true,
+                        confirmButtonText: '테이블 최적화 확인',
+                        denyButtonText: '그대로 시작',
+                        cancelButtonText: '취소',
+                        confirmButtonColor: '#3085d6',
+                        denyButtonColor: '#6c757d',
+                        cancelButtonColor: '#d33',
+                        reverseButtons: true,
+                    });
+                    if(choice.isDismissed){ return; }
+                    if(choice.isConfirmed){
+                        $('#autoArrangeBtn').trigger('click');
+                        return;
+                    }
+                    decided = true;
+                }
+            }
+            if(!decided && !(await salert(html !== null ? {html: html} : {text: msg}))) return;
 
             function startRotate(){
                 $.ajax({

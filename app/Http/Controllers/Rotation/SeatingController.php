@@ -139,7 +139,7 @@ class SeatingController extends RotationBaseController
     }
 
     /**
-     * 0턴 자동 정리: 성별마다 기준(홈) 테이블을 고르게 재배정해 빈 테이블을 떨어뜨린다. apply=1 이면 저장, 아니면 미리보기.
+     * 0턴 테이블 최적화: 성별마다 기준(홈) 테이블을 고르게 재배정해 빈 테이블을 떨어뜨린다. apply=1 이면 저장, 아니면 미리보기.
      */
     public function seatingAutoArrange(SeatingAutoArrangeRequest $request): JsonResponse
     {

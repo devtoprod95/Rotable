@@ -129,7 +129,7 @@ Route::middleware('role')->group(function () {
                 Route::post('/rotate', [SeatingController::class, 'seatingRotate'])->name('rotate');
                 // 로테이션 횟수(총 턴 수) 지정 — 테이블 수와 별개로 k턴에서 종료
                 Route::post('/rotation-limit', [SeatingController::class, 'seatingRotationLimit'])->name('rotationLimit');
-                // 0턴 자동 정리 — 성별마다 홈 테이블을 고르게 재배정 (apply=1 저장 / 아니면 미리보기)
+                // 0턴 테이블 최적화 — 성별마다 홈 테이블을 고르게 재배정 (apply=1 저장 / 아니면 미리보기)
                 Route::post('/auto-arrange', [SeatingController::class, 'seatingAutoArrange'])->name('autoArrange');
                 // 테이블 1개 삭제 — 진행 중에도 남자들의 현재 자리가 유지되도록 홈 테이블 재계산
                 Route::delete('/table', [SeatingController::class, 'seatingTableDelete'])->name('tableDelete');

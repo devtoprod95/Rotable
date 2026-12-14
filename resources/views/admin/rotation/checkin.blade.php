@@ -39,7 +39,7 @@
     }
 
     /* 참여자 카드: ① 번호표 · 닉네임/플랫폼/테이블 · 상태  ② 항목명:값 정보  ③ 버튼 */
-    .checkin-row{ display:block; padding:.85rem 1rem; }
+    .checkin-row{ display:flex; flex-direction:column; padding:.85rem 1rem; }
     .checkin-row .ck-top{ display:flex; align-items:center; gap:.75rem; }
     .checkin-row .ck-ticket{ flex:0 0 auto; width:60px; min-height:52px; border-radius:12px; display:flex; flex-direction:column;
         align-items:center; justify-content:center; line-height:1.1; text-align:center; }
@@ -64,9 +64,19 @@
     .checkin-row .ck-info > div{ display:flex; gap:.5rem; font-size:.86rem; line-height:1.55; }
     .checkin-row .ck-info dt{ flex:0 0 58px; color:#868e96; font-weight:700; margin:0; }
     .checkin-row .ck-info dd{ flex:1 1 auto; margin:0; color:#343a40; overflow-wrap:anywhere; }
-    .checkin-row .ck-actions{ display:flex; flex-wrap:wrap; gap:.4rem; margin-top:.6rem; }
+    .checkin-row .ck-actions{ display:flex; flex-wrap:wrap; gap:.4rem; margin-top:auto; padding-top:.6rem; }
     .checkin-row .ck-actions .btn{ min-height:38px; }
     .checkin-row .ck-actions .btn-checkin-del{ margin-left:auto; }
+    /* 성별 보기 + 정렬: 모바일은 위아래 전체 폭, 데스크톱은 한 줄 (행사 상세 참여자와 같은 모양) */
+    .ck-view-bar{ display:flex; flex-direction:column; gap:.5rem; }
+    .ck-view-bar .ck-gender-tabs{ width:100%; }
+    .ck-gender-tabs .btn{ min-height:44px; font-weight:700; font-size:1rem; }
+    .ck-sort-select{ min-height:44px; font-weight:600; }
+    @media (min-width: 768px){
+        .ck-view-bar{ flex-direction:row; align-items:center; }
+        .ck-view-bar .ck-gender-tabs{ flex:0 1 420px; }
+        .ck-sort-select{ flex:0 0 280px; width:280px; }
+    }
     /* 남/여 목록 머리: 현황 숫자를 항목명과 함께 3칸으로 */
     .ck-col-stats{ display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); gap:.3rem; width:100%; }
     .ck-col-stats > div{ background:rgba(255,255,255,.75); border-radius:10px; padding:.35rem .25rem; text-align:center; }
@@ -289,11 +299,32 @@
         </div>
     </div>
 
+    {{-- 성별 보기 + 정렬 (행사 상세 참여자와 같은 방식). 정렬은 ?sort= 로 유지 --}}
+    <div class="col-12">
+        <div class="ck-view-bar">
+            <div class="btn-group ck-gender-tabs" role="group" aria-label="성별 보기">
+                <input type="radio" class="btn-check" name="ckGenderFilter" id="ckgAll" value="" autocomplete="off" checked>
+                <label class="btn btn-outline-secondary" for="ckgAll"><i class="ti ti-users me-1"></i>전체</label>
+                <input type="radio" class="btn-check" name="ckGenderFilter" id="ckgM" value="M" autocomplete="off">
+                <label class="btn btn-outline-blue" for="ckgM">남</label>
+                <input type="radio" class="btn-check" name="ckGenderFilter" id="ckgF" value="F" autocomplete="off">
+                <label class="btn btn-outline-pink" for="ckgF">여</label>
+            </div>
+            <select class="form-select ck-sort-select" id="ckSortSelect" aria-label="명단 정렬">
+                <option value="ticket">기본 (상태 · 번호표 순)</option>
+                <option value="login_desc">최근 접속 순</option>
+                <option value="login_asc">오래된 접속 순 (기록 없음 먼저)</option>
+                <option value="active_desc">마지막 활동 최신순</option>
+                <option value="active_asc">마지막 활동 오래된 순 (기록 없음 먼저)</option>
+            </select>
+        </div>
+    </div>
+
     {{-- 남 / 여 구분 리스트 --}}
     <div class="col-12">
         <div class="row row-cards">
             {{-- 남 --}}
-            <div class="col-12 col-lg-6">
+            <div class="col-12 col-lg-6 ck-col" data-gender-col="M">
                 <div class="card">
                     <div class="card-header bg-blue-lt flex-column align-items-stretch gap-2" role="button" tabindex="0" style="cursor:pointer;"
                          data-bs-toggle="collapse" data-bs-target="#maleCollapse" aria-expanded="true" aria-controls="maleCollapse">
@@ -313,7 +344,7 @@
                 </div>
             </div>
             {{-- 여 --}}
-            <div class="col-12 col-lg-6">
+            <div class="col-12 col-lg-6 ck-col" data-gender-col="F">
                 <div class="card">
                     <div class="card-header bg-pink-lt flex-column align-items-stretch gap-2" role="button" tabindex="0" style="cursor:pointer;"
                          data-bs-toggle="collapse" data-bs-target="#femaleCollapse" aria-expanded="true" aria-controls="femaleCollapse">
@@ -519,6 +550,21 @@
             return (a.name || '').localeCompare(b.name || '', 'ko');
         }
 
+        // 선택한 정렬(#ckSortSelect)의 비교 함수. 접속·활동 시각은 입장등록한 회원(r.member)만 있고,
+        // 기록이 없으면 가장 오래된 것으로 본다. 값이 같으면 기본 정렬(상태·번호표)을 따른다.
+        function currentSort(){
+            var mode = $('#ckSortSelect').val() || 'ticket';
+            var field = mode.indexOf('login') === 0 ? 'last_login_at' : (mode.indexOf('active') === 0 ? 'last_active_at' : null);
+            if(!field){ return byTicketThenName; }
+            var dir = mode.slice(-3) === 'asc' ? 1 : -1;
+            function at(r){ return (r.member && r.member[field]) ? String(r.member[field]) : ''; }
+            return function(a, b){
+                var va = at(a), vb = at(b);
+                if(va !== vb){ return (va < vb ? -1 : 1) * dir; }
+                return byTicketThenName(a, b);
+            };
+        }
+
         // 참여자 카드 1장. 행 전체를 탭하면 체크인(번호표 입력/자동) 또는 취소, 아래 버튼으로 프로필/번호·테이블/삭제.
         function hhmm(v){ return v ? String(v).slice(-5) : ''; }
         function row(r){
@@ -584,7 +630,7 @@
             if(r.registered && r.registered_at){ times.push('입장등록 ' + esc(hhmm(r.registered_at))); }
             if(times.length){ info += `<div><dt>시각</dt><dd>${times.join(' · ')}</dd></div>`; }
             if(r.registered && r.member){
-                info += `<div><dt>접속</dt><dd>${r.member.last_login_at ? '마지막 로그인 ' + esc(String(r.member.last_login_at).slice(5)) : '<span class="text-secondary">로그인 기록 없음</span>'}${r.member.last_active_at ? ' · 마지막 활동 ' + esc(String(r.member.last_active_at).slice(5)) : ''}</dd></div>`;
+                info += `<div><dt>접속</dt><dd>${r.member.last_login_at ? '마지막 로그인 ' + esc(String(r.member.last_login_at).slice(5)) : '<span class="text-secondary">로그인 기록 없음</span>'}${r.member.last_active_at ? ' · 마지막 활동 ' + esc(String(r.member.last_active_at).slice(5)) : ' · <span class="text-secondary">마지막 활동 기록 없음</span>'}</dd></div>`;
                 info += `<div><dt>리뷰</dt><dd>${r.member.result_reviewed_at
                     ? '<span class="badge bg-green-lt"><i class="ti ti-photo-check me-1"></i>첨부 완료</span> <span class="text-secondary small">' + esc(String(r.member.result_reviewed_at).slice(5)) + '</span>'
                     : '<span class="badge bg-secondary-lt">미첨부</span>'}</dd></div>`;
@@ -659,7 +705,7 @@
                 $(emptySel).show();
             } else {
                 $(emptySel).hide();
-                $(listSel).html(rows.slice().sort(byTicketThenName).map(row).join(''));
+                $(listSel).html(rows.slice().sort(currentSort()).map(row).join(''));
             }
         }
 
@@ -672,7 +718,49 @@
 
             fillColumn('male',   males);
             fillColumn('female', females);
+            equalizeRows();
         }
+
+        // 남/여 칸을 나란히 볼 때(PC 좌우 2칸) 같은 순번 카드의 높이를 큰 쪽에 맞춘다. (모바일 1열이면 해제)
+        function equalizeRows(){
+            var $rows = $('.checkin-row').css('min-height', '');
+            if(window.innerWidth < 992 || $('input[name="ckGenderFilter"]:checked').val()){ return; }
+            var m = $('#maleList .checkin-row:visible').get();
+            var f = $('#femaleList .checkin-row:visible').get();
+            for(var i = 0; i < Math.min(m.length, f.length); i++){
+                var h = Math.max(m[i].offsetHeight, f[i].offsetHeight);
+                m[i].style.minHeight = h + 'px';
+                f[i].style.minHeight = h + 'px';
+            }
+        }
+        $(window).on('resize', equalizeRows);
+        $(document).on('shown.bs.collapse hidden.bs.collapse', '#maleCollapse, #femaleCollapse', equalizeRows);
+
+        // 성별 보기: 고른 성별 칸만 남기고 넓게 (전체면 좌우 반반)
+        $('input[name="ckGenderFilter"]').on('change', function(){
+            var g = $('input[name="ckGenderFilter"]:checked').val();
+            $('.ck-col').each(function(){
+                var hide = !!g && $(this).data('gender-col') !== g;
+                $(this).toggleClass('d-none', hide)
+                       .toggleClass('col-lg-6', !g)
+                       .toggleClass('col-lg-12', !!g);
+            });
+            equalizeRows();
+        });
+
+        // 정렬: 바꾸면 다시 그리고, ?sort= 에 남겨 새로고침·자동 갱신에도 유지한다. (알 수 없는 값은 무시)
+        (function(){
+            var saved = new URL(window.location.href).searchParams.get('sort');
+            if(saved && $('#ckSortSelect option[value="' + saved.replace(/[^a-z_]/g, '') + '"]').length){
+                $('#ckSortSelect').val(saved);
+            }
+        })();
+        $('#ckSortSelect').on('change', function(){
+            var url = new URL(window.location.href);
+            if(this.value === 'ticket'){ url.searchParams.delete('sort'); } else { url.searchParams.set('sort', this.value); }
+            history.replaceState(null, '', url);
+            render();
+        });
 
         // 목록 조회. 동시에 여러 번 요청되지 않도록 진행 중이면 건너뛴다.
         // 처음 열 때와 [새로고침] 버튼에서 쓰고, 마지막 갱신 시각과 실패 여부를 화면에 표시한다.

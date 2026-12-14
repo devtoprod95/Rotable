@@ -64,7 +64,9 @@ function MemberChip({
                 `block w-full rounded-xl border p-3 text-left transition ${toneCls}` +
                 (selectable && selected ? ' ring-2 ring-primary ring-offset-1' : '') +
                 (!selectable && votedBadge ? ' ring-2 ring-primary ring-offset-1' : '') +
-                (selectable ? (clickable ? ' active:scale-[0.99]' : ' opacity-50') : '')
+                // 최대 인원을 이미 골라 더 고를 수 없는 카드도 흐리게 하지 않는다. (상세·MBTI 버튼은 계속 쓸 수 있어 꺼진 것처럼 보이면 헷갈린다)
+                // 대신 오른쪽 체크 표시만 점선·회색으로 바꿔 "지금은 선택 불가"를 알린다.
+                (selectable ? (clickable ? ' active:scale-[0.99]' : ' cursor-default') : '')
             }
         >
             <div className="flex items-center gap-2">
@@ -134,11 +136,14 @@ function MemberChip({
                 )}
                 {selectable && (
                     <span
+                        title={!clickable ? '최대 인원을 골랐어요. 다른 상대를 해제하면 고를 수 있어요.' : undefined}
                         className={
                             'ml-auto flex h-6 w-6 items-center justify-center rounded-full border text-sm font-bold ' +
                             (selected
                                 ? 'border-primary bg-primary text-white'
-                                : 'border-secondary-200 text-transparent')
+                                : clickable
+                                    ? 'border-secondary-200 text-transparent'
+                                    : 'border-dashed border-gray-300 bg-gray-100 text-transparent')
                         }
                     >
                         ✓

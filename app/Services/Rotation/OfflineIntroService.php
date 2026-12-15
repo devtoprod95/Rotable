@@ -5,13 +5,14 @@ namespace App\Services\Rotation;
 use App\Models\EventRoster;
 use App\Models\EventRound;
 use App\Models\Member;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
  * 오프라인 로테이블 소개 공개 페이지(/public/offline)에 쓸 데이터.
  *
  * - 예정 일정 · 라인업은 저장하지 않고 원본(event_rounds · event_rosters)에서 매번 읽는다.
- * - 라인업은 상세페이지 참가자 명단과 같은 정보(년생 · 직업 · 키)만 보여준다. 이름 · 닉네임 · 연락처는 내보내지 않는다.
+ * - 라인업은 상세페이지 참가자 명단과 같은 정보(년생 · 직업 · 키 · 매력)와 남/여 평균 나이 · 키만 보여준다. 이름 · 닉네임 · 연락처는 내보내지 않는다.
  * - 이탈(환불) 처리된 신청자는 EventRoster::notLeft() 로 뺀다.
  */
 class OfflineIntroService
@@ -47,10 +48,12 @@ class OfflineIntroService
                         'age'    => $r->birth_year !== null ? sprintf('%02d년생', $r->birth_year % 100) : '',
                         'job'    => (string) ($r->job ?? ''),
                         'height' => $r->height !== null ? $r->height . 'cm' : '',
+                        'merit'  => (string) ($r->merit ?? ''),
                     ]);
                 $males   = $rows->where('gender', Member::GENDER_MALE)->map(fn (array $r): array => array_diff_key($r, ['gender' => 0]))->values()->all();
                 $females = $rows->where('gender', Member::GENDER_FEMALE)->map(fn (array $r): array => array_diff_key($r, ['gender' => 0]))->values()->all();
                 $time    = $event->event_time;
+                $avg     = fn (string $gender): array => $this->averages($event->rosters->where('gender', $gender));
 
                 return [
                     'id'         => $event->id,
@@ -65,10 +68,29 @@ class OfflineIntroService
                     'female'     => count($females),
                     'males'      => $males,
                     'females'    => $females,
+                    'avg'        => ['m' => $avg(Member::GENDER_MALE), 'f' => $avg(Member::GENDER_FEMALE)],
                 ];
             })
             ->values()
             ->all();
+    }
+
+    /**
+     * 명단의 평균 나이 · 평균 키 (반올림한 정수, 값이 없으면 null).
+     * 나이는 상세페이지 명단 평균(detail.blade.php manAgeOf)과 같은 기준: 올해 - 출생연도.
+     *
+     * @param  Collection<int, EventRoster>  $rosters
+     * @return array{age:int|null, height:int|null}
+     */
+    private function averages(Collection $rosters): array
+    {
+        $years   = $rosters->pluck('birth_year')->filter(fn ($v) => $v !== null);
+        $heights = $rosters->pluck('height')->filter(fn ($v) => $v !== null && $v >= 100 && $v <= 230);
+
+        return [
+            'age'    => $years->isNotEmpty() ? (int) round(now()->year - $years->avg()) : null,
+            'height' => $heights->isNotEmpty() ? (int) round($heights->avg()) : null,
+        ];
     }
 
     /**

@@ -2,7 +2,7 @@
     오프라인 로테이블 소개 공개 페이지 (/public/offline, 비인증).
     online.rotable.kr 랜딩과 같은 구성 · 색(brand 분홍 #ff2d8a · 코랄)으로 오프라인 서비스를 소개한다.
     컨트롤러(PublicOfflineController@index)에서 받는 값:
-    - $schedules : OfflineIntroService::upcoming() — 예정 행사 + 라인업(년생 · 직업 · 키만, 이름 · 연락처 없음)
+    - $schedules : OfflineIntroService::upcoming() — 예정 행사 + 라인업(년생 · 직업 · 키 · 매력, 이름 · 연락처 없음) + 남/여 평균 나이 · 키(avg)
     - $totals    : 종료된 행사 기준 누적 숫자 {events, people, pairs}
     - $platforms : 유형별 신청 플랫폼 링크 (config/promo.php)
     - $images    : 현장 사진 · 후기 이미지 주소
@@ -93,6 +93,20 @@
 
     $heroPhotos = array_values(array_merge(array_slice($images['solo'], 0, 3), array_slice($images['wine'], 0, 2), array_slice($images['solo'], 3)));
     $nextTwo    = array_slice($schedules, 0, 2);
+    // 일정 달력: 이번 달 · 다음 달 2개. 날짜별 일정은 $schedules(예정 일정) 만 쓴다.
+    $byDate = [];
+    foreach ($schedules as $sc) { $byDate[$sc['date']][] = $sc; }
+    $calMonths = [];
+    foreach ([0, 1] as $add) {
+        $first = now()->startOfMonth()->addMonthsNoOverflow($add);
+        $cells = array_fill(0, $first->dayOfWeek, null); // 앞쪽 빈칸 (일요일 시작)
+        for ($d = 1; $d <= $first->daysInMonth; $d++) {
+            $day     = $first->copy()->day($d);
+            $cells[] = ['d' => $d, 'date' => $day->format('Y-m-d'), 'past' => $day->lt(now()->startOfDay()), 'today' => $day->isToday(), 'dow' => $day->dayOfWeek];
+        }
+        while (count($cells) % 7) { $cells[] = null; }
+        $calMonths[] = ['label' => $first->format('Y년 n월'), 'cells' => $cells];
+    }
     $LINEUP_FOLD = 6; // 일정 카드 안 라인업: 성별당 이만큼 먼저 보이고 나머지는 [모두 보기]
 
     $jsonLd = [
@@ -223,6 +237,35 @@
         .stat b small{ font-size:.5em; color:var(--b700); margin-left:2px; }
         .stat span{ color:var(--z600); font-weight:700; font-size:.88rem; }
 
+        /* ── 일정 달력 (이번 달 · 다음 달) ── */
+        .cal-wrap{ display:grid; gap:16px; margin-top:20px; }
+        @media (min-width: 768px){ .cal-wrap{ grid-template-columns:repeat(2, minmax(0, 1fr)); } }
+        .cal{ border-radius:24px; border:1px solid var(--b100); background:#fff; padding:16px 12px 14px; box-shadow:0 18px 40px -32px rgba(179,15,102,.45); }
+        @media (min-width: 640px){ .cal{ padding:20px 18px 18px; } }
+        .cal-head{ display:flex; align-items:center; justify-content:space-between; padding:0 4px 10px; }
+        .cal-head b{ font-size:1.15rem; font-weight:900; }
+        .cal-head small{ font-size:.8rem; font-weight:700; color:var(--z500); }
+        .cal-grid{ display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:4px; }
+        .cal-dow{ text-align:center; font-size:.75rem; font-weight:800; color:var(--z500); padding:2px 0 6px; }
+        .cal-dow.sun{ color:#e11d48; } .cal-dow.sat{ color:#2563eb; }
+        .cal-day{ position:relative; display:flex; flex-direction:column; align-items:center; justify-content:flex-start; gap:3px; min-height:58px; padding:6px 2px; border-radius:12px; border:0; background:transparent; font-family:inherit; color:var(--z700); font-size:.9rem; font-weight:700; }
+        @media (min-width: 640px){ .cal-day{ min-height:66px; } }
+        .cal-day.sun{ color:#e11d48; } .cal-day.sat{ color:#2563eb; }
+        .cal-day.past{ color:#d4d4d8; }
+        .cal-day.today .n{ display:inline-flex; align-items:center; justify-content:center; width:24px; height:24px; border-radius:50%; box-shadow:inset 0 0 0 1.5px var(--b300); }
+        .cal-day.has{ cursor:pointer; background:var(--b50); box-shadow:inset 0 0 0 1px var(--b200); color:var(--z900); font-weight:900; }
+        .cal-day.has:active{ transform:scale(.96); }
+        @media (hover: hover){ .cal-day.has:hover{ background:var(--b100); } }
+        .cal-day .evs{ display:flex; flex-direction:column; gap:2px; width:100%; }
+        .cal-day .ev-chip{ display:block; width:100%; border:0; cursor:pointer; font-family:inherit; padding:3px 2px; border-radius:6px; font-size:.66rem; font-weight:800; line-height:1.35; color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; background:linear-gradient(135deg, var(--b500), var(--coral)); }
+        .cal-day .ev-chip.wine{ background:linear-gradient(135deg, #7a1f3d, #c2255c); }
+        .cal-legend{ display:flex; flex-wrap:wrap; gap:6px 14px; margin-top:12px; font-size:.8rem; font-weight:700; color:var(--z600); }
+        .cal-legend i{ display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:5px; vertical-align:-1px; background:linear-gradient(135deg, var(--b500), var(--coral)); }
+        .cal-legend i.wine{ background:linear-gradient(135deg, #7a1f3d, #c2255c); }
+        .ev{ scroll-margin-top:calc(var(--hh) + 60px); }
+        .ev.is-flash{ animation:evFlash 1.4s ease; }
+        @keyframes evFlash{ 0%,100%{ box-shadow:0 18px 40px -30px rgba(179,15,102,.45); } 30%{ box-shadow:0 0 0 4px var(--b300); } }
+
         /* ── 일정 + 라인업 (일정 카드마다 라인업을 바로 보여준다) ── */
         .filter{ display:flex; gap:8px; flex-wrap:wrap; }
         .filter button{ min-height:44px; padding:0 16px; border-radius:999px; border:1px solid var(--b200); background:#fff; font-weight:800; color:var(--b700); cursor:pointer; font-family:inherit; font-size:.92rem; }
@@ -258,16 +301,31 @@
         .lu-col.f{ background:var(--female-bg); box-shadow:inset 0 0 0 1px var(--female-line); }
         .lu-col h4{ margin:0 0 6px; display:flex; flex-wrap:wrap; justify-content:space-between; gap:0 4px; font-size:.92rem; font-weight:900; padding:2px 4px; }
         .lu-col.m h4{ color:var(--male); } .lu-col.f h4{ color:var(--female); }
-        .lu-p{ display:flex; gap:8px; align-items:center; height:64px; padding:0 8px; border-radius:12px; background:#fff; margin-top:6px; overflow:hidden; }
+        .lu-p{ display:flex; gap:8px; align-items:center; height:86px; padding:0 8px; border-radius:12px; background:#fff; margin-top:6px; overflow:hidden; }
         .lu-p .no{ flex:0 0 auto; width:24px; height:24px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:.72rem; font-weight:900; color:#fff; }
         .lu-col.m .no{ background:#38bdf8; } .lu-col.f .no{ background:#fb7185; }
         .lu-p .t{ flex:1; min-width:0; }
-        .lu-p .t b{ display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; font-size:.9rem; font-weight:800; line-height:1.3; }
+        .lu-p .t b{ display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:.9rem; font-weight:800; line-height:1.3; }
         .lu-p .t span{ display:block; font-size:.78rem; color:var(--z500); font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+        .lu-p .t .mr{ display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; white-space:normal; margin-top:2px; font-size:.76rem; font-weight:700; line-height:1.35; color:var(--z700); }
+        .lu-p .t .mr::before{ content:'✨ '; }
         .lu-p.wait .t b{ color:#c4b5bd; }
+        .lu-avg{ display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:4px; margin:0 0 4px; }
+        .lu-avg div{ display:flex; flex-direction:column; align-items:center; padding:6px 2px; border-radius:10px; background:#fff; }
+        .lu-avg small{ font-size:.7rem; font-weight:700; color:var(--z500); line-height:1.2; white-space:nowrap; }
+        .lu-avg b{ font-size:1rem; font-weight:900; line-height:1.3; white-space:nowrap; }
+        .lu-col.m .lu-avg b{ color:var(--male); } .lu-col.f .lu-avg b{ color:var(--female); }
+        .lu-avg b em{ font-style:normal; font-size:.72rem; margin-left:1px; }
         .lu-p.is-fold{ display:none; }
         .lineup.is-open .lu-p.is-fold{ display:flex; }
         .lu-more{ margin-top:10px; width:100%; min-height:42px; border-radius:12px; border:1px dashed var(--b300); background:#fff; color:var(--b700); font-weight:800; font-family:inherit; cursor:pointer; }
+        /* PC: 칸이 넓어 카드 글자가 왼쪽에 몰려 보이므로, 성별 칸 안에서 카드를 2열로 놓는다 */
+        .lu-list{ display:block; }
+        @media (min-width: 900px){
+            .lu-list{ display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:6px; margin-top:6px; }
+            .lu-list .lu-p{ margin-top:0; }
+            .lu-avg{ max-width:320px; margin:0 auto 4px; }
+        }
         @media (max-width: 380px){ .lu-cols{ gap:6px; } .lu-col{ padding:6px; } .lu-p{ gap:6px; padding:0 6px; } .lu-p .t b{ font-size:.85rem; } .lu-p .t span{ font-size:.74rem; } }
 
         /* ── 프로그램 ── */
@@ -516,6 +574,44 @@
             <h2 id="schedule-title">이번엔 어떤 분들이 오실까요?</h2>
             <p class="lead">일정마다 지금까지 신청한 분들의 직업 · 나이 · 키를 미리 보여 드려요. 이름과 연락처는 공개하지 않아요. 행사는 <b>최소 4:4 이상</b>으로 진행되고, 인원이 모이지 않으면 취소 · 100% 환불돼요. 자리는 선착순으로 마감돼요.</p>
 
+            {{-- 일정 달력: 일정 있는 날을 누르면 아래 그 일정 카드로 이동 --}}
+            <div class="cal-wrap" aria-label="일정 달력">
+                @foreach ($calMonths as $cm)
+                    <div class="cal" data-aos="fade-up" data-aos-delay="{{ $loop->index * 80 }}">
+                        <div class="cal-head"><b>{{ $cm['label'] }}</b><small>{{ $loop->first ? '이번 달' : '다음 달' }}</small></div>
+                        <div class="cal-grid">
+                            @foreach (['일', '월', '화', '수', '목', '금', '토'] as $i => $w)
+                                <div class="cal-dow {{ $i === 0 ? 'sun' : ($i === 6 ? 'sat' : '') }}">{{ $w }}</div>
+                            @endforeach
+                            @foreach ($cm['cells'] as $cell)
+                                @if ($cell === null)
+                                    <div></div>
+                                @else
+                                    @php
+                                        $evs = $byDate[$cell['date']] ?? [];
+                                        $cls = trim(($cell['dow'] === 0 ? 'sun ' : ($cell['dow'] === 6 ? 'sat ' : '')) . ($cell['past'] ? 'past ' : '') . ($cell['today'] ? 'today ' : '') . (count($evs) ? 'has' : ''));
+                                    @endphp
+                                    @if (count($evs))
+                                        {{-- 날짜를 누르면 그날 첫 일정, 시간 칩을 누르면 그 일정으로 이동 --}}
+                                        <div class="cal-day {{ $cls }}" data-go="ev-{{ $evs[0]['id'] }}">
+                                            <span class="n">{{ $cell['d'] }}</span>
+                                            <span class="evs">
+                                                @foreach ($evs as $e)
+                                                    <button type="button" class="ev-chip {{ $e['type'] === 'wine' ? 'wine' : '' }}" data-go="ev-{{ $e['id'] }}" aria-label="{{ $cell['d'] }}일 {{ $e['time'] }} {{ $e['type_label'] }} 일정 보기">{{ $e['time'] }}</button>
+                                                @endforeach
+                                            </span>
+                                        </div>
+                                    @else
+                                        <div class="cal-day {{ $cls }}"><span class="n">{{ $cell['d'] }}</span></div>
+                                    @endif
+                                @endif
+                            @endforeach
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+            <div class="cal-legend"><span><i></i>💘 1:1 로테이션</span><span><i class="wine"></i>🍷 와인파티</span><span>날짜를 누르면 그 일정으로 이동해요</span></div>
+
             <div class="filter gap" role="tablist" aria-label="행사 유형">
                 <button type="button" class="is-on" data-filter="all">전체</button>
                 <button type="button" data-filter="one">💘 1:1 로테이션</button>
@@ -561,13 +657,19 @@
                                         @foreach (['m' => ['label' => '🙋‍♂️ 남자', 'list' => $sc['males']], 'f' => ['label' => '🙋‍♀️ 여자', 'list' => $sc['females']]] as $g => $col)
                                             <div class="lu-col {{ $g }}">
                                                 <h4><span>{{ $col['label'] }}</span><span>{{ count($col['list']) }} / {{ $rows }}</span></h4>
+                                                @php $av = $sc['avg'][$g]; @endphp
+                                                <div class="lu-avg">
+                                                    <div><small>평균 나이</small><b>{!! $av['age'] !== null ? number_format($av['age']) . '<em>세</em>' : '-' !!}</b></div>
+                                                    <div><small>평균 키</small><b>{!! $av['height'] !== null ? number_format($av['height']) . '<em>cm</em>' : '-' !!}</b></div>
+                                                </div>
+                                                <div class="lu-list">
                                                 @for ($i = 0; $i < $rows; $i++)
                                                     @php $p = $col['list'][$i] ?? null; $fold = $i >= $LINEUP_FOLD ? ' is-fold' : ''; @endphp
                                                     @if ($p)
                                                         @php $bits = array_values(array_filter([$p['age'], $p['height']])); @endphp
                                                         <div class="lu-p{{ $fold }}">
                                                             <span class="no">{{ $i + 1 }}</span>
-                                                            <div class="t"><b>{{ $p['job'] !== '' ? $p['job'] : '직장인' }}</b><span>{{ $bits ? implode(' · ', $bits) : '프로필 준비 중' }}</span></div>
+                                                            <div class="t"><b>{{ $p['job'] !== '' ? $p['job'] : '직장인' }}</b><span>{{ $bits ? implode(' · ', $bits) : '프로필 준비 중' }}</span>@if ($p['merit'] !== '')<span class="mr">{{ $p['merit'] }}</span>@endif</div>
                                                         </div>
                                                     @else
                                                         <div class="lu-p wait{{ $fold }}">
@@ -576,6 +678,7 @@
                                                         </div>
                                                     @endif
                                                 @endfor
+                                                </div>
                                             </div>
                                         @endforeach
                                     </div>
@@ -928,6 +1031,20 @@
     }
     document.querySelectorAll('.filter button').forEach(function (b) { b.addEventListener('click', function () { setFilter(b.getAttribute('data-filter')); }); });
     document.querySelectorAll('[data-filter-go]').forEach(function (a) { a.addEventListener('click', function () { setFilter(a.getAttribute('data-filter-go')); }); });
+
+    // 달력: 일정 있는 날을 누르면 전체 필터로 바꾸고 그 일정 카드로 스크롤 + 잠깐 강조
+    document.querySelectorAll('[data-go]').forEach(function (b) {
+        b.addEventListener('click', function (e) {
+            e.stopPropagation(); // 시간 칩을 누르면 바깥 날짜 칸(첫 일정)으로 가지 않게
+            var card = document.getElementById(b.getAttribute('data-go'));
+            if (!card) { return; }
+            if (card.style.display === 'none') { setFilter('all'); }
+            card.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+            card.classList.remove('is-flash');
+            void card.offsetWidth;
+            card.classList.add('is-flash');
+        });
+    });
 
     // 라인업 모두 보기 / 접기
     document.querySelectorAll('[data-more]').forEach(function (b) {

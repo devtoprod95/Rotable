@@ -1155,10 +1155,11 @@
                         var parts = info.split('·').map(function(x){ return x.trim(); });
                         var height = (parts[0] || '').replace(/cm$/i,'').trim();
                         people.push({
-                            height: height,
-                            job:    parts[1] || '',
-                            age:    parts[2] || '',
-                            merit:  $(this).children('[data-roster-merit]').first().text().trim()
+                            height:     height,
+                            job:        parts[1] || '',
+                            age:        parts[2] || '',
+                            merit:      $(this).children('[data-roster-merit]').first().text().trim(),
+                            birth_year: $info.attr('data-birth') || null // 체크인 명단에서 불러온 출생연도 (평균 나이 계산용, 화면엔 안 보임)
                         });
                     });
                     return people;
@@ -1211,7 +1212,7 @@
                 return ''
                   + '<div style="height:' + cellHeight + '; padding:' + cellPadding + '; border-bottom:2px solid ' + borderColor + '; text-align:center; display:flex; flex-direction:column; justify-content:center;">'
                   +   '<div style="font-weight:900; font-size:' + cellNoSize + '; color:#000000;">' + (i + 1) + '호</div>'
-                  +   '<div data-roster-info="1" style="color:#000000; font-weight:800; font-size:' + cellInfoSize + '; margin-top:4px; word-break:keep-all;">' + esc(p.height) + 'cm · ' + esc(p.job) + ' · ' + esc(p.age) + '</div>'
+                  +   '<div data-roster-info="1"' + (birthYearOf(p) ? ' data-birth="' + birthYearOf(p) + '"' : '') + ' style="color:#000000; font-weight:800; font-size:' + cellInfoSize + '; margin-top:4px; word-break:keep-all;">' + esc(p.height) + 'cm · ' + esc(p.job) + ' · ' + esc(p.age) + '</div>'
                   + (p.merit ? '<div data-roster-merit="1" style="color:#374151; font-weight:700; font-size:' + meritSize + '; margin-top:3px; line-height:1.3; word-break:keep-all;">' + esc(p.merit) + '</div>' : '')
                   + '</div>';
             }
@@ -1388,7 +1389,7 @@
                 html +=       '</div>';
                 html +=     '</div>';
                 // 남/여 나이·키 분포도 (명단 값으로 자동 집계)
-                html +=     distributionHtml('📊 나이 분포', males, females, function(p){ return ageBucket(p.age); }, function(p){ return ageSortValue(p.age); }, '평균 나이', '세');
+                html +=     distributionHtml('📊 나이 분포', males, females, function(p){ return ageBucket(p.age); }, function(p){ return manAgeOf(p); }, '평균 나이 (만)', '세');
                 html +=     distributionHtml('📏 키 분포', males, females, function(p){ return heightBucket(p.height); }, function(p){ var h = heightSortValue(p.height); return (isFinite(h) && h >= 100 && h <= 230) ? h : NaN; }, '평균 키', 'cm');
                 html +=   '</div>';
                 html += '</div>';
@@ -1544,7 +1545,7 @@
                 );
             }
             return $(
-                '<tr>'
+                '<tr' + (birthYearOf(p) ? ' data-birth="' + birthYearOf(p) + '"' : '') + '>'
                 + ROSTER_NO_CELL
                 + '<td><input type="text" class="form-control form-control-sm roster-height" value="' + $('<i>').text(p.height || '').html() + '"></td>'
                 + '<td><input type="text" class="form-control form-control-sm roster-job" value="' + $('<i>').text(p.job || '').html() + '"></td>'
@@ -1554,6 +1555,9 @@
                 + '</tr>'
             );
         }
+
+        // 나이 칸을 직접 고치면, 불러온 출생연도는 더 이상 맞지 않을 수 있어 버린다. (평균은 고친 표기로 계산)
+        $(document).on('input', '#rosterEditorBody .roster-age', function(){ $(this).closest('tr').removeAttr('data-birth'); });
 
         // 각 컬럼의 번호(N호)와 인원수 뱃지를 다시 매긴다.
         // 번호(N호)는 모집중 자리 포함 전체 순번, 인원수 뱃지는 실제 참여자(모집중 제외)만 센다.
@@ -1585,10 +1589,11 @@
                             return;
                         }
                         arr.push({
-                            height: $(this).find('.roster-height').val().trim(),
-                            job:    $(this).find('.roster-job').val().trim(),
-                            age:    $(this).find('.roster-age').val().trim(),
-                            merit:  $(this).find('.roster-merit').val().trim()
+                            height:     $(this).find('.roster-height').val().trim(),
+                            job:        $(this).find('.roster-job').val().trim(),
+                            age:        $(this).find('.roster-age').val().trim(),
+                            merit:      $(this).find('.roster-merit').val().trim(),
+                            birth_year: $(this).attr('data-birth') || null
                         });
                     });
                     return arr;
@@ -1698,6 +1703,21 @@
                 rows.forEach(function(r){ $tbody.append(r.el); });
             });
             renumberRoster();
+        }
+
+        // 명단 행의 출생연도(4자리). 체크인 명단에서 불러온 값만 있고, 직접 입력한 행은 없다(null).
+        function birthYearOf(p){
+            var by = parseInt(p && p.birth_year, 10);
+            return (by >= 1900 && by <= 2100) ? by : null;
+        }
+        // 평균 나이용 만 나이. 출생연도가 있으면 "올해 - 출생연도"(생일이 지난 기준 만 나이)로 계산한다.
+        //  - 명단에 "30대" 처럼 대(代)로 보여도 실제 출생연도로 평균을 낸다. (예: 97년생 → 2026년 기준 29세)
+        //  - 출생연도가 없는(직접 입력한) 행만 표기에서 추정한다: "29세" → 29, "97년생" → 올해-1997, "30대" → 35(구간 가운데)
+        //  - 한국식 나이(+1)는 쓰지 않는다. 명단 표기(rosterAgeText)는 기존대로 한국식 나이로 대(代)를 나눈다.
+        function manAgeOf(p){
+            var by = birthYearOf(p);
+            if (by) { return new Date().getFullYear() - by; }
+            return ageSortValue(p && p.age);
         }
 
         // 출생연도 → 명단 나이 표기. 한국식 나이(올해 - 출생연도 + 1) 기준으로 대(代)를 계산한다.

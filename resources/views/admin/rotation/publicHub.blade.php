@@ -51,19 +51,17 @@
                 <div class="text-muted mb-3" style="font-size:.85rem;">로그인 없이 접속 가능 — 링크를 그대로 공유하세요.</div>
 
                 <div class="row row-cards g-3 mb-4">
-                    {{-- 홍보(신청 안내) --}}
+                    {{-- 오프라인 소개 (구 홍보 신청 안내 페이지를 대체) --}}
                     <div class="col-12 col-sm-6 col-lg-4">
                         <div class="pub-card">
                             <div class="pub-card__ico">📣</div>
-                            <div class="pub-card__title">홍보 페이지 (신청 안내)</div>
+                            <div class="pub-card__title">오프라인 소개 페이지</div>
                             <div class="pub-card__desc">
-                                유형별 소개·다가오는 일정·핵심 기능과 문토·프립 신청 링크를 담은 홍보 페이지예요.
+                                소개 · 일정별 라인업 · 서비스 화면 · 사용법 · FAQ 와 문토 · 프립 신청 링크를 한 페이지에 담았어요.
                             </div>
                             <div class="pub-variants">
-                                <a href="{{ route('public.promo', ['type' => 'one']) }}" target="_blank" rel="noopener"
-                                   class="btn btn-sm btn-outline-pink">1:1 소개팅</a>
-                                <a href="{{ route('public.promo', ['type' => 'wine']) }}" target="_blank" rel="noopener"
-                                   class="btn btn-sm btn-outline-pink">와인파티</a>
+                                <a href="{{ route('public.offline') }}" target="_blank" rel="noopener"
+                                   class="btn btn-sm btn-outline-pink">열기</a>
                             </div>
                         </div>
                     </div>

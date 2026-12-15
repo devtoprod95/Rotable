@@ -41,10 +41,8 @@ Route::prefix('public')->name('public.')->group(function () {
         ->where('type', 'wine|solo')
         ->name('script');
 
-    // 홍보(신청 안내) — /public/promo 또는 /public/promo/{type}(wine|one). 문토·프립 신청 페이지로 연결.
-    Route::get('/promo/{type?}', [\App\Http\Controllers\PublicPromoController::class, 'index'])
-        ->where('type', 'wine|one')
-        ->name('promo');
+    // 오프라인 로테이블 소개 — 소개 · 예정 일정 · 라인업 · 후기 · FAQ 를 한 페이지에. (로그인 없이)
+    Route::get('/offline', [\App\Http\Controllers\PublicOfflineController::class, 'index'])->name('offline');
 
     Route::get('/games', [\App\Http\Controllers\PublicGameController::class, 'index'])->name('games');
     Route::get('/games/{slug}', [\App\Http\Controllers\PublicGameController::class, 'show'])

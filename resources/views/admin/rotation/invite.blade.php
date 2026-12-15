@@ -169,47 +169,62 @@
 
         // ─────────────────────────────────────────────────────────────
         // 네이버: 블로거 게시글에 남기는 "댓글"용 멘트.
-        //  긴 모집글이 아니라 짧고 광고 티가 덜 나게: 인사 → 한 줄 소개 → 핵심 정보(일시/장소/혜택) → 오픈채팅 문의.
+        //  긴 모집글이 아니라 짧고 광고 티가 덜 나게: 인사 → 한 줄 소개 → 핵심 정보(일시/장소/혜택) → 소개 페이지 링크.
         // ─────────────────────────────────────────────────────────────
         var OPEN_CHAT_URL = 'https://open.kakao.com/o/gdLw3DWi';
+        var PROMO_URL = '{{ route('public.offline') }}';   // 공개 소개 페이지 (일정 · 라인업 · 사용법)
 
         function buildNaver(ctx) {
             var type    = normType(ctx.type);
             var isF     = ctx.gender === 'F';
             var recruit = isF ? '여성' : '남성';
-            var benefit = ctx.benefit === 'free' ? '선착순 무료 참여' : '';   // 네이버는 페이백이 아니라 무료 혜택
-            var when    = ctx.time || '{일시}';
-
-            // 행사 유형 명시 + 유형별 한 줄 설명
+            var free    = ctx.benefit === 'free';
             var typeName = (type === 'wine') ? '와인파티' : '1:1 로테이션 소개팅';
             var typeDesc = (type === 'wine')
-                ? '와인과 핑거푸드를 즐기며 테이블을 옮겨 다니고, 여러 분과 자연스럽게 대화하는 자리예요.'
-                : '여러 분과 한 분씩 마주 앉아 1:1로 대화하고, 서로 마음에 든 경우에만 연락처가 공개돼요.';
-            // 연애로 이어질 기대감을 주는 한 줄 (모집 성별 기준으로 상대를 표현)
-            var partner = isF ? '남자친구' : '여자친구';
-            var others  = isF ? '직장인 남성분들' : '여성분들';
-            var hope = '진지하게 연애 상대를 찾는 ' + others + '이 함께해요. '
-                     + '대화 몇 번이면 ' + partner + '로 이어질 인연, 이번에 꼭 만나보세요 😊';
+                ? '와인·핑거푸드와 함께 테이블을 옮겨 다니며 여러 분과 대화해요.'
+                : '한 분씩 마주 앉아 1:1로 대화해요.';
+            var line  = '━━━━━━━━━━━━━━';
 
             var lines = [
-                '안녕하세요 :) 로테이블입니다. 좋은 글 잘 보고 갑니다!',
+                '안녕하세요 😊 로테이블입니다.',
+                '좋은 글 잘 보고 갑니다!',
                 '',
-                '저희는 선릉역에서 ' + typeName + (type === 'wine' ? '를' : '을') + ' 운영하고 있는데, '
-                    + (benefit
-                        ? '이번 모임에 ' + recruit + '분을 선착순 무료로 초대하고 있어 조심스럽게 소개드려요 💌'
-                        : '이번 모임에 함께하실 ' + recruit + '분을 찾고 있어 조심스럽게 소개드려요 💌'),
+                '선릉역에서 ' + typeName + (type === 'wine' ? '를' : '을') + ' 운영하고 있어요.',
                 typeDesc,
-                '',
-                '📅 ' + when,
-                '📍 선릉역 근처 (정확한 장소는 확정 후 안내)',
-                '👥 ' + recruit + ' 참가자 모집' + (benefit ? ' · ' + benefit + ' ✨' : ''),
-                '',
-                hope,
-                '오픈채팅방에 들어오시면 참여하실 ' + (isF ? '남성분들' : '여성분들') + '의 상세 프로필과 로테이블 진행 방식을 볼 수 있는 링크를 안내해 드려요.',
-                '위 일정 말고도 다른 시간대와 다양한 행사들도 계속 안내되고 있으니, 부담 없이 들어와서 구경해 보세요 👀',
-                '궁금하신 점도 오픈채팅으로 편하게 물어봐 주세요!',
-                OPEN_CHAT_URL
+                '서로 선택했을 때만 연락처가 공개돼서 부담 없어요 💘',
+                ''
             ];
+            lines.push(free
+                ? '🎁 이번에 ' + recruit + ' 참가자를 선착순 무료로 모시고 있어요'
+                : '👥 이번에 ' + recruit + ' 참가자를 모집하고 있어요');
+            lines.push(
+                '',
+                line,
+                '📅 1단계. 일정 확인',
+                '👉 ' + PROMO_URL,
+                '   열려 있는 일정과 ' + (isF ? '남성분들' : '여성분들') + '의 라인업(직업·나이·키)을 볼 수 있어요.',
+                '',
+                '💬 2단계. 카톡으로 원하는 일정 알려주기',
+                '👉 ' + OPEN_CHAT_URL,
+                '   마음에 드는 일정을 오픈카톡으로 말씀해 주세요!',
+                line
+            );
+            if (free) {
+                lines.push(
+                    '',
+                    '✍️ 무료 참여 조건 (꼭 확인해 주세요!)',
+                    '',
+                    '1️⃣ 오픈카톡에 【원하는 일정 + 내 블로그 주소】 남기기',
+                    '',
+                    '2️⃣ 【보증금 1만원】 입금 후 【반환받을 은행 · 계좌번호 · 성함】 전달하기',
+                    '',
+                    '3️⃣ 행사 참여 후 【블로그 후기】 작성하면 보증금 바로 반환 💸',
+                    '',
+                    '📝 후기는 좋게만 쓰지 않으셔도 돼요.',
+                    '    느낀 대로, 쓰고 싶은 대로 솔직한 실제 후기면 충분해요!'
+                );
+            }
+            lines.push('', '궁금한 점은 오픈카톡으로 편하게 물어봐 주세요 😊');
             return lines.join("\n");
         }
 
@@ -251,6 +266,30 @@
             $('#inv-free button[data-val="' + state.benefit + '"]').addClass('active');
         }
 
+        // 선택 상태(플랫폼 · 성별 · 혜택 · 행사)는 쿼리파라미터로 유지해 새로고침 · 뒤로가기에도 보존한다.
+        var QUERY_KEYS = { platform: 'platform', gender: 'gender', benefit: 'benefit' };
+        function saveQuery() {
+            var q = new URLSearchParams(window.location.search);
+            Object.keys(QUERY_KEYS).forEach(function (k) { q.set(QUERY_KEYS[k], state[k]); });
+            q.set('event', String($('#inv-event').val()));
+            history.replaceState(null, '', window.location.pathname + '?' + q.toString());
+        }
+        function restoreQuery() {
+            var q = new URLSearchParams(window.location.search);
+            var allowed = { platform: ['munto', 'naver'], gender: ['M', 'F'], benefit: ['0', 'payback', 'free'] };
+            Object.keys(allowed).forEach(function (k) {
+                var v = q.get(QUERY_KEYS[k]);
+                if (v !== null && allowed[k].indexOf(v) !== -1) { state[k] = v; }
+            });
+            var ev = q.get('event');
+            if (ev !== null && EVENTS.some(function (e) { return String(e.id) === ev; })) { $('#inv-event').val(ev); }
+            $('#inv-platform button').each(function () {
+                var on = String($(this).data('val')) === state.platform;
+                $(this).toggleClass('active', on).toggleClass('btn-primary', on).toggleClass('btn-outline-primary', !on);
+            });
+            $('#inv-gender button').each(function () { $(this).toggleClass('active', String($(this).data('val')) === state.gender); });
+        }
+
         function render() {
             syncBenefitButtons();
             var ev = currentEvent();
@@ -264,6 +303,7 @@
                 benefit: state.benefit
             };
             $('#inv-text').val(build(ctx));
+            saveQuery();
             var typeLabel = normType(ev.type) === 'wine' ? '와인파티' : '1:1 소개팅';
             $('#inv-summary').text(
                 (state.platform === 'naver' ? '네이버' : '문토') + ' · ' + typeLabel + ' · ' + GENDER_LABEL[state.gender]
@@ -303,6 +343,7 @@
             setTimeout(function () { $(btn).html(original); }, 1500);
         });
 
+        restoreQuery();
         render();
     });
 </script>

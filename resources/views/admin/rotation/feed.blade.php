@@ -371,8 +371,8 @@
                 lines.push('✨ ' + d.date_label + ' 로테이블 ' + d.type_label + ' 후기');
                 lines.push('');
                 lines.push(isOne
-                    ? '한 분씩 마주 앉아 모든 이성과 1:1로 대화하고, 마음에 든 분을 비밀로 선택했어요.'
-                    : '와인 한 잔과 함께 테이블을 옮겨 가며 오늘 오신 모든 분과 이야기 나눴어요.');
+                    ? '한 분씩 마주 앉아 여러 이성과 차례로 1:1로 대화하고, 마음에 든 분을 비밀로 선택했어요.'
+                    : '와인 한 잔과 함께 테이블을 옮겨 가며 여러 분과 이야기 나눴어요.');
                 lines.push('');
                 lines.push('[이번 회차 결과]');
                 numbers.forEach(function(n){ lines.push(n); });

@@ -47,10 +47,12 @@ enum Menu: string
                     ],
                     [
                         'name'     => '홍보',
-                        'pattern'  => ['admin.rotation.detail*', 'admin.rotation.invite*', 'admin.rotation.public-hub*'],
+                        'pattern'  => ['admin.rotation.detail*', 'admin.rotation.invite*', 'admin.rotation.feed*', 'admin.rotation.public-hub*'],
                         'children' => [
                             ['name' => '상세페이지 제작', 'route' => 'admin.rotation.detail.index', 'pattern' => 'admin.rotation.detail*'],
                             ['name' => '초대 멘트', 'route' => 'admin.rotation.invite', 'pattern' => 'admin.rotation.invite*'],
+                            // 행사 종료 후 플랫폼(문토 · 프립)에 올릴 1:1 이미지 · 글
+                            ['name' => '후기 피드', 'route' => 'admin.rotation.feed', 'pattern' => 'admin.rotation.feed*'],
                             ['name' => '공개 페이지', 'route' => 'admin.rotation.public-hub', 'pattern' => 'admin.rotation.public-hub*'],
                         ],
                     ],

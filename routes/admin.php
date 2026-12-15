@@ -187,6 +187,10 @@ Route::middleware('role')->group(function () {
             // 초대 멘트 — 유형(와인/1:1)·성별·무료 여부에 따라 초대 메시지 문구를 복사한다.
             Route::get('/invite', [PromotionController::class, 'inviteIndex'])->name('invite');
 
+            // 종료 후기 피드 — 행사가 끝나면 플랫폼(문토 · 프립)에 올릴 1:1 이미지와 글을 만든다.
+            Route::get('/feed', [PromotionController::class, 'feedIndex'])->name('feed');
+            Route::get('/feed/{id}/data', [PromotionController::class, 'feedData'])->whereNumber('id')->name('feed.data');
+
             // QR 코드 설정 — 연결 대상 URL 을 등록하면 공개 주소(/qr/{code})가 발급된다.
             Route::prefix('qr')->name('qr.')->group(function () {
                 Route::get('/', [QrController::class, 'qrIndex'])->name('index');

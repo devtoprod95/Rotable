@@ -497,17 +497,26 @@
         </div>
     </div>
 
-    @if ($type === 'wine')
-    {{-- 실제 앱 화면 소개 (와인파티 전용) — 참여자가 겪는 흐름 순서로 스샷 노출 --}}
+    {{-- 이렇게 진행돼요 — 참여자가 겪는 실제 진행 순서대로, 실제 앱 화면을 HTML 로 그린 예시(_detailAppMock)로 보여준다. (스크린샷 파일 사용 안 함) --}}
     @php
-        // 상세페이지 제작 화면에서 넣은 스샷. 파일이 있는 것만 카드로 노출한다.
-        $appShots = [
-            ['file' => 'home.png',    'step' => 'STEP 1', 'title' => '내 테이블 · 이번 턴 상대', 'desc' => '지금 내 앞에 누가 앉았는지 폰에 바로! “누구였지?” 걱정 없이 상대 프로필을 확인해요.'],
-            ['file' => 'message.png', 'step' => 'STEP 2', 'title' => '익명 메시지',            'desc' => '대화 중 마음이 가는 상대에게 익명 메시지. 부담 없이 먼저 다가갈 수 있어요.'],
-            ['file' => 'match.png',   'step' => 'STEP 3', 'title' => '비밀 투표(매칭 선택)',    'desc' => '마음에 든 상대를 티 안 나게 조용히 선택. 100% 비공개라 솔직하게 고를 수 있어요.'],
-            ['file' => 'result.png',  'step' => 'STEP 4', 'title' => '매칭 결과 발표',          'desc' => '서로 선택했다면 매칭 성사! 결과 화면으로 설렘을 확인해요. (예시 화면)'],
-        ];
-        $appShots = array_values(array_filter($appShots, fn ($s) => file_exists(public_path('images/' . $s['file']))));
+        $appSteps = $type === 'wine'
+            ? [
+                ['mock' => 'register', 'title' => 'QR로 입장등록',          'desc' => '현장 QR을 찍고 번호표와 간단한 프로필만 적으면 끝. 앱 설치는 필요 없어요.'],
+                ['mock' => 'home',     'title' => '내 테이블 · 이번 턴 상대', 'desc' => '지금 내 앞에 누가 앉았는지 폰에 바로! “누구였지?” 걱정 없이 상대 프로필을 확인해요.'],
+                ['mock' => 'game',     'title' => '테이블 미니게임',          'desc' => '로테이션 중 같은 테이블끼리 폰으로 즐기는 게임. 어색함이 금방 풀려요.'],
+                ['mock' => 'message',  'title' => '익명 메시지',              'desc' => '대화 중 마음이 가는 상대에게 익명 메시지. 부담 없이 먼저 다가갈 수 있어요.'],
+                ['mock' => 'match',    'title' => '비밀 투표(매칭하기)',       'desc' => '로테이션이 끝나면 마음에 든 상대를 최대 3명까지 조용히 선택. 100% 비공개예요.'],
+                ['mock' => 'result',   'title' => '다음 날 오전 매칭 결과',    'desc' => '서로 선택했다면 매칭 성사! 연락처와 내가 받은 표 수를 확인해요. (예시 화면)'],
+            ]
+            : [
+                ['mock' => 'register', 'title' => 'QR로 입장등록',            'desc' => '현장 QR을 찍고 번호표와 간단한 프로필만 적으면 끝. 앱 설치는 필요 없어요.'],
+                ['mock' => 'home',     'title' => '만난 상대 한눈에',          'desc' => '로테이션마다 만난 상대가 카드로 쌓여요. 지금 앞에 앉은 분도 폰에서 바로 확인해요.'],
+                ['mock' => 'mbti',     'title' => 'MBTI 케미',                'desc' => '나와 상대의 MBTI로 재미로 보는 케미 점수! 좋은 점과 아쉬운 점을 가볍게 확인해요.'],
+                ['mock' => 'match',    'title' => '비밀 투표(매칭 선택)',       'desc' => '마음에 든 상대 카드를 눌러 최대 3명까지 선택. 끝나기 전까지 바꿀 수 있어요.'],
+                ['mock' => 'after',    'title' => '☕ 애프터 선택',             'desc' => '마지막 로테이션 후, 끝나고 커피·식사할 딱 1명만 선택해요. 서로 골랐을 때만 번호가 공개돼요.'],
+                ['mock' => 'result',   'title' => '퇴실 후 10분 안에 결과',     'desc' => '서로 선택하면 매칭 성사! 연락처와 내가 받은 표 수를 확인해요. (예시 화면)'],
+                ['mock' => 'appeal',   'title' => '어필 · 마지막 한 번의 설렘', 'desc' => '매칭이 안 됐어도 괜찮아요. 마음에 남은 상대에게 번호표가 보이는 어필을 딱 한 번 전해보세요 💗'],
+            ];
         $appTones = [
             ['bd' => '#bae6fd', 'bg' => '#f0f9ff', 'badge' => '#0284c7'], // 스카이
             ['bd' => '#fbcfe8', 'bg' => '#fdf2f8', 'badge' => '#db2777'], // 핑크
@@ -515,127 +524,50 @@
             ['bd' => '#fde68a', 'bg' => '#fffbeb', 'badge' => '#d97706'], // 앰버
         ];
     @endphp
-    @if (count($appShots) > 0)
     <div style="margin-bottom:14px;">
         <div style="font-family:'Jua',sans-serif; font-size:42px; font-weight:400; color:#0ea5e9; text-align:center; letter-spacing:0.5px; margin-bottom:8px;">📱 이렇게 진행돼요</div>
         <div style="font-size:30px; color:#6b7280; text-align:center; margin-bottom:24px; line-height:1.6;">
-            모든 진행은 <b style="color:#0ea5e9;">스마트폰 하나</b>로! 아래는 <b>실제 앱 화면</b>이에요.<br>
-            글작성 없이 터치 몇 번이면 끝, 처음이어도 어렵지 않아요.
-        </div>
-        <div style="display:flex; flex-wrap:wrap; padding:0 6px;">
-            @foreach ($appShots as $idx => $shot)
-                @php $tone = $appTones[$idx % count($appTones)]; @endphp
-                <div style="width:50%; box-sizing:border-box; padding:18px 14px;">
-                    <div style="position:relative; display:flex; flex-direction:column; border:2px solid {{ $tone['bd'] }}; background:{{ $tone['bg'] }}; border-radius:18px; padding:16px; box-sizing:border-box; height:100%;">
-                        {{-- 단계 뱃지 --}}
-                        <div style="position:absolute; top:-14px; left:16px; background:{{ $tone['badge'] }}; color:#ffffff; font-family:'Jua',sans-serif; font-size:24px; font-weight:400; line-height:1; padding:9px 18px; border-radius:999px; letter-spacing:0.5px;">
-                            {{ $shot['step'] }}
-                        </div>
-                        {{-- 이미지: 고정 비율 박스(9:16)로 감싸 모든 카드의 이미지 영역 높이를 동일하게 맞춘다. --}}
-                        {{-- html2canvas 호환을 위해 aspect-ratio 대신 padding-top(177.78%) 비율 트릭 사용. --}}
-                        <div style="position:relative; width:100%; padding-top:177.78%; margin-top:12px; border:1px solid #e5e7eb; border-radius:12px; overflow:hidden; background:#ffffff;">
-                            <img src="{{ asset('images/' . $shot['file']) }}" alt="{{ $shot['title'] }}"
-                                 style="position:absolute; top:0; left:0; width:100%; height:100%; object-fit:contain;">
-                        </div>
-                        <div style="font-size:30px; font-weight:900; color:#0f172a; margin-top:16px; text-align:center; word-break:keep-all;">{{ $shot['title'] }}</div>
-                        <div style="font-size:26px; font-weight:800; color:#4b5563; margin-top:10px; line-height:1.55; text-align:center; word-break:keep-all;">{{ $shot['desc'] }}</div>
-                    </div>
-                </div>
-            @endforeach
-        </div>
-    </div>
-    @endif
-    @endif
-
-    @if ($type === 'solo')
-    {{-- 실제 앱 화면 소개 (1:1 소개팅 전용) — 참여자가 겪는 흐름 순서로 스샷 노출 --}}
-    @php
-        $soloShots = [
-            ['file' => 'solo_home.png',  'step' => 'STEP 1', 'title' => '내 상대 · 현재 자리', 'desc' => '지금 내 앞에 앉은 상대가 누구인지 폰에 바로! 상대 프로필을 확인하며 1:1 대화에 집중해요.'],
-            ['file' => 'solo_match.png', 'step' => 'STEP 2', 'title' => '비밀 투표(매칭 선택)', 'desc' => '마음에 든 상대를 티 안 나게 조용히 선택. 100% 비공개라 솔직하게 고를 수 있어요.'],
-            ['file' => 'solo_mbti.png',  'step' => 'STEP 3', 'title' => 'MBTI 케미', 'desc' => '나와 상대의 MBTI로 재미로 보는 케미 점수! 연인으로서 좋은 점과 아쉬운 점을 가볍게 확인해요.', 'wide' => true],
-            ['file' => 'after.png',      'step' => 'STEP 4', 'title' => '☕ 애프터 · 끝나고 바로 만나요', 'desc' => '매칭과 별개로 진행돼요! 소개팅이 끝나고 서로 마음이 맞으면 바로 만날 수 있어요. 더 대화하고 싶은 단 한 분만 선택하면, 서로 선택했을 때만 번호가 공개돼요. 한쪽만 선택하면 상대에게 알려지지 않아 부담 없어요.', 'wide' => true],
-            ['file' => 'solo_last.jpg',  'step' => 'STEP 5', 'title' => '어필 · 마지막 한 번의 설렘', 'desc' => '아쉽게 매칭이 안 됐을 때도 괜찮아요. 마음에 남은 상대에게 내 번호표가 보이는 어필을 딱 한 번 전해보세요. 용기 낸 한 번이 인연이 될지도 몰라요 💗', 'wide' => true],
-        ];
-        $soloShots = array_values(array_filter($soloShots, fn ($s) => file_exists(public_path('images/' . $s['file']))));
-        // 2열 카드의 이미지 박스 높이: 같은 줄 두 장 중 세로가 낮은(세로/가로 비율이 작은) 이미지 기준으로 맞춘다.
-        // (object-fit:contain 이라 두 이미지의 보이는 높이가 같아진다. 비율을 못 읽으면 기본 9:16)
-        $soloRatios = array_map(function ($s) {
-            $dim = @getimagesize(public_path('images/' . $s['file']));
-            return ($dim && $dim[0] > 0) ? $dim[1] / $dim[0] * 100 : 177.78;
-        }, $soloShots);
-        $soloRowRatio = fn (int $idx): float => round(min(array_slice($soloRatios, intdiv($idx, 2) * 2, 2)), 2);
-        $soloTones = [
-            ['bd' => '#bae6fd', 'bg' => '#f0f9ff', 'badge' => '#0284c7'], // 스카이
-            ['bd' => '#fbcfe8', 'bg' => '#fdf2f8', 'badge' => '#db2777'], // 핑크
-            ['bd' => '#ddd6fe', 'bg' => '#f5f3ff', 'badge' => '#7c3aed'], // 보라
-            ['bd' => '#fde68a', 'bg' => '#fffbeb', 'badge' => '#d97706'], // 앰버
-        ];
-    @endphp
-    @if (count($soloShots) > 0)
-    <div style="margin-bottom:14px;">
-        <div style="font-family:'Jua',sans-serif; font-size:42px; font-weight:400; color:#0ea5e9; text-align:center; letter-spacing:0.5px; margin-bottom:8px;">📱 이렇게 진행돼요</div>
-        <div style="font-size:30px; color:#6b7280; text-align:center; margin-bottom:24px; line-height:1.6;">
-            모든 진행은 <b style="color:#0ea5e9;">스마트폰 하나</b>로! 아래는 <b>실제 앱 화면</b>이에요.<br>
-            터치 몇 번이면 끝, 처음이어도 어렵지 않아요.
+            모든 진행은 <b style="color:#0ea5e9;">스마트폰 하나</b>로! 입장부터 결과까지 <b>순서대로</b> 보여드려요.<br>
+            @if ($type === 'wine')
+                글작성 없이 터치 몇 번이면 끝, 처음이어도 어렵지 않아요.
+            @else
+                터치 몇 번이면 끝, 처음이어도 어렵지 않아요.
+            @endif
+            <br><span style="font-size:24px; color:#9ca3af;">※ 실제 화면을 옮겨 그린 예시예요. 번호와 정보는 지어낸 값이에요.</span>
         </div>
         <div style="display:flex; flex-wrap:wrap; justify-content:center; padding:0 6px;">
-            @foreach ($soloShots as $idx => $shot)
+            @foreach ($appSteps as $idx => $step)
                 @php
-                    $tone   = $soloTones[$idx % count($soloTones)];
-                    // 2열인데 마지막 한 장만 혼자 남으면 어색하므로, 그 한 장은 한 열 전체를 쓰는 가로 카드로 보여준다.
-                    // 'wide' => true 인 카드(큰 이미지·작은 캡처)도 한 열 전체를 쓰는 가로 카드로 보여줘, 작은 이미지가 늘어나 흐려지지 않게 한다.
-                    $isWide = ($shot['wide'] ?? false) || ($loop->last && count($soloShots) % 2 === 1);
-                    // 가로 카드는 이미지 실제 비율(세로/가로)대로 박스 높이를 잡는다. (이미지 크기를 바꿔도 따라감)
-                    $wideRatio = 100;
-                    if ($isWide && ($dim = @getimagesize(public_path('images/' . $shot['file']))) && $dim[0] > 0) {
-                        $wideRatio = round($dim[1] / $dim[0] * 100, 2);
-                    }
+                    $tone = $appTones[$idx % count($appTones)];
+                    // 2열인데 마지막 한 장만 혼자 남으면 한 줄 전체를 쓰는 가로 카드(좌 화면 · 우 설명)로 보여준다.
+                    $isWide = $loop->last && count($appSteps) % 2 === 1;
                 @endphp
-                @if ($isWide)
-                <div style="width:100%; box-sizing:border-box; padding:18px 14px;">
-                    <div style="position:relative; display:flex; align-items:center; border:2px solid {{ $tone['bd'] }}; background:{{ $tone['bg'] }}; border-radius:18px; padding:20px; box-sizing:border-box;">
+                <div style="width:{{ $isWide ? '100%' : '50%' }}; box-sizing:border-box; padding:18px 14px;">
+                    <div style="position:relative; display:flex; {{ $isWide ? 'flex-direction:row; align-items:center;' : 'flex-direction:column;' }} border:2px solid {{ $tone['bd'] }}; background:{{ $tone['bg'] }}; border-radius:18px; padding:{{ $isWide ? '20px' : '16px' }}; box-sizing:border-box; height:100%;">
                         {{-- 단계 뱃지 --}}
                         <div style="position:absolute; top:-14px; left:16px; background:{{ $tone['badge'] }}; color:#ffffff; font-family:'Jua',sans-serif; font-size:24px; font-weight:400; line-height:1; padding:9px 18px; border-radius:999px; letter-spacing:0.5px;">
-                            {{ $shot['step'] }}
+                            STEP {{ $idx + 1 }}
                         </div>
-                        {{-- 좌: 이미지 (실제 비율 박스) --}}
-                        <div style="width:50%; box-sizing:border-box; padding-right:20px;">
-                            <div style="position:relative; width:100%; padding-top:{{ $wideRatio }}%; border:1px solid #e5e7eb; border-radius:12px; overflow:hidden; background:#ffffff;">
-                                <img src="{{ asset('images/' . $shot['file']) }}" alt="{{ $shot['title'] }}"
-                                     style="position:absolute; top:0; left:0; width:100%; height:100%; object-fit:contain;">
+                        @if ($isWide)
+                            <div style="width:50%; box-sizing:border-box; padding-right:20px; margin-top:12px;">
+                                @include('admin.rotation._detailAppMock', ['mock' => $step['mock'], 'type' => $type])
                             </div>
-                        </div>
-                        {{-- 우: 설명 --}}
-                        <div style="width:50%; box-sizing:border-box; padding-left:4px;">
-                            <div style="font-size:38px; font-weight:900; color:#0f172a; line-height:1.35; word-break:keep-all;">{{ $shot['title'] }}</div>
-                            <div style="font-size:29px; font-weight:800; color:#4b5563; margin-top:18px; line-height:1.6; word-break:keep-all;">{{ $shot['desc'] }}</div>
-                        </div>
+                            <div style="width:50%; box-sizing:border-box; padding-left:4px;">
+                                <div style="font-size:38px; font-weight:900; color:#0f172a; line-height:1.35; word-break:keep-all;">{{ $step['title'] }}</div>
+                                <div style="font-size:29px; font-weight:800; color:#4b5563; margin-top:18px; line-height:1.6; word-break:keep-all;">{{ $step['desc'] }}</div>
+                            </div>
+                        @else
+                            <div style="margin-top:12px;">
+                                @include('admin.rotation._detailAppMock', ['mock' => $step['mock'], 'type' => $type])
+                            </div>
+                            <div style="font-size:30px; font-weight:900; color:#0f172a; margin-top:16px; text-align:center; word-break:keep-all;">{{ $step['title'] }}</div>
+                            <div style="font-size:26px; font-weight:800; color:#4b5563; margin-top:10px; line-height:1.55; text-align:center; word-break:keep-all;">{{ $step['desc'] }}</div>
+                        @endif
                     </div>
                 </div>
-                @else
-                <div style="width:50%; box-sizing:border-box; padding:18px 14px;">
-                    <div style="position:relative; display:flex; flex-direction:column; border:2px solid {{ $tone['bd'] }}; background:{{ $tone['bg'] }}; border-radius:18px; padding:16px; box-sizing:border-box; height:100%;">
-                        {{-- 단계 뱃지 --}}
-                        <div style="position:absolute; top:-14px; left:16px; background:{{ $tone['badge'] }}; color:#ffffff; font-family:'Jua',sans-serif; font-size:24px; font-weight:400; line-height:1; padding:9px 18px; border-radius:999px; letter-spacing:0.5px;">
-                            {{ $shot['step'] }}
-                        </div>
-                        {{-- 이미지: 같은 줄의 낮은 이미지 비율 박스. html2canvas 호환 위해 padding-top 비율 트릭 사용. --}}
-                        <div style="position:relative; width:100%; padding-top:{{ $soloRowRatio($idx) }}%; margin-top:12px; border:1px solid #e5e7eb; border-radius:12px; overflow:hidden; background:#ffffff;">
-                            <img src="{{ asset('images/' . $shot['file']) }}" alt="{{ $shot['title'] }}"
-                                 style="position:absolute; top:0; left:0; width:100%; height:100%; object-fit:contain;">
-                        </div>
-                        <div style="font-size:30px; font-weight:900; color:#0f172a; margin-top:16px; text-align:center; word-break:keep-all;">{{ $shot['title'] }}</div>
-                        <div style="font-size:26px; font-weight:800; color:#4b5563; margin-top:10px; line-height:1.55; text-align:center; word-break:keep-all;">{{ $shot['desc'] }}</div>
-                    </div>
-                </div>
-                @endif
             @endforeach
         </div>
     </div>
-    @endif
-
-    @endif
 
     @if ($type === 'wine')
     {{-- 미니게임 콘텐츠 소개 (와인파티 전용) --}}

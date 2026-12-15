@@ -1278,14 +1278,22 @@
 
             // 남/여 평균 요약(날짜 띠 바로 아래): 평균 나이 · 평균 키. 모집중 자리·해석 불가 값은 제외한다.
             //  - 재파싱 때 명단으로 읽히지 않도록 data-roster-dist 로 표시한다.
-            function avgValueOf(list, valueFn, unit){
+            function avgValueOf(list, valueFn){
                 var sum = 0, cnt = 0;
                 (list || []).forEach(function(p){
                     if (!p || p.recruit) { return; }
                     var v = valueFn(p);
                     if (isFinite(v)) { sum += v; cnt++; }
                 });
-                return cnt ? (sum / cnt).toFixed(1) + unit : '-';
+                return cnt ? (sum / cnt).toFixed(1) : null;
+            }
+            // 평균 한 칸: 숫자(주변 명단 글꼴 · 날짜 띠와 같은 크기) + 작은 단위. 남=파랑 / 여=분홍.
+            function avgNumHtml(num, unit, color, align){
+                var inner = num === null
+                    ? '<span style="font-size:' + evDateSize + '; font-weight:900; color:#cbd5e1; line-height:1;">-</span>'
+                    : '<span style="font-size:' + evDateSize + '; font-weight:900; color:' + color + '; line-height:1;">' + num + '</span>'
+                    + '<span style="font-size:calc(' + evDateSize + ' * 0.7); font-weight:800; color:' + color + '; line-height:1; margin-left:2px;">' + unit + '</span>';
+                return '<div style="flex:1; display:flex; align-items:baseline; justify-content:' + (align === 'right' ? 'flex-end' : 'flex-start') + ';">' + inner + '</div>';
             }
             function avgSummaryHtml(males, females){
                 var rows = [
@@ -1294,10 +1302,10 @@
                 ];
                 var out = '<div data-roster-dist="1" style="padding:12px 10px; background:#fffaf7; border-bottom:2px solid #f2d4dc;">';
                 rows.forEach(function(r, i){
-                    out += '<div style="display:flex; align-items:center; gap:6px; min-height:calc(' + headSize + ' * 1.3);' + (i ? ' margin-top:8px;' : '') + '">';
-                    out +=   '<div style="flex:1; text-align:right; font-weight:900; font-size:' + headSize + '; line-height:1; color:#1d4ed8;">' + avgValueOf(males, r.fn, r.unit) + '</div>';
-                    out +=   '<div style="flex:0 0 auto; min-width:140px; display:flex; align-items:center; justify-content:center; height:calc(' + cellDateSize + ' * 1.9); border-radius:999px; background:#7a1f3d; color:#ffffff; font-weight:900; font-size:' + cellDateSize + '; line-height:1; white-space:nowrap;">' + r.label + '</div>';
-                    out +=   '<div style="flex:1; text-align:left; font-weight:900; font-size:' + headSize + '; line-height:1; color:#be185d;">' + avgValueOf(females, r.fn, r.unit) + '</div>';
+                    out += '<div style="display:flex; align-items:center; gap:6px; min-height:calc(' + evDateSize + ' * 1.8);' + (i ? ' margin-top:8px;' : '') + '">';
+                    out +=   avgNumHtml(avgValueOf(males, r.fn), r.unit, '#1d4ed8', 'right');
+                    out +=   '<div style="flex:0 0 auto; min-width:140px; display:flex; align-items:center; justify-content:center; height:calc(' + cellDateSize + ' * 1.9); border-radius:999px; background:#7a1f3d; color:#ffffff; font-family:\'Jua\',sans-serif; font-weight:400; font-size:' + cellDateSize + '; letter-spacing:0.5px; line-height:1; white-space:nowrap;">' + r.label + '</div>';
+                    out +=   avgNumHtml(avgValueOf(females, r.fn), r.unit, '#be185d', 'left');
                     out += '</div>';
                 });
                 return out + '</div>';

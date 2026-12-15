@@ -1389,7 +1389,7 @@
                 html +=       '</div>';
                 html +=     '</div>';
                 // 남/여 나이·키 분포도 (명단 값으로 자동 집계)
-                html +=     distributionHtml('📊 나이 분포', males, females, function(p){ return ageBucket(p.age); }, function(p){ return manAgeOf(p); }, '평균 나이 (만)', '세');
+                html +=     distributionHtml('📊 나이 분포', males, females, function(p){ return ageBucket(p.age); }, function(p){ return manAgeOf(p); }, '평균 나이', '세');
                 html +=     distributionHtml('📏 키 분포', males, females, function(p){ return heightBucket(p.height); }, function(p){ var h = heightSortValue(p.height); return (isFinite(h) && h >= 100 && h <= 230) ? h : NaN; }, '평균 키', 'cm');
                 html +=   '</div>';
                 html += '</div>';

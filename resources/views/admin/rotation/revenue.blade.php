@@ -42,12 +42,17 @@
     .rv-pf{ --pf:#868e96; --pf-soft:#f1f3f5; display:flex; flex-direction:column; border:1px solid #e6e8eb; border-radius:14px; overflow:hidden; background:#fff; }
     .rv-pf.is-munto{ --pf:#f76707; --pf-soft:#fff4e6; }
     .rv-pf.is-frip{ --pf:#1098ad; --pf-soft:#e3fafc; }
-    .rv-pf-head{ display:flex; align-items:center; justify-content:space-between; gap:.5rem; padding:.65rem .85rem; background:var(--pf); color:#fff; }
+    .rv-pf-head{ display:flex; flex-direction:column; gap:.4rem; padding:.65rem .85rem; background:var(--pf); color:#fff; }
     .rv-pf-name{ font-weight:800; font-size:1.05rem; }
     .rv-pf-name small{ font-weight:600; opacity:.85; margin-left:.35rem; }
-    .rv-pf-income{ text-align:right; line-height:1.15; }
-    .rv-pf-income small{ display:block; font-size:.72rem; opacity:.85; }
-    .rv-pf-income b{ font-size:1.2rem; }
+    /* 플랫폼 합계: 총매출 → 수수료 제외 총매출 → 페이백 → 실수입(맨 오른쪽, 강조). 좁은 화면은 2×2 */
+    .rv-pf-sum{ display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:.35rem .5rem; }
+    @media (min-width: 576px){ .rv-pf-sum{ grid-template-columns:repeat(4, minmax(0, 1fr)); } }
+    .rv-pf-sum > div{ line-height:1.2; min-width:0; }
+    .rv-pf-sum small{ display:block; font-size:.68rem; opacity:.85; }
+    .rv-pf-sum b{ display:block; font-size:.88rem; word-break:keep-all; }
+    .rv-pf-sum .is-income{ text-align:right; }
+    .rv-pf-sum .is-income b{ font-size:1.1rem; }
     .rv-pf-body{ flex:1 1 auto; display:grid; grid-template-columns:1fr 1fr; gap:.5rem; padding:.65rem; background:var(--pf-soft); }
     .rv-g{ display:flex; flex-direction:column; border-radius:12px; padding:.55rem .65rem; background:#fff; border-top:4px solid #adb5bd; min-width:0; }
     .rv-g.is-f{ border-top-color:#d6336c; }
@@ -72,6 +77,15 @@
     .rv-g-pay li.is-E{ background:#f3f0ff; color:#6741d9; }
     .rv-g-pay li.is-F{ background:#e6fcf5; color:#087f5b; }
     .rv-g-pay li.is-T{ background:#edf2ff; color:#3b5bdb; }
+    /* 결제 유형별 정산: 인원·수수료 제외 금액 + 매출 - 수수료 */
+    .rv-g-typ{ margin:0 0 .45rem; padding:0; list-style:none; display:flex; flex-direction:column; gap:.25rem; }
+    .rv-g-typ li{ padding:.25rem .45rem; border-radius:7px; background:#f8f9fa; color:#495057; }
+    .rv-g-typ li.is-E{ background:#f3f0ff; }
+    .rv-g-typ li.is-F{ background:#e6fcf5; }
+    .rv-g-typ li.is-T{ background:#edf2ff; }
+    .rv-g-typ .rv-t-top{ display:flex; justify-content:space-between; align-items:baseline; gap:.3rem; font-size:.78rem; font-weight:700; }
+    .rv-g-typ .rv-t-top b{ color:#087f5b; white-space:nowrap; }
+    .rv-g-typ small{ display:block; font-size:.7rem; color:#868e96; word-break:keep-all; }
     .rv-g-lines{ margin:auto 0 0; font-size:.82rem; }
     .rv-g-lines > div{ display:flex; justify-content:space-between; gap:.35rem; line-height:1.6; }
     .rv-g-lines dt{ color:#868e96; font-weight:600; margin:0; }
@@ -105,6 +119,7 @@
     .rv-rate-card dl{ display:grid; grid-template-columns:auto 1fr; gap:.15rem .75rem; margin:0; font-size:.86rem; }
     .rv-rate-card dt{ color:#868e96; font-weight:700; }
     .rv-rate-card dd{ margin:0; text-align:right; font-weight:700; }
+    .rv-rate-card .rv-after{ display:block; font-size:.75rem; font-weight:600; color:#2f9e44; }
     .rv-foot{ display:flex; flex-direction:column; gap:.5rem; margin-top:.75rem; }
     .rv-foot .btn{ min-height:44px; }
     @media (min-width: 768px){ .rv-foot{ flex-direction:row; justify-content:flex-end; } }
@@ -278,11 +293,31 @@
                             <div class="rv-rate-card is-{{ $opt['id'] }}">
                                 <div class="fw-bold mb-1">{{ $opt['label'] }}</div>
                                 <dl>
+                                    @php
+                                        $feeRate   = $event->platformFeeRateFor($opt['id']);
+                                        $earlyRate = $event->earlyBirdRateFor($opt['id']);
+                                        // 수수료 제외 금액 = 결제 금액 - 수수료(원 단위 내림). RevenueService 의 수수료 계산과 같다. 계좌이체는 수수료가 없어 제외.
+                                        $afterFee  = fn (int $price): int => $price - intdiv($price * $feeRate, 100);
+                                    @endphp
                                     @foreach ($genders as $gender => $label)
-                                        @php $base = $event->basePriceFor($opt['id'], $gender); @endphp
-                                        <dt>{{ $label }} 정가</dt><dd>{{ $base !== null ? number_format($base) . '원' : '미설정' }}</dd>
+                                        @php
+                                            $base  = $event->basePriceFor($opt['id'], $gender);
+                                            $early = $earlyRate > 0 ? $event->paidPriceFor($opt['id'], $gender, true) : null;
+                                        @endphp
+                                        <dt>{{ $label }} 정가</dt>
+                                        <dd>
+                                            {{ $base !== null ? number_format($base) . '원' : '미설정' }}
+                                            @if ($base !== null)<small class="rv-after">수수료 제외 {{ number_format($afterFee($base)) }}원</small>@endif
+                                        </dd>
+                                        @if ($early !== null)
+                                            <dt>{{ $label }} 얼리버드</dt>
+                                            <dd>
+                                                {{ number_format($early) }}원
+                                                <small class="rv-after">수수료 제외 {{ number_format($afterFee($early)) }}원</small>
+                                            </dd>
+                                        @endif
                                     @endforeach
-                                    <dt>얼리버드</dt><dd>{{ $event->earlyBirdRateFor($opt['id']) }}%</dd>
+                                    <dt>얼리버드 할인</dt><dd>{{ $earlyRate }}%</dd>
                                     <dt>수수료</dt><dd>{{ $event->platformFeeRateFor($opt['id']) }}%</dd>
                                 </dl>
                             </div>
@@ -378,8 +413,26 @@
         }
 
         /* ===== 플랫폼 · 성별 ===== */
-        function cell(b){ b = b || {}; return { people: b.people || 0, normal: b.normal || 0, free: b.free || 0, early: b.early || 0, transfer: b.transfer || 0, gross: b.gross || 0, fee: b.platform_fee || 0, payback: b.payback || 0 }; }
-        function sum(a, b){ return { people: a.people + b.people, normal: a.normal + b.normal, free: a.free + b.free, early: a.early + b.early, transfer: a.transfer + b.transfer, gross: a.gross + b.gross, fee: a.fee + b.fee, payback: a.payback + b.payback }; }
+        function cell(b){ b = b || {}; return { people: b.people || 0, normal: b.normal || 0, free: b.free || 0, early: b.early || 0, transfer: b.transfer || 0, gross: b.gross || 0, fee: b.platform_fee || 0, payback: b.payback || 0, types: obj(b.types) }; }
+        function sum(a, b){
+            var types = {};
+            ['N', 'E', 'F', 'T'].forEach(function(k){
+                var x = obj(a.types)[k] || {}, y = obj(b.types)[k] || {};
+                types[k] = { people: (x.people || 0) + (y.people || 0), gross: (x.gross || 0) + (y.gross || 0), platform_fee: (x.platform_fee || 0) + (y.platform_fee || 0) };
+            });
+            return { people: a.people + b.people, normal: a.normal + b.normal, free: a.free + b.free, early: a.early + b.early, transfer: a.transfer + b.transfer, gross: a.gross + b.gross, fee: a.fee + b.fee, payback: a.payback + b.payback, types: types };
+        }
+        // 결제 유형별 정산 줄: 인원 · 수수료 제외 금액, 아래 줄에 매출 - 수수료. 인원이 있는 유형만 보여 준다.
+        function typeLines(c, rate){
+            var rows = Object.keys(PAY_LABEL).map(function(k){
+                var t = obj(c.types)[k] || {};
+                if(!t.people){ return ''; }
+                var net = (t.gross || 0) - (t.platform_fee || 0);
+                var sub = k === 'F' ? '결제 없음' : (k === 'T' ? '매출 ' + won(t.gross) + ' · 수수료 없음' : '매출 ' + won(t.gross) + ' - 수수료 ' + won(t.platform_fee) + ' (' + rate + '%)');
+                return '<li class="is-' + k + '"><div class="rv-t-top"><span>' + esc(PAY_LABEL[k]) + ' ' + t.people + '명</span><b>' + won(net) + '</b></div><small>' + sub + '</small></li>';
+            }).join('');
+            return rows ? '<ul class="rv-g-typ" aria-label="결제 유형별 수수료 제외 금액">' + rows + '</ul>' : '';
+        }
         // 결제 유형별 인원 (PAY_LABEL 순서: 정가 · 얼리버드 · 무료 · 계좌이체)
         var PAY_COUNT_KEY = { N: 'normal', E: 'early', F: 'free', T: 'transfer' };
         function payCounts(c){ return Object.keys(PAY_LABEL).map(function(k){ return { code: k, label: PAY_LABEL[k], n: c[PAY_COUNT_KEY[k]] || 0 }; }); }
@@ -398,7 +451,7 @@
         }
 
         // 성별 칸 1개: 1인당 참가비 · 인원·무료/얼리버드 → 매출 - 수수료 - 페이백 = 실수입
-        function genderTile(gender, c, price, earlyRate){
+        function genderTile(gender, c, price, earlyRate, feeRate){
             var label = gender === 'F' ? '여' : '남';
             var pay = payCounts(c).map(function(x){
                 return '<li class="is-' + x.code + (x.n ? '' : ' is-zero') + '"><span>' + esc(x.label) + '</span><b>' + x.n + '</b></li>';
@@ -407,6 +460,7 @@
                 + '<div class="rv-g-head"><span class="rv-g-title">' + label + '</span><span class="rv-g-people">' + c.people + '명</span></div>'
                 + priceLine(price, earlyRate)
                 + '<ul class="rv-g-pay" aria-label="결제 유형별 인원">' + pay + '</ul>'
+                + typeLines(c, feeRate)
                 + '<dl class="rv-g-lines">'
                 +   '<div><dt>매출</dt><dd>' + won(c.gross) + '</dd></div>'
                 +   '<div class="is-minus"><dt>수수료</dt><dd>' + minus(c.fee) + '</dd></div>'
@@ -420,11 +474,17 @@
             var sub    = sum(f, m);
             var prices = obj(obj(fees.prices)[p.id]);
             var early  = Number(obj(fees.early_bird_rates)[p.id]) || 0;
+            var rate   = Number(obj(fees.platform_fee_rates)[p.id]) || 0;
             var mw  = pct(m.people, sub.people);
             return '<div class="rv-pf is-' + esc(p.id) + '">'
                 + '<div class="rv-pf-head"><span class="rv-pf-name">' + esc(p.label) + '<small>' + sub.people + '명</small></span>'
-                +   '<span class="rv-pf-income"><small>실수입</small><b>' + won(income(sub)) + '</b></span></div>'
-                + '<div class="rv-pf-body">' + genderTile('M', m, prices.M, early) + genderTile('F', f, prices.F, early) + '</div>'
+                +   '<div class="rv-pf-sum">'
+                +     '<div><small>총매출</small><b>' + won(sub.gross) + '</b></div>'
+                +     '<div><small>수수료 제외 총매출</small><b>' + won(sub.gross - sub.fee) + '</b></div>'
+                +     '<div><small>페이백</small><b>' + minus(sub.payback) + '</b></div>'
+                +     '<div class="is-income"><small>실수입</small><b>' + won(income(sub)) + '</b></div>'
+                +   '</div></div>'
+                + '<div class="rv-pf-body">' + genderTile('M', m, prices.M, early, rate) + genderTile('F', f, prices.F, early, rate) + '</div>'
                 + '<div class="rv-pf-foot"><div class="rv-gbar" aria-hidden="true"><span class="is-m" style="width:' + mw + '%"></span><span class="is-f" style="width:' + (100 - mw) + '%"></span></div>'
                 +   '<div class="rv-gbar-label"><span class="is-m">남 ' + m.people + '명 · ' + mw + '%</span><span class="is-f">여 ' + f.people + '명 · ' + Math.round((100 - mw) * 10) / 10 + '%</span></div>'
                 +   '<div class="rv-pf-pay">' + payCounts(sub).map(function(x){ return '<span' + (x.n ? '' : ' class="is-zero"') + '>' + esc(x.label) + ' ' + x.n + '명</span>'; }).join('') + '</div></div>'

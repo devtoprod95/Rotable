@@ -230,6 +230,7 @@ $(function () {
         // 행사별 수입 N빵: 행사 id · 실수입 받은 사람 · 페이백 보낸 사람 · 비용 항목별 낸 사람 (모두 참여자 순번)
         eventId: '',
         eventHolder: 0,
+        platformHolders: {},
         paybackPayer: 0,
         costPayers: [],
         people: [
@@ -247,8 +248,9 @@ $(function () {
     var REVENUE_DATA_TPL = @json($revenueDataTpl);
     var REVENUE_TPL      = @json($revenueTpl);
     var EVENT_CLOSED     = @json(collect($events)->pluck('closed', 'id'));
+    var PLATFORM_LABEL   = @json($platformLabels);
     var eventData        = null; // 불러온 행사 매출 데이터 (RevenueService::eventRevenue 결과)
-    var eventSel         = { eventHolder: 0, paybackPayer: 0, costPayers: [] };
+    var eventSel         = { eventHolder: 0, platformHolders: {}, paybackPayer: 0, costPayers: [] };
 
     function num(v) { var n = parseFloat(String(v == null ? '' : v).replace(/,/g, '')); return isFinite(n) ? n : 0; }
     function fmt(v) { return (v === '' || v == null) ? '' : num(v).toLocaleString('ko-KR'); }
@@ -307,6 +309,7 @@ $(function () {
             people:       people,
             eventId:      $('#split-event').val() || '',
             eventHolder:  eventSel.eventHolder,
+            platformHolders: $.extend({}, eventSel.platformHolders),
             paybackPayer: eventSel.paybackPayer,
             costPayers:   eventSel.costPayers.slice(),
         };
@@ -345,6 +348,7 @@ $(function () {
         reindexHolder(state.holder);
         eventSel = {
             eventHolder:  state.eventHolder != null ? state.eventHolder : 0,
+            platformHolders: $.extend({}, state.platformHolders),
             paybackPayer: state.paybackPayer != null ? state.paybackPayer : 0,
             costPayers:   Array.isArray(state.costPayers) ? state.costPayers.slice() : [],
         };
@@ -544,8 +548,8 @@ $(function () {
      */
     // allowNone: 나간 돈(페이백 · 비용)은 "이미 정산함"(-1)을 고를 수 있다.
     var SETTLED = -1;
-    function personOptions(selected, allowNone) {
-        var html = allowNone ? '<option value="' + SETTLED + '"' + (selected === SETTLED ? ' selected' : '') + '>✓ 이미 정산함 (계산에서 뺌)</option>' : '';
+    function personOptions(selected, allowNone, noneLabel) {
+        var html = allowNone ? '<option value="' + SETTLED + '"' + (selected === SETTLED ? ' selected' : '') + '>' + (noneLabel || '✓ 이미 정산함 (계산에서 뺌)') + '</option>' : '';
         collect().people.forEach(function (p, i) {
             html += '<option value="' + i + '"' + (i === selected ? ' selected' : '') + '>' + esc(nameOf(p, i)) + '</option>';
         });
@@ -564,18 +568,38 @@ $(function () {
     function readEventSel() {
         var $f = $('#split-flow');
         if (!$f.children().length) { return; }
-        eventSel.eventHolder  = clampIdx($f.find('[data-role="holder"]').val());
+        // 플랫폼별 실수입 받은 사람. eventHolder 는 첫 플랫폼 값(플랫폼 구분이 없던 예전 링크 호환용 기본값)
+        var holders = {};
+        $f.find('[data-role="holder"]').each(function () { holders[$(this).data('platform')] = clampIdx($(this).val(), true); });
+        eventSel.platformHolders = holders;
+        eventSel.eventHolder     = clampIdx($f.find('[data-role="holder"]').first().val());
         eventSel.paybackPayer = clampIdx($f.find('[data-role="payback"]').val(), true);
         eventSel.costPayers   = $f.find('[data-role="cost"]').map(function () { return clampIdx($(this).val(), true); }).get();
     }
 
-    function flowRow(cls, name, sub, amount, role, selected, label) {
-        var allowNone = cls === 'is-out';
+    // 플랫폼(문토·프립 등)별 입금액. 플랫폼마다 정산이 따로 들어와 받은 사람이 다를 수 있다. 값의 원본은 행사별 매출의 by_platform.
+    function platformIncomes() {
+        var list = [];
+        var bp   = (eventData && eventData.by_platform) || {};
+        Object.keys(bp).forEach(function (id) {
+            var gross = 0, fee = 0, people = 0;
+            Object.keys(bp[id] || {}).forEach(function (g) { var b = bp[id][g] || {}; gross += b.gross || 0; fee += b.platform_fee || 0; people += b.people || 0; });
+            if (people > 0) { list.push({ id: id, label: PLATFORM_LABEL[id] || id || '기타', gross: gross, fee: fee, net: gross - fee }); }
+        });
+        return list;
+    }
+    function platformHolderOf(id) {
+        var v = (eventSel.platformHolders || {})[id];
+        return v != null ? clampIdx(v, true) : clampIdx(eventSel.eventHolder);
+    }
+
+    function flowRow(cls, name, sub, amount, role, selected, label, platform) {
+        var allowNone = cls === 'is-out' || platform != null; // 나간 돈은 "이미 정산함", 플랫폼 입금은 "아직 입금 안 됨"
         var sel       = clampIdx(selected, allowNone);
         return '<div class="split-flow-row ' + cls + (sel === SETTLED ? ' is-settled' : '') + '">'
             + '<div class="split-flow-name">' + name + (sub ? '<small>' + sub + '</small>' : '') + '</div>'
             + '<div class="split-flow-amt">' + amount + '</div>'
-            + '<select class="form-select" data-role="' + role + '" aria-label="' + esc(label) + '">' + personOptions(sel, allowNone) + '</select>'
+            + '<select class="form-select" data-role="' + role + '"' + (platform != null ? ' data-platform="' + esc(platform) + '"' : '') + ' aria-label="' + esc(label) + '">' + personOptions(sel, allowNone, platform != null ? '⏳ 아직 입금 안 됨 (계산에서 뺌)' : null) + '</select>'
             + '</div>';
     }
 
@@ -584,9 +608,11 @@ $(function () {
         var t  = eventData.totals || {};
         var pb = (eventData.people || []).filter(function (p) { return p.payback > 0; });
         var pbUndone = pb.filter(function (p) { return !p.payback_done; }).length;
-        var html = '<div class="split-flow-head">들어온 돈 · 받은 사람</div>'
-            + flowRow('is-in', '실수입', '매출 ' + won(t.gross) + ' - 플랫폼 수수료 ' + won(t.platform_fee), '+' + won(t.income), 'holder', eventSel.eventHolder, '실수입 받은 사람')
-            + '<div class="split-flow-head">나간 돈 · 낸 사람 <span class="fw-normal">(이미 둘이 나눠 정산한 건 "이미 정산함"을 고르면 계산에서 빠져요)</span></div>';
+        var html = '<div class="split-flow-head">들어온 돈 · 받은 사람 <span class="fw-normal">(플랫폼마다 따로 입금돼요. 아직 안 들어온 곳은 "아직 입금 안 됨"을 고르면 빠져요)</span></div>';
+        platformIncomes().forEach(function (pf) {
+            html += flowRow('is-in', esc(pf.label) + ' 입금', '매출 ' + won(pf.gross) + ' - 수수료 ' + won(pf.fee), '+' + won(pf.net), 'holder', platformHolderOf(pf.id), pf.label + ' 입금 받은 사람', pf.id);
+        });
+        html += '<div class="split-flow-head">나간 돈 · 낸 사람 <span class="fw-normal">(이미 둘이 나눠 정산한 건 "이미 정산함"을 고르면 계산에서 빠져요)</span></div>';
         if (t.payback > 0) {
             html += flowRow('is-out', '페이백', pb.length + '명' + (pbUndone ? ' · 아직 입금 안 함 ' + pbUndone + '명 (포함해서 계산)' : ''), '-' + won(t.payback), 'payback', eventSel.paybackPayer, '페이백 보낸 사람');
         }
@@ -632,7 +658,11 @@ $(function () {
         var costOn    = costs.map(function (c, i) { return costPayerOf(state.costPayers, i) !== SETTLED; });
         var costSum   = costs.reduce(function (s, c, i) { return s + (costOn[i] ? (c.amount || 0) : 0); }, 0);
         var settled   = (paybackOn ? 0 : (t.payback || 0)) + costs.reduce(function (s, c, i) { return s + (costOn[i] ? 0 : (c.amount || 0)); }, 0);
-        var income    = t.income || 0;
+        var pfs       = platformIncomes();
+        // 아직 입금 안 된 플랫폼(-1)은 이번 정산에서 뺀다. 들어온 플랫폼 입금액만 순이익에 넣는다.
+        var pfIn      = pfs.filter(function (pf) { return platformHolderOf(pf.id) !== SETTLED; });
+        var pending   = pfs.reduce(function (s, pf) { return s + (platformHolderOf(pf.id) === SETTLED ? pf.net : 0); }, 0);
+        var income    = pfs.length ? pfIn.reduce(function (s, pf) { return s + pf.net; }, 0) : (t.gross || 0) - (t.platform_fee || 0); // 입금된 돈(매출 - 수수료). 페이백은 아래에서 따로 뺀다.
         var payback   = paybackOn ? (t.payback || 0) : 0;
         var profit    = income - payback - costSum;
         var shares  = distribute(profit, people);
@@ -641,7 +671,8 @@ $(function () {
         var paidOut  = people.map(function () { return 0; });
         var received = people.map(function () { return 0; });
         if (people.length) {
-            received[clampIdx(state.eventHolder)] += income;
+            if (pfs.length) { pfIn.forEach(function (pf) { received[platformHolderOf(pf.id)] += pf.net; }); }
+            else { received[clampIdx(state.eventHolder)] += income; }
             if (paybackOn) { paidOut[clampIdx(state.paybackPayer)] += payback; }
             costs.forEach(function (c, i) { if (costOn[i]) { paidOut[costPayerOf(state.costPayers, i)] += c.amount || 0; } });
         }
@@ -649,7 +680,8 @@ $(function () {
         $('#split-summary').html(
             summaryRow('매출', won(t.gross)) +
             summaryRow('(-) 플랫폼 수수료', '<span class="text-red">- ' + won(t.platform_fee) + '</span>') +
-            summaryRow('실수입', won(income), 'fw-bold border-top') +
+            (pending > 0 ? summaryRow('<span class="text-secondary">(-) 아직 입금 안 된 플랫폼</span>', '<span class="text-secondary">- ' + won(pending) + '</span>') : '') +
+            summaryRow('입금된 실수입', won(income), 'fw-bold border-top') +
             summaryRow('(-) 페이백', '<span class="text-red">- ' + won(payback) + '</span>') +
             summaryRow('(-) 행사 비용', '<span class="text-red">- ' + won(costSum) + '</span>') +
             (settled > 0 ? summaryRow('<span class="text-secondary">이미 정산해서 뺀 돈</span>', '<span class="text-secondary">' + won(settled) + '</span>') : '') +
@@ -789,6 +821,7 @@ $(function () {
         if (currentMode === 'event') {
             var shift = function (v) { return v === removeIdx ? 0 : (v > removeIdx ? v - 1 : v); };
             eventSel.eventHolder  = shift(eventSel.eventHolder);
+            Object.keys(eventSel.platformHolders).forEach(function (k) { eventSel.platformHolders[k] = shift(eventSel.platformHolders[k]); });
             eventSel.paybackPayer = shift(eventSel.paybackPayer);
             eventSel.costPayers   = eventSel.costPayers.map(shift);
             renderFlow();

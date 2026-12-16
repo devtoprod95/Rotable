@@ -6,6 +6,7 @@ use App\Http\Requests\Admin\Rotation\BepStoreRequest;
 use App\Http\Requests\Admin\Rotation\IdsRequest;
 use App\Models\EventBepEstimate;
 use App\Models\EventRound;
+use App\Models\Member;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
 use Illuminate\View\View;
@@ -48,6 +49,7 @@ class CalculatorController extends RotationBaseController
             'events'         => $events,
             'revenueDataTpl' => route('admin.finance.event.revenue.data', ['id' => '__ID__']),
             'revenueTpl'     => route('admin.finance.event.revenue', ['id' => '__ID__']),
+            'platformLabels' => collect(Member::platformOptions())->pluck('label', 'id'),
         ]);
     }
 

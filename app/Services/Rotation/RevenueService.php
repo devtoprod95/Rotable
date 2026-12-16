@@ -102,8 +102,16 @@ class RevenueService
             ];
 
             $bucket = &$byPlatform[$platform][$gender];
-            $bucket ??= ['people' => 0, 'normal' => 0, 'free' => 0, 'early' => 0, 'transfer' => 0, 'gross' => 0, 'platform_fee' => 0, 'payback' => 0];
+            $bucket ??= ['people' => 0, 'normal' => 0, 'free' => 0, 'early' => 0, 'transfer' => 0, 'gross' => 0, 'platform_fee' => 0, 'payback' => 0, 'types' => []];
             $bucket['people']++;
+            // 결제 유형(정가·얼리버드·무료·계좌이체)별 인원·결제 금액·수수료. 위 합계(gross·platform_fee)를 유형으로 나눠 담은 것이라 합치면 같다. (화면 계산용)
+            $typeCode = $r->pay_type ?: EventRoster::PAY_NORMAL;
+            $type     = &$bucket['types'][$typeCode];
+            $type   ??= ['people' => 0, 'gross' => 0, 'platform_fee' => 0];
+            $type['people']       += 1;
+            $type['gross']        += $gross;
+            $type['platform_fee'] += $fee;
+            unset($type);
             $bucket['normal']       += ($r->pay_type ?: EventRoster::PAY_NORMAL) === EventRoster::PAY_NORMAL ? 1 : 0;
             $bucket['free']         += $r->isFree() ? 1 : 0;
             $bucket['early']        += $r->isEarlyBird() ? 1 : 0;

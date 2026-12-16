@@ -580,7 +580,7 @@
                     $closeVoting.removeClass('d-none');
                     if(!meta.is_after_closed){
                         $closeAfter.removeClass('d-none');
-                        $hint.html('마지막 턴이에요. 먼저 <b>애프터 선택 마감</b>으로 번호를 공개하고, 이어서 매칭을 종료하세요.');
+                        $hint.html('마지막 턴이에요. 대화가 끝나면 마지막 상대 매칭 선택 시간을 준 뒤, <b>애프터 선택 마감</b>으로 번호를 공개하고 이어서 매칭을 종료하세요.');
                     } else {
                         $hint.text('마지막 턴이에요. 애프터는 마감됐어요. 매칭을 종료하면 결과가 공개돼요.');
                     }
@@ -594,6 +594,9 @@
                 if(viewRound === 0){
                     $rotate.html('<i class="ti ti-player-play me-1"></i>로테이션 시작');
                     $hint.text('기준 자리 배치를 확인한 뒤 로테이션을 시작하세요.');
+                } else if(meta.is_one_to_one){
+                    $rotate.html('<i class="ti ti-rotate-clockwise me-1"></i>로테이션 진행');
+                    $hint.html('대화 시간이 끝나면 진행하세요. 남자만 다음 테이블로 한 칸 이동하고, 참가자 화면에 <b>방금 만난 상대 매칭 선택 창</b>이 떠요.');
                 } else {
                     $rotate.html('<i class="ti ti-rotate-clockwise me-1"></i>로테이션 진행');
                     $hint.text('대화 시간이 끝나면 진행하세요. 남자만 다음 테이블로 한 칸 이동해요.');

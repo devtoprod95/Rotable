@@ -209,7 +209,7 @@ class AfterService
      *              matched=true 면 상대 번호표·번호를 공개하고, false 면 "연결되지 않음"만 알린다.
      *              (누가 나를 골랐는지는 공개하지 않는다)
      *
-     * @return array{open:bool, closed:bool, chosen_id:?int, result:?array{matched:bool, partner:?array{id:int, name:?string, phone:?string}}}
+     * @return array{open:bool, closed:bool, closed_at:?int, chosen_id:?int, result:?array{matched:bool, partner:?array{id:int, name:?string, phone:?string}}}
      */
     public function memberState(Member $me, EventRound $event, ?int $tableCount = null): array
     {
@@ -243,6 +243,8 @@ class AfterService
         return [
             'open'      => $mine === null && $event->isAfterSelectable($tableCount),
             'closed'    => $closed,
+            // 마감 시각(유닉스 초). 프론트가 "이번 마감 결과를 봤는지"를 이 값으로 구분한다. (다시 마감하면 값이 바뀐다)
+            'closed_at' => $closed ? $event->after_closed_at?->timestamp : null,
             'chosen_id' => $mine?->target_id,
             'result'    => $result,
         ];

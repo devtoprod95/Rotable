@@ -7,6 +7,7 @@ import ProfileDetailModal from '@/Components/ProfileDetailModal';
 import ProfileSpecs from '@/Components/ProfileSpecs';
 import OnlineBanner from '@/Components/OnlineBanner';
 import MatchSaveBar from '@/Components/MatchSaveBar';
+import useBodyScrollLock from '@/useBodyScrollLock';
 import { requestReload, useRealtimeEvent } from '@/realtime';
 
 const ROUND_STATUS = {
@@ -72,7 +73,7 @@ function MemberChip({
         >
             <div className="flex items-center gap-2">
                 <span className="text-base">{tone === 'female' ? '👩' : '👨'}</span>
-                <span className="font-bold">{member.name}호</span>
+                <span className="shrink-0 whitespace-nowrap font-bold">{member.name}호</span>
                 {onDetail && (
                     <span
                         role="button"
@@ -303,10 +304,108 @@ export default function Home() {
         );
     };
 
+    // ── 1:1 턴 종료 매칭 선택 창 ──
+    // 끝난 턴(최신 턴보다 앞선 턴)의 상대 중 아직 답하지 않은 상대를 한 명씩 보여주고
+    // [패스] / [매칭 희망] 중 하나를 꼭 누르게 한다. (닫기 없음, 배경 클릭으로도 닫히지 않음)
+    //  - 매칭 희망: 바로 저장한다. (기존 매칭 선택 event_votes 에 추가)
+    //  - 패스: 이 기기의 localStorage 에 "답함"으로 남긴다. (새로고침·다른 탭 이동 후 돌아와도 다시 묻지 않음)
+    //  - 답하기 전에 새로고침하거나 다른 탭에 있다가 홈으로 와도 창이 다시 뜬다.
+    // (마지막 턴은 다음 진행이 없으므로 홈 안내 문구와 호스트 멘트로 선택 시간을 준다)
+    const latestRound = rotations[0]?.round_no ?? 0;
+    const answeredKey = `rotable:matchPrompt:${auth?.user?.event_id}:${auth?.user?.id}`;
+    const [answered, setAnswered] = useState(() => {
+        try {
+            return JSON.parse(localStorage.getItem(answeredKey) || '[]');
+        } catch (err) {
+            return [];
+        }
+    });
+    const [promptSaving, setPromptSaving] = useState(false);
+
+    const markAnswered = (roundNo, memberId) => {
+        setAnswered((prev) => {
+            const next = [...new Set([...prev, `${roundNo}:${memberId}`])];
+            try { localStorage.setItem(answeredKey, JSON.stringify(next)); } catch (err) {}
+            return next;
+        });
+    };
+
+    // 다음에 물어볼 상대 (오래된 턴부터). 이미 매칭 희망(저장)한 상대·답한 상대는 건너뛴다.
+    const promptItem = useMemo(() => {
+        if (!(isOneToOne && matchSelectable)) {
+            return null;
+        }
+        const savedIds = myVotedIds.map(Number);
+        const finished = rotations
+            .filter((r) => r.round_no < latestRound)
+            .sort((a, b) => a.round_no - b.round_no);
+        for (const r of finished) {
+            for (const m of r.partners ?? []) {
+                if (!savedIds.includes(m.id) && !answered.includes(`${r.round_no}:${m.id}`)) {
+                    return { roundNo: r.round_no, member: m };
+                }
+            }
+        }
+        return null;
+    }, [rotations, latestRound, answered, myVotedIds.join(','), isOneToOne, matchSelectable]);
+
+    const promptMember  = promptItem?.member ?? null;
+    const promptRoundNo = promptItem?.roundNo ?? null;
+    const votesFull     = myVotedIds.length >= maxVotes;
+
+    const passMatch = () => {
+        if (promptItem && !promptSaving) {
+            markAnswered(promptRoundNo, promptMember.id);
+        }
+    };
+
+    const wishMatch = () => {
+        if (!promptItem || promptSaving || votesFull) {
+            return;
+        }
+        const { roundNo, member } = promptItem;
+        setPromptSaving(true);
+        router.post(
+            '/votes',
+            { target_ids: [...myVotedIds.map(Number), member.id] },
+            {
+                preserveScroll: true,
+                onSuccess: () => markAnswered(roundNo, member.id),
+                onFinish: () => setPromptSaving(false),
+            },
+        );
+    };
+
     // ── 1:1 애프터(1명 확정, 수정 불가) ──
     const [afterTarget, setAfterTarget] = useState(null); // 확인 모달 대상
     const [afterSaving, setAfterSaving] = useState(false);
     const [phoneCopied, setPhoneCopied] = useState(false);
+
+    // ── 1:1 애프터 결과 모달 ──
+    // 관리자가 애프터 선택을 마감하면 참가자 전원에게 모달로 보여준다. (서로 선택 / 연결 안 됨 / 선택 안 함, 닫기만 있음)
+    // 닫으면 이 기기의 localStorage 에 "이번 마감(closed_at)을 봤음"을 남긴다.
+    // 되돌리기 후 다시 마감하면 closed_at 이 바뀌어 다시 뜬다. (홈 결과 카드는 그대로 보인다)
+    const afterSeenKey = `rotable:afterResultSeen:${auth?.user?.event_id}:${auth?.user?.id}`;
+    const [afterSeenAt, setAfterSeenAt] = useState(() => {
+        try {
+            return localStorage.getItem(afterSeenKey);
+        } catch (err) {
+            return null;
+        }
+    });
+    const afterClosedAt    = after?.closed_at != null ? String(after.closed_at) : null;
+    const closeAfterResult = () => {
+        try { localStorage.setItem(afterSeenKey, afterClosedAt ?? ''); } catch (err) {}
+        setAfterSeenAt(afterClosedAt);
+    };
+
+    // 매칭 선택 창이 남아 있으면 그것부터 답하게 하고, 그다음 애프터 결과를 띄운다.
+    const promptOpen      = isOneToOne && matchSelectable && promptMember !== null;
+    // 선택하지 않은 사람·서로 연결되지 않은 사람에게도 결과(마감 안내)를 보여준다.
+    const afterResultOpen = isOneToOne && !promptOpen && !!after?.closed && afterSeenAt !== afterClosedAt;
+
+    // 모달이 떠 있는 동안 뒤 화면 스크롤을 막는다.
+    useBodyScrollLock(promptOpen || afterResultOpen);
 
     const confirmAfter = () => {
         if (!afterTarget || afterSaving) {
@@ -409,6 +508,8 @@ export default function Home() {
                                 만난 상대 카드를 눌러 <b className="text-primary">마음에 든 상대</b>를 최대{' '}
                                 <b className="text-primary">{maxVotes}명</b>까지 선택하세요.
                                 <br />
+                                <b className="text-primary">로테이션이 끝날 때마다</b> 방금 만난 상대를 선택하는 창이 떠요.
+                                <br />
                                 로테이션이 종료되기 전까지 자유롭게 바꿀 수 있어요. 💘
                             </>
                         ) : (
@@ -437,6 +538,13 @@ export default function Home() {
                         <span className="inline-block shrink-0 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary">
                             선택한 상대 {selected.length}/{maxVotes}명
                         </span>
+                    </div>
+                )}
+
+                {/* 1:1 마지막 턴: 다음 진행이 없어 선택 창이 뜨지 않으므로 홈에서 직접 선택하도록 안내 */}
+                {canSelectMatch && rotations[0]?.is_last && (
+                    <div className="mt-2.5 rounded-2xl border border-primary/20 bg-primary/5 p-3 text-xs leading-relaxed text-primary">
+                        <b>마지막 로테이션이에요.</b> 대화가 끝나면 이번 상대도 매칭 선택하고 <b>저장</b>해 주세요.
                     </div>
                 )}
 
@@ -569,7 +677,7 @@ export default function Home() {
                     dirty={dirty}
                     saving={saving}
                     canSave={canSelectMatch}
-                    onSave={saveMatch}
+                    onSave={() => saveMatch()}
                     label="매칭 선택 저장"
                     notice="로테이션이 시작되면 저장할 수 있어요"
                 />
@@ -627,6 +735,145 @@ export default function Home() {
                                 {afterSaving ? '저장 중...' : '확정하기'}
                             </button>
                         </div>
+                    </div>
+                </div>
+            )}
+
+            {/* 1:1 턴 종료 매칭 선택 창: 방금 끝난 턴의 상대를 한 명씩 [패스] / [매칭 희망] */}
+            {isOneToOne && canSelectMatch && promptMember && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-5">
+                    <div className="max-h-[85vh] w-full max-w-[380px] overflow-y-auto overscroll-y-contain rounded-3xl bg-white p-5 shadow-xl">
+                        <p className="text-center text-3xl">💘</p>
+                        <p className="mt-2 text-center">
+                            <span className="inline-block rounded-full bg-secondary-800 px-3 py-1 text-sm font-extrabold text-white">
+                                {promptRoundNo}번 째 로테이션이 끝났어요
+                            </span>
+                        </p>
+                        <p className="mt-2 break-keep text-center text-lg font-extrabold leading-snug text-secondary-800">
+                            방금 대화한{' '}
+                            <span className="whitespace-nowrap">
+                                <span className="text-primary">{promptMember.name}호</span>님과
+                            </span>
+                            <br />
+                            매칭을 희망하나요?
+                        </p>
+                        {votesFull ? (
+                            <div className="mt-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-center text-sm font-bold leading-relaxed text-rose-600">
+                                ⚠️ 이미 {maxVotes}명을 골랐어요.
+                                <br />
+                                바꾸려면 홈에서 다른 상대를 해제해 주세요.
+                            </div>
+                        ) : (
+                            <>
+                                <p className="mt-2 rounded-xl bg-primary/10 px-3 py-2 text-center text-sm font-bold text-primary">
+                                    패스 또는 매칭 희망 중 하나를 꼭 눌러 주세요
+                                </p>
+                                <p className="mt-1.5 text-center text-xs text-gray-500">
+                                    최대 {maxVotes}명 · 종료 전까지 홈에서 바꿀 수 있어요
+                                </p>
+                            </>
+                        )}
+
+                        <div className="mt-3">
+                            <MemberChip
+                                member={promptMember}
+                                tone={tone}
+                                onDetail={(p) => setDetailMember(p)}
+                            />
+                        </div>
+
+                        <div className="mt-4 flex gap-2">
+                            {votesFull ? (
+                                // 3명을 다 골랐으면 고를 수 없으므로 닫기만 둔다. (닫으면 패스와 같이 "답함"으로 남겨 다시 묻지 않는다)
+                                <button
+                                    type="button"
+                                    onClick={passMatch}
+                                    className="flex-1 rounded-2xl bg-secondary-800 py-3 text-sm font-bold text-white"
+                                >
+                                    닫기
+                                </button>
+                            ) : (
+                                <>
+                                    <button
+                                        type="button"
+                                        onClick={passMatch}
+                                        disabled={promptSaving}
+                                        className="flex-1 rounded-2xl bg-secondary-100 py-3 text-sm font-bold text-secondary-600 disabled:opacity-50"
+                                    >
+                                        패스
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={wishMatch}
+                                        disabled={promptSaving}
+                                        className="flex-1 rounded-2xl bg-primary py-3 text-sm font-bold text-white disabled:opacity-40"
+                                    >
+                                        {promptSaving ? '저장 중...' : '💘 매칭 희망'}
+                                    </button>
+                                </>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* 1:1 애프터 결과 모달 (닫기만 있음) */}
+            {afterResultOpen && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-5">
+                    <div className="relative w-full max-w-[360px] rounded-3xl bg-white p-5 text-center shadow-xl">
+                        <p className="text-center">
+                            <span className="inline-block rounded-full bg-secondary-800 px-3 py-1 text-sm font-extrabold text-white">
+                                ☕ 애프터 결과
+                            </span>
+                        </p>
+
+                        {after.result?.matched && after.result.partner ? (
+                            <>
+                                <p className="mt-3 text-3xl">☕💘</p>
+                                <p className="mt-2 break-keep text-lg font-extrabold leading-snug text-rose-600">
+                                    <span className="whitespace-nowrap">{after.result.partner.name}호님과</span>{' '}
+                                    서로 애프터를 선택했어요!
+                                </p>
+                                <p className="mt-1 text-sm text-rose-500/90">먼저 연락해서 식사나 카페에 함께 가보세요 ☕🍽️</p>
+                                <button
+                                    type="button"
+                                    onClick={() => copyAfterPhone(after.result.partner.phone)}
+                                    className="mt-3 rounded-xl bg-rose-50 px-4 py-2 text-xl font-extrabold text-rose-600 ring-1 ring-rose-100"
+                                >
+                                    {after.result.partner.phone}
+                                </button>
+                                <p className="mt-1 text-[11px] text-gray-400">누르면 자동 복사돼요</p>
+                                {phoneCopied && (
+                                    <span className="pointer-events-none absolute right-3 top-3 rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-white shadow-lg">
+                                        복사되었습니다!
+                                    </span>
+                                )}
+                            </>
+                        ) : after.result ? (
+                            <>
+                                <p className="mt-3 text-3xl">🍀</p>
+                                <p className="mt-2 text-lg font-extrabold text-secondary-800">
+                                    이번에는 서로 연결되지 않았어요
+                                </p>
+                            </>
+                        ) : (
+                            <>
+                                <p className="mt-3 text-3xl">☕</p>
+                                <p className="mt-2 text-lg font-extrabold text-secondary-800">
+                                    애프터 선택이 마감되었어요
+                                </p>
+                                <p className="mt-1 text-sm text-gray-500">이번에는 애프터를 선택하지 않으셨어요.</p>
+                            </>
+                        )}
+
+                        {after.result && <p className="mt-3 text-xs text-gray-500">결과는 홈 화면에서도 다시 볼 수 있어요.</p>}
+                        <button
+                            type="button"
+                            onClick={closeAfterResult}
+                            className="mt-4 w-full rounded-2xl bg-secondary-800 py-3 text-sm font-bold text-white"
+                        >
+                            닫기
+                        </button>
                     </div>
                 </div>
             )}

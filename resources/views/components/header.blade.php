@@ -35,9 +35,12 @@
                             </div>
                             <div class="nav-item dropdown d-none d-md-flex align-items-center me-2">
                                 <button type="button" class="btn btn-outline-primary btn-sm px-3 fw-bold" data-bs-toggle="dropdown" aria-expanded="false">
-                                    <i class="ti ti-device-gamepad-2 me-1"></i> 미니게임 · 안내
+                                    <i class="ti ti-tools me-1"></i> 운영 도구
                                 </button>
                                 <div class="dropdown-menu dropdown-menu-end">
+                                    <a href="{{ route('public.offline') }}" target="_blank" rel="noopener" class="dropdown-item">
+                                        <i class="ti ti-building-store me-2 fs-2 text-pink"></i> 오프라인 소개 페이지
+                                    </a>
                                     <a href="{{ route('admin.rotation.public-hub') }}" class="dropdown-item">
                                         <i class="ti ti-external-link me-2 fs-2"></i> 공개 페이지
                                     </a>
@@ -76,10 +79,13 @@
                                     <i class="ti ti-user me-2 fs-2"></i>프로필
                                 </a>
                                 @if ($isSuperAdmin)
-                                    {{-- 모바일에서는 헤더의 '미니게임 · 안내' 버튼이 숨겨지므로 프로필 메뉴에 같은 항목을 보여준다. (md 이상은 위 버튼 사용) --}}
+                                    {{-- 모바일에서는 헤더의 '운영 도구' 버튼이 숨겨지므로 프로필 메뉴에 같은 항목을 보여준다. (md 이상은 위 버튼 사용) --}}
                                     <div class="d-md-none">
                                         <div class="dropdown-divider"></div>
-                                        <h6 class="dropdown-header">미니게임 · 안내</h6>
+                                        <h6 class="dropdown-header">운영 도구</h6>
+                                        <a href="{{ route('public.offline') }}" target="_blank" rel="noopener" class="dropdown-item">
+                                            <i class="ti ti-building-store me-2 fs-2 text-pink"></i> 오프라인 소개 페이지
+                                        </a>
                                         <a href="{{ route('admin.rotation.public-hub') }}" class="dropdown-item">
                                             <i class="ti ti-external-link me-2 fs-2"></i> 공개 페이지
                                         </a>

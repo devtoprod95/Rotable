@@ -19,6 +19,7 @@ class PublicOfflineController extends Controller
     {
         return view('public.offline', [
             'schedules' => $this->offlineIntroService->upcoming(),
+            'ended'     => $this->offlineIntroService->endedThisMonth(),
             'totals'    => $this->offlineIntroService->totals(),
             'platforms' => $this->offlineIntroService->platforms(),
             'images'    => $this->offlineIntroService->images(),

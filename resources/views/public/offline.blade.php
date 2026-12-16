@@ -96,6 +96,9 @@
     // 일정 달력: 이번 달 · 다음 달 2개. 날짜별 일정은 $schedules(예정 일정) 만 쓴다.
     $byDate = [];
     foreach ($schedules as $sc) { $byDate[$sc['date']][] = $sc; }
+    // 이미 진행해 종료된 날: 달력 날짜에 "종료"만 표시 (이동 · 카드 없음)
+    $endedDates = [];
+    foreach ($ended as $en) { $endedDates[$en['date']][] = $en; }
     $calMonths = [];
     foreach ([0, 1] as $add) {
         $first = now()->startOfMonth()->addMonthsNoOverflow($add);
@@ -259,6 +262,8 @@
         .cal-day .evs{ display:flex; flex-direction:column; gap:2px; width:100%; }
         .cal-day .ev-chip{ display:block; width:100%; border:0; cursor:pointer; font-family:inherit; padding:3px 2px; border-radius:6px; font-size:.66rem; font-weight:800; line-height:1.35; color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; background:linear-gradient(135deg, var(--b500), var(--coral)); }
         .cal-day .ev-chip.wine{ background:linear-gradient(135deg, #7a1f3d, #c2255c); }
+        .cal-day .ev-chip.ended{ cursor:default; text-align:center; background:var(--z100); color:var(--z500); }
+        .cal-day .ev-stat{ display:block; text-align:center; font-size:.62rem; font-weight:800; line-height:1.25; color:var(--b700); white-space:nowrap; }
         .cal-legend{ display:flex; flex-wrap:wrap; gap:6px 14px; margin-top:12px; font-size:.8rem; font-weight:700; color:var(--z600); }
         .cal-legend i{ display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:5px; vertical-align:-1px; background:linear-gradient(135deg, var(--b500), var(--coral)); }
         .cal-legend i.wine{ background:linear-gradient(135deg, #7a1f3d, #c2255c); }
@@ -602,7 +607,12 @@
                                             </span>
                                         </div>
                                     @else
-                                        <div class="cal-day {{ $cls }}"><span class="n">{{ $cell['d'] }}</span></div>
+                                        <div class="cal-day {{ $cls }}">
+                                            <span class="n">{{ $cell['d'] }}</span>
+                                            @foreach ($endedDates[$cell['date']] ?? [] as $en)
+                                                <span class="evs"><span class="ev-chip ended">종료</span><span class="ev-stat">{{ $en['people'] }}명 · {{ $en['pairs'] }}쌍</span></span>
+                                            @endforeach
+                                        </div>
                                     @endif
                                 @endif
                             @endforeach

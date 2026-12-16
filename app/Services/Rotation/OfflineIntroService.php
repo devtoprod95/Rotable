@@ -76,6 +76,54 @@ class OfflineIntroService
     }
 
     /**
+     * 이번 달 안에서 이미 진행한(오늘 이전) 행사. 달력 날짜에 "종료"와 참여 인원 · 매칭 쌍만 표시하는 용도라 날짜 · 유형 · 숫자만 내보낸다.
+     * 상태(종료 처리 여부)는 보지 않는다. 종료 처리를 안 한 지난 행사도 나와야 해서, 참여자가 있는 행사만 남긴다.
+     *
+     * @return list<array{date:string, type:string, people:int, pairs:int}>
+     */
+    public function endedThisMonth(): array
+    {
+        $events = EventRound::query()
+            ->where('event_time', '>=', now()->startOfMonth())
+            ->where('event_time', '<', now()->startOfDay())
+            ->orderBy('event_time')
+            ->get(['id', 'type', 'event_time']);
+
+        $ids = $events->pluck('id');
+
+        // 참여 인원: totals() 와 같은 기준 (이탈 제외)
+        $people = Member::query()
+            ->whereIn('event_id', $ids)
+            ->where('name', 'not like', '이탈%')
+            ->selectRaw('event_id, count(*) as cnt')
+            ->groupBy('event_id')
+            ->pluck('cnt', 'event_id');
+
+        // 서로 고른 쌍: A→B, B→A 두 행이 한 쌍 (totals() 와 같은 계산을 행사별로)
+        $pairs = DB::table('event_votes as v1')
+            ->join('event_votes as v2', function ($join) {
+                $join->on('v1.event_id', '=', 'v2.event_id')
+                    ->on('v1.voter_id', '=', 'v2.target_id')
+                    ->on('v1.target_id', '=', 'v2.voter_id');
+            })
+            ->whereIn('v1.event_id', $ids)
+            ->selectRaw('v1.event_id, count(*) as cnt')
+            ->groupBy('v1.event_id')
+            ->pluck('cnt', 'event_id');
+
+        return $events
+            ->filter(fn (EventRound $event): bool => ($people[$event->id] ?? 0) > 0) // 참여자가 없는 행사(미운영 · 취소)는 뺀다
+            ->map(fn (EventRound $event): array => [
+                'date'   => $event->event_time->format('Y-m-d'),
+                'type'   => $event->type,
+                'people' => (int) ($people[$event->id] ?? 0),
+                'pairs'  => intdiv((int) ($pairs[$event->id] ?? 0), 2),
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
      * 라인업 나이 표기: "20대" · "30대". 출생연도가 없으면 빈 문자열.
      * 상세페이지 참가자 명단 이미지의 나이대 표기(detail.blade.php rosterAgeText 'decade')와 같은 계산: 올해 - 출생연도 + 1.
      */

@@ -2,7 +2,7 @@
     오프라인 로테이블 소개 공개 페이지 (/public/offline, 비인증).
     online.rotable.kr 랜딩과 같은 구성 · 색(brand 분홍 #ff2d8a · 코랄)으로 오프라인 서비스를 소개한다.
     컨트롤러(PublicOfflineController@index)에서 받는 값:
-    - $schedules : OfflineIntroService::upcoming() — 예정 행사 + 라인업(년생 · 직업 · 키 · 매력, 이름 · 연락처 없음) + 남/여 평균 나이 · 키(avg)
+    - $schedules : OfflineIntroService::upcoming() — 예정 행사 + 라인업(나이대 · 직업 · 키 · 매력, 이름 · 연락처 없음) + 남/여 평균 나이 · 키(avg)
     - $totals    : 종료된 행사 기준 누적 숫자 {events, people, pairs}
     - $platforms : 유형별 신청 플랫폼 링크 (config/promo.php)
     - $images    : 현장 사진 · 후기 이미지 주소

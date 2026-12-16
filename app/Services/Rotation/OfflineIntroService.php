@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
  * 오프라인 로테이블 소개 공개 페이지(/public/offline)에 쓸 데이터.
  *
  * - 예정 일정 · 라인업은 저장하지 않고 원본(event_rounds · event_rosters)에서 매번 읽는다.
- * - 라인업은 상세페이지 참가자 명단과 같은 정보(년생 · 직업 · 키 · 매력)와 남/여 평균 나이 · 키만 보여준다. 이름 · 닉네임 · 연락처는 내보내지 않는다.
+ * - 라인업은 나이대(20대 · 30대) · 직업 · 키 · 매력, 남/여 평균 나이 · 키만 보여준다. 이름 · 닉네임 · 연락처는 내보내지 않는다.
  * - 이탈(환불) 처리된 신청자는 EventRoster::notLeft() 로 뺀다.
  */
 class OfflineIntroService
@@ -45,7 +45,7 @@ class OfflineIntroService
                     ->sortBy([fn ($a, $b) => ($b->birth_year ?? 0) <=> ($a->birth_year ?? 0), fn ($a, $b) => ($b->height ?? 0) <=> ($a->height ?? 0)])
                     ->map(fn (EventRoster $r): array => [
                         'gender' => $r->gender,
-                        'age'    => $r->birth_year !== null ? sprintf('%02d년생', $r->birth_year % 100) : '',
+                        'age'    => $this->decadeLabel($r->birth_year),
                         'job'    => (string) ($r->job ?? ''),
                         'height' => $r->height !== null ? $r->height . 'cm' : '',
                         'merit'  => (string) ($r->merit ?? ''),
@@ -73,6 +73,19 @@ class OfflineIntroService
             })
             ->values()
             ->all();
+    }
+
+    /**
+     * 라인업 나이 표기: "20대" · "30대". 출생연도가 없으면 빈 문자열.
+     * 상세페이지 참가자 명단 이미지의 나이대 표기(detail.blade.php rosterAgeText 'decade')와 같은 계산: 올해 - 출생연도 + 1.
+     */
+    private function decadeLabel(?int $birthYear): string
+    {
+        if ($birthYear === null) {
+            return '';
+        }
+
+        return intdiv(max(0, now()->year - $birthYear + 1), 10) * 10 . '대';
     }
 
     /**

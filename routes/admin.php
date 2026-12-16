@@ -157,6 +157,7 @@ Route::middleware('role')->group(function () {
                 Route::post('/rotate-reset', [SeatingController::class, 'seatingRotateReset'])->name('rotateReset');
                 Route::post('/finish', [SeatingController::class, 'seatingFinish'])->name('finish');
                 Route::post('/close-voting', [SeatingController::class, 'seatingCloseVoting'])->name('closeVoting');
+                Route::post('/cancel-closing', [SeatingController::class, 'seatingCancelClosing'])->name('cancelClosing');
                 // 1:1 애프터 선택 마감 — 마지막 턴에서 마감하면 참가자에게 상호 선택 번호가 공개된다
                 Route::post('/close-after', [AfterController::class, 'afterClose'])->name('closeAfter');
                 // 매칭 시작 취소 — 매칭중(V)→진행(S), 투표 데이터 삭제 (와인파티)

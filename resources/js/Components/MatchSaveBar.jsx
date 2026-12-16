@@ -5,7 +5,7 @@ import useUnsavedGuard from '@/useUnsavedGuard';
  * 매칭 선택 저장 바 (하단 nav 바로 위 고정). 홈(1:1)·매칭하기(와인파티) 공통.
  *
  * - 저장 전 변경이 있으면 "저장 안 됨" 안내와 강조된 버튼을 보여주고, 다른 화면으로 나가려 하면 확인을 받는다.
- * - 저장된 상태(변경 없음 + 1명 이상 선택)는 "✓ 저장됨"으로 보여준다.
+ * - 저장된 상태(변경 없음 + 1명 이상 선택)는 "✓ 정상 저장 완료"로 보여준다.
  *
  * @param {number}   count     현재 선택한 수
  * @param {number}   max       최대 선택 수
@@ -26,7 +26,7 @@ export default function MatchSaveBar({ count, max, dirty, saving, canSave = true
     if (saving) {
         text = '저장 중...';
     } else if (saved) {
-        text = `✓ 저장됨 (${count}/${max})`;
+        text = `✓ 정상 저장 완료 (${count}/${max})`;
     }
 
     return (

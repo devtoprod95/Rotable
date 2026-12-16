@@ -69,7 +69,7 @@ class EventRound extends Model
     protected $table = 'event_rounds';
 
     /** @var list<string> */
-    protected $fillable = ['title', 'type', 'status', 'event_time', 'voting_opened_at', 'closed_at', 'after_closed_at', 'review_gate_enabled', 'drink_enabled', 'fee_prices', 'early_bird_rates', 'platform_fee_rates', 'current_round', 'rotation_limit', 'created_by'];
+    protected $fillable = ['title', 'type', 'status', 'event_time', 'voting_opened_at', 'closed_at', 'after_closed_at', 'closing_at', 'review_gate_enabled', 'drink_enabled', 'fee_prices', 'early_bird_rates', 'platform_fee_rates', 'current_round', 'rotation_limit', 'created_by'];
 
     /**
      * @return array<string, string>
@@ -81,6 +81,7 @@ class EventRound extends Model
             'voting_opened_at'    => 'datetime',
             'closed_at'           => 'datetime',
             'after_closed_at'     => 'datetime',
+            'closing_at'          => 'datetime',
             'review_gate_enabled' => 'boolean',
             'drink_enabled'       => 'boolean',
             'fee_prices'          => 'array',
@@ -321,6 +322,31 @@ class EventRound extends Model
         }
 
         return $this->isVotingOpen();
+    }
+
+    /** 1:1 "매칭 종료"를 누른 뒤 결과 발표까지 기다리는 시간(분). 기본값과 관리자가 고를 수 있는 범위. */
+    public const CLOSING_GRACE_MINUTES = 10;
+    public const CLOSING_MIN_MINUTES   = 1;
+    public const CLOSING_MAX_MINUTES   = 10;
+
+    /**
+     * 매칭 종료가 예약되어 결과 발표를 기다리는 중인지 여부. (종료 예약 후 ~ 종료(X) 전)
+     */
+    public function isClosing(): bool
+    {
+        return $this->closing_at !== null && $this->status !== self::STATUS_CLOSED;
+    }
+
+    /**
+     * 결과 발표(자동 종료)까지 남은 초. 예약이 없으면 null, 이미 지났으면 0.
+     */
+    public function closingRemainingSeconds(): ?int
+    {
+        if (! $this->isClosing()) {
+            return null;
+        }
+
+        return max(0, (int) now()->diffInSeconds($this->closing_at, false));
     }
 
     /**

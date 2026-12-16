@@ -134,6 +134,10 @@ class SeatingService
                 'is_one_to_one'    => $event !== null && $event->isOneToOne(),
                 // 1:1 애프터 선택 마감 여부 (마지막 턴에서 관리자가 마감하면 참가자에게 번호가 공개된다)
                 'is_after_closed'  => $event !== null && $event->isAfterClosed(),
+                // 1:1 매칭 종료 예약(결과 발표 대기) 여부 · 자동 종료 시각 · 남은 초
+                'is_closing'        => $event !== null && $event->isClosing(),
+                'closing_at'        => $event?->isClosing() ? $event->closing_at->format('H:i') : null,
+                'closing_remaining' => $event?->closingRemainingSeconds(),
             ],
         ];
     }
@@ -1153,6 +1157,132 @@ class SeatingService
     }
 
     /**
+     * 관리자 "매칭 종료" 버튼의 진입점.
+     *
+     * - 1:1: 바로 종료하지 않고 지정한 분(기본 {@see EventRound::CLOSING_GRACE_MINUTES}분, 1~10분) 뒤 종료를 예약한다.
+     *        (그 사이 회원이 마지막 상대 패스/매칭 희망을 마무리하고, 시각이 되면 자동 종료·결과 발표)
+     *        이미 예약된 상태에서 다시 누르면 기다리지 않고 바로 종료한다.
+     * - 와인파티: 기존대로 즉시 종료한다.
+     *
+     * @return array{isSuccess:bool, msg?:string, data?:array<string, mixed>}
+     */
+    public function endMatching(int $eventId, ?int $minutes = null): array
+    {
+        $event = EventRound::find($eventId);
+
+        if ($event === null || ! $event->isOneToOne() || $event->isClosing()) {
+            return $this->closeVoting($eventId);
+        }
+
+        return $this->scheduleClosing($eventId, $minutes);
+    }
+
+    /**
+     * 1:1 매칭 종료 예약: closing_at 을 (지금 + 지정한 분)으로 기록하고 참가자 화면에 알린다.
+     * 분은 1~10 으로 보정하며, 없으면 기본값(10분)이다.
+     * 정해진 시각에 CloseVotingJob(지연 실행)과 rotation:close-pending(1분 주기 안전망)이 종료(X)로 전환한다.
+     *
+     * @return array{isSuccess:bool, msg?:string, data?:array<string, mixed>}
+     */
+    public function scheduleClosing(int $eventId, ?int $minutes = null): array
+    {
+        $returnMsg = $this->returnMsg;
+        $minutes   = max(
+            EventRound::CLOSING_MIN_MINUTES,
+            min(EventRound::CLOSING_MAX_MINUTES, $minutes ?? EventRound::CLOSING_GRACE_MINUTES),
+        );
+
+        try {
+            $event = DB::transaction(function () use ($eventId, $minutes): EventRound {
+                /** @var EventRound|null $locked */
+                $locked = EventRound::lockForUpdate()->find($eventId);
+                if ($locked === null) {
+                    throw new Exception('행사를 찾을 수 없습니다.');
+                }
+
+                if ($locked->status === EventRound::STATUS_CLOSED) {
+                    throw new Exception('이미 종료된 행사입니다.');
+                }
+
+                if ($locked->isClosing()) {
+                    throw new Exception('이미 매칭 종료가 예약된 행사입니다.');
+                }
+
+                $locked->closing_at = now()->addMinutes($minutes);
+                $locked->save();
+
+                return $locked;
+            });
+
+            // 참가자 홈에 카운트다운과 마지막 상대 선택 창을 띄운다.
+            broadcast(new \App\Events\RotationUpdated($event->id));
+
+            // 정해진 시각에 종료. (예약이 취소·변경됐으면 Job 이 알아서 건너뛴다)
+            \App\Jobs\CloseVotingJob::dispatch($event->id)->delay($event->closing_at);
+
+            $returnMsg         = helpersSuccessMessage("{$minutes}분 뒤 매칭이 종료되고 결과가 공개돼요.\n그동안 회원이 마지막 상대 선택을 마무리해요.");
+            $returnMsg['data'] = ['status' => $event->status];
+        } catch (\Throwable $th) {
+            $returnMsg = helpersFailMessage($th->getMessage());
+        }
+
+        return $returnMsg;
+    }
+
+    /**
+     * 매칭 종료 예약을 취소한다. closing_at 을 비우면 지연 Job·스케줄러가 더는 종료하지 않는다.
+     *
+     * @return array{isSuccess:bool, msg?:string, data?:array<string, mixed>}
+     */
+    public function cancelClosing(int $eventId): array
+    {
+        $returnMsg = $this->returnMsg;
+
+        try {
+            DB::transaction(function () use ($eventId): void {
+                /** @var EventRound|null $locked */
+                $locked = EventRound::lockForUpdate()->find($eventId);
+                if ($locked === null) {
+                    throw new Exception('행사를 찾을 수 없습니다.');
+                }
+
+                if (! $locked->isClosing()) {
+                    throw new Exception('종료가 예약된 행사가 아닙니다.');
+                }
+
+                $locked->closing_at = null;
+                $locked->save();
+            });
+
+            // 참가자 홈의 카운트다운을 걷고 마지막 상대 선택 창을 평소 상태로 돌린다.
+            broadcast(new \App\Events\RotationUpdated($eventId));
+
+            $returnMsg         = helpersSuccessMessage('매칭 종료 예약을 취소했습니다.');
+            $returnMsg['data'] = ['status' => EventRound::find($eventId)?->status];
+        } catch (\Throwable $th) {
+            $returnMsg = helpersFailMessage($th->getMessage());
+        }
+
+        return $returnMsg;
+    }
+
+    /**
+     * 종료 예약 시각이 지났으면 종료(X)로 전환한다. (Job·스케줄러 공용, 여러 번 불려도 한 번만 처리)
+     *
+     * @return bool 이번 호출로 종료했으면 true
+     */
+    public function closeIfDue(int $eventId): bool
+    {
+        $event = EventRound::find($eventId);
+
+        if ($event === null || ! $event->isClosing() || $event->closing_at->isFuture()) {
+            return false;
+        }
+
+        return ($this->closeVoting($eventId, 'auto')['isSuccess'] ?? false) === true;
+    }
+
+    /**
      * 투표 마감: 행사 상태를 '종료(X)'로 전환한다.
      * (수동 마감 버튼 및 자동 종료 스케줄러에서 공통으로 사용)
      *
@@ -1176,8 +1306,9 @@ class SeatingService
                     throw new Exception('이미 종료된 행사입니다.');
                 }
 
-                $locked->status    = EventRound::STATUS_CLOSED;
-                $locked->closed_at = now();
+                $locked->status     = EventRound::STATUS_CLOSED;
+                $locked->closed_at  = now();
+                $locked->closing_at = null; // 종료 예약은 소진됐으므로 비운다. (실제 종료 시각은 closed_at)
                 $locked->save();
 
                 return $locked;

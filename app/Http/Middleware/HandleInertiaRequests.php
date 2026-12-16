@@ -43,7 +43,18 @@ class HandleInertiaRequests extends Middleware
         $event = $member
             ? \App\Models\EventRound::find($member->event_id)
             : null;
+
+        // 결과 발표 예약 시각이 지났는데 아직 종료되지 않았으면 여기서 바로 종료하고 최신 상태를 다시 읽는다.
+        // (큐·스케줄러가 늦어도 참가자 화면이 "집계 중"에 멈추지 않게. 모든 회원 화면이 이 한 곳을 거친다)
+        if ($event !== null && $event->isClosing() && $event->closing_at->isPast()
+            && app(\App\Services\Rotation\SeatingService::class)->closeIfDue($event->id)) {
+            $event = $event->fresh();
+        }
+
         $request->attributes->set('member_event', $event);
+
+        // 1:1 결과 발표 카운트다운 (홈·매칭 결과 탭 공용). 예약이 없으면 null.
+        $isClosingOneToOne = $event !== null && $event->isOneToOne() && $event->isClosing();
 
         // 게임 탭 노출 조건: 와인파티(wine) && 대기(P)·진행중(S).
         $gameTabVisible = $event !== null
@@ -82,6 +93,9 @@ class HandleInertiaRequests extends Middleware
             'gameTabVisible' => $gameTabVisible,
             // 프론트 nav 분기용 - 어필 탭(1:1)을 보여줄지 여부.
             'noteTabVisible' => $noteTabVisible,
+            // 1:1 결과 발표까지 남은 초 · 이번 종료 예약 식별값(예약 시각, 유닉스 초). 예약이 없으면 null.
+            'closingSecs' => $isClosingOneToOne ? $event->closingRemainingSeconds() : null,
+            'closingKey'  => $isClosingOneToOne ? $event->closing_at->timestamp : null,
             // 하단 nav 메시지함/어필 뱃지용 - 나에게 온 안읽은 메시지 개수.
             // 1:1 은 메시지가 곧 어필이고 어필 화면은 종료(X) 뒤에만 열리므로, 종료가 아니면(되돌린 경우 포함) 0 으로 둔다.
             'unreadCount' => fn () => ($member && ! ($noteTabVisible && $event->status !== \App\Models\EventRound::STATUS_CLOSED))

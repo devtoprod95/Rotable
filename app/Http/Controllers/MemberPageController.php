@@ -54,7 +54,9 @@ class MemberPageController extends Controller
         $me = Auth::guard('web')->user();
 
         // 로테이션 상태/제목은 행사(event_rounds) 단위로 관리한다.
-        $event       = $this->currentEvent($me);
+        // (결과 발표 예약 시각이 지난 행사의 종료 처리는 HandleInertiaRequests 가 먼저 한다)
+        $event = $this->currentEvent($me);
+
         $eventStatus = $event?->status ?? EventRound::STATUS_PENDING;
         $eventTitle  = $event?->title;
 
@@ -200,6 +202,10 @@ class MemberPageController extends Controller
             'after'           => $isOneToOne && $event !== null
                 ? app(AfterService::class)->memberState($me, $event, $tableCount)
                 : null,
+            // (결과 발표 카운트다운 closingSecs/closingKey 는 HandleInertiaRequests 공유 prop 으로 내려간다)
+            // 이번 종료(X)의 식별값(종료 시각, 유닉스 초). 매칭 결과 모달을 종료마다 1회 띄우는 데 쓴다.
+            // 종료 시각이 없는 예전 종료 행사는 0. 종료가 아니면 null.
+            'closedKey'       => $eventStatus === EventRound::STATUS_CLOSED ? ($event?->closed_at?->timestamp ?? 0) : null,
             // 위에서 이미 조회·계산한 행사/현재 테이블 맵을 넘겨 같은 쿼리를 반복하지 않는다.
             // (종료(X) 뒤에는 "현재 테이블"을 노출하지 않는 규칙을 그대로 유지)
             ...$this->messagingData(

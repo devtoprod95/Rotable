@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Rotation;
 
 use App\Http\Requests\Admin\RotationSeatingStoreRequest;
+use App\Http\Requests\Admin\Rotation\SeatingCloseVotingRequest;
 use App\Http\Requests\Admin\Rotation\SeatingDeleteRequest;
 use App\Http\Requests\Admin\Rotation\SeatingAutoArrangeRequest;
 use App\Http\Requests\Admin\Rotation\SeatingTableAddRequest;
@@ -55,6 +56,10 @@ class SeatingController extends RotationBaseController
     public function seatingData(): JsonResponse
     {
         [$eventId, $roundNo] = $this->boardQuery();
+
+        // 결과 발표 예약 시각이 지났는데 아직 종료되지 않았으면 여기서 바로 종료한다.
+        // (큐가 sync 이거나 스케줄러가 안 돌아도 화면이 "0초"에 멈추지 않게)
+        $this->seatingService->closeIfDue($eventId);
 
         return response()->json([
             'members' => $this->seatingService->seatingMembers($eventId),
@@ -185,11 +190,21 @@ class SeatingController extends RotationBaseController
     }
 
     /**
-     * 매칭 종료(수동): → 종료(X). (자동 9시 마감과 별개로 즉시 마감)
+     * 매칭 종료(수동). 와인파티는 즉시 종료(X), 1:1 은 입력한 분(기본 10분, 1~10분) 뒤 종료를 예약한다. (예약 중 다시 누르면 즉시 종료)
      */
-    public function seatingCloseVoting(SeatingEventRequest $request): JsonResponse
+    public function seatingCloseVoting(SeatingCloseVotingRequest $request): JsonResponse
     {
-        return $this->respond($this->seatingService->closeVoting($this->eventId($request)), Response::HTTP_INTERNAL_SERVER_ERROR);
+        $minutes = $request->filled('minutes') ? (int) $request->input('minutes') : null;
+
+        return $this->respond($this->seatingService->endMatching($this->eventId($request), $minutes), Response::HTTP_INTERNAL_SERVER_ERROR);
+    }
+
+    /**
+     * 매칭 종료 예약 취소: 결과 발표 카운트다운을 멈추고 '매칭 종료' 버튼이 보이는 상태로 되돌린다. (1:1)
+     */
+    public function seatingCancelClosing(SeatingEventRequest $request): JsonResponse
+    {
+        return $this->respond($this->seatingService->cancelClosing($this->eventId($request)), Response::HTTP_INTERNAL_SERVER_ERROR);
     }
 
     /**

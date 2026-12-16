@@ -1,6 +1,7 @@
 import { Head, router, usePage } from '@inertiajs/react';
 import { useEffect, useMemo, useState } from 'react';
 import AppLayout from '@/Layouts/AppLayout';
+import ClosingCountdownBanner, { useClosingCountdown } from '@/Components/ClosingCountdownBanner';
 import { SendModal } from '@/Components/MessageSender';
 import MbtiMatchModal, { normalizeMbti } from '@/Components/MbtiMatchModal';
 import ProfileDetailModal from '@/Components/ProfileDetailModal';
@@ -250,7 +251,20 @@ export default function Home() {
         maxVotes = 3,
         // 1:1 애프터 상태 (1:1 아니면 null)
         after = null,
+        // 1:1 매칭 종료 예약 시 결과 발표까지 남은 초 (예약이 없으면 null)
+        closingSecs = null,
+        // 이번 종료 예약 식별값 (예약이 없으면 null)
+        closingKey = null,
+        // 이번 종료(X)의 식별값(종료 시각). 종료가 아니면 null. 매칭 결과 모달을 종료마다 1회 띄우는 데 쓴다.
+        closedKey = null,
     } = usePage().props;
+
+    // ── 1:1 결과 발표 카운트다운 ── (매칭 결과 탭과 같은 컴포넌트·훅을 쓴다)
+    const isClosing = closingSecs !== null && closingSecs !== undefined;
+    const { closingLeft, closingText } = useClosingCountdown(
+        closingSecs,
+        ['eventStatus', 'matchSelectable', 'after', 'closingSecs', 'closingKey', 'closedKey'],
+    );
 
     const tone = partnerGender === 'F' ? 'female' : 'male';
     const remaining = sendLimit?.remaining ?? null;
@@ -305,75 +319,93 @@ export default function Home() {
     };
 
     // ── 1:1 턴 종료 매칭 선택 창 ──
-    // 끝난 턴(최신 턴보다 앞선 턴)의 상대 중 아직 답하지 않은 상대를 한 명씩 보여주고
-    // [패스] / [매칭 희망] 중 하나를 꼭 누르게 한다. (닫기 없음, 배경 클릭으로도 닫히지 않음)
-    //  - 매칭 희망: 바로 저장한다. (기존 매칭 선택 event_votes 에 추가)
-    //  - 패스: 이 기기의 localStorage 에 "답함"으로 남긴다. (새로고침·다른 탭 이동 후 돌아와도 다시 묻지 않음)
-    //  - 답하기 전에 새로고침하거나 다른 탭에 있다가 홈으로 와도 창이 다시 뜬다.
-    // (마지막 턴은 다음 진행이 없으므로 홈 안내 문구와 호스트 멘트로 선택 시간을 준다)
-    const latestRound = rotations[0]?.round_no ?? 0;
-    const answeredKey = `rotable:matchPrompt:${auth?.user?.event_id}:${auth?.user?.id}`;
-    const [answered, setAnswered] = useState(() => {
+    // 로테이션이 진행되면 "방금 끝난 턴"의 상대를 한 명씩 보여주고 [패스] / [매칭 희망] 중 하나를 꼭 누르게 한다.
+    // 이미 매칭 선택한 상대여도 무조건 다시 묻는다. (닫기 없음, 배경 클릭으로도 닫히지 않음)
+    //  - 매칭 희망: 선택에 넣고 저장한다. (이미 선택돼 있으면 그대로)
+    //  - 패스: 선택돼 있었다면 빼고 저장한다.
+    //  - 관리자가 "매칭 종료"를 눌러 결과 발표 카운트다운이 시작되면 마지막 턴 상대를 묻는다.
+    // 답한 기록은 "이번 질문 회차"(최신 턴 + 종료 예약) 단위로 localStorage 에 둔다.
+    // 회차가 바뀌면(로테이션 진행·되돌리기·종료 예약) 기록이 자동으로 비워져 다시 묻는다.
+    // 같은 회차 안에서는 새로고침·탭 이동 후에도 다시 묻지 않는다.
+    const latestRound   = rotations[0]?.round_no ?? 0;
+    const promptRound   = isClosing ? latestRound : latestRound - 1;
+    const promptSession = `${latestRound}${isClosing ? `:c${closingKey}` : ''}`;
+    const answeredKey   = `rotable:matchPrompt:${auth?.user?.event_id}:${auth?.user?.id}`;
+
+    const readAnswered = () => {
         try {
-            return JSON.parse(localStorage.getItem(answeredKey) || '[]');
+            const saved = JSON.parse(localStorage.getItem(answeredKey) || 'null');
+            return saved && saved.session === promptSession && Array.isArray(saved.ids) ? saved.ids : [];
         } catch (err) {
             return [];
         }
-    });
+    };
+    const [answered, setAnswered]         = useState(readAnswered);
     const [promptSaving, setPromptSaving] = useState(false);
 
-    const markAnswered = (roundNo, memberId) => {
+    // 회차가 바뀌면 그 회차의 기록을 다시 읽는다. (다른 회차 기록이면 빈 목록)
+    useEffect(() => {
+        setAnswered(readAnswered());
+    }, [promptSession]);
+
+    const markAnswered = (memberId) => {
         setAnswered((prev) => {
-            const next = [...new Set([...prev, `${roundNo}:${memberId}`])];
-            try { localStorage.setItem(answeredKey, JSON.stringify(next)); } catch (err) {}
-            return next;
+            const ids = [...new Set([...prev, memberId])];
+            try { localStorage.setItem(answeredKey, JSON.stringify({ session: promptSession, ids })); } catch (err) {}
+            return ids;
         });
     };
 
-    // 다음에 물어볼 상대 (오래된 턴부터). 이미 매칭 희망(저장)한 상대·답한 상대는 건너뛴다.
+    // 다음에 물어볼 상대: 방금 끝난 턴의 상대 중 이번 회차에 아직 답하지 않은 사람.
     const promptItem = useMemo(() => {
-        if (!(isOneToOne && matchSelectable)) {
+        if (!(isOneToOne && matchSelectable) || promptRound < 1) {
             return null;
         }
-        const savedIds = myVotedIds.map(Number);
-        const finished = rotations
-            .filter((r) => r.round_no < latestRound)
-            .sort((a, b) => a.round_no - b.round_no);
-        for (const r of finished) {
-            for (const m of r.partners ?? []) {
-                if (!savedIds.includes(m.id) && !answered.includes(`${r.round_no}:${m.id}`)) {
-                    return { roundNo: r.round_no, member: m };
-                }
-            }
-        }
-        return null;
-    }, [rotations, latestRound, answered, myVotedIds.join(','), isOneToOne, matchSelectable]);
+        const round = rotations.find((r) => r.round_no === promptRound);
+        const next  = (round?.partners ?? []).find((m) => !answered.includes(m.id));
+
+        return next ? { roundNo: promptRound, member: next } : null;
+    }, [rotations, promptRound, answered, isOneToOne, matchSelectable]);
 
     const promptMember  = promptItem?.member ?? null;
     const promptRoundNo = promptItem?.roundNo ?? null;
-    const votesFull     = myVotedIds.length >= maxVotes;
+    const savedIds      = myVotedIds.map(Number);
+    const promptChosen  = promptMember !== null && savedIds.includes(promptMember.id);
+    // 이미 고른 상대면 정원과 상관없이 매칭 희망을 유지할 수 있다.
+    const votesFull     = savedIds.length >= maxVotes && !promptChosen;
+
+    // 선택 목록을 바꿔 저장하고, 성공하면 이번 회차에 답한 것으로 남긴다. (바뀐 게 없으면 저장 없이 답함 처리)
+    const answerPrompt = (nextIds) => {
+        const member = promptMember;
+        const same   = nextIds.length === savedIds.length && nextIds.every((id) => savedIds.includes(id));
+        if (same) {
+            markAnswered(member.id);
+            return;
+        }
+        setPromptSaving(true);
+        router.post(
+            '/votes',
+            { target_ids: nextIds },
+            {
+                preserveScroll: true,
+                onSuccess: () => markAnswered(member.id),
+                onFinish: () => setPromptSaving(false),
+            },
+        );
+    };
 
     const passMatch = () => {
-        if (promptItem && !promptSaving) {
-            markAnswered(promptRoundNo, promptMember.id);
+        if (!promptItem || promptSaving) {
+            return;
         }
+        answerPrompt(savedIds.filter((id) => id !== promptMember.id));
     };
 
     const wishMatch = () => {
         if (!promptItem || promptSaving || votesFull) {
             return;
         }
-        const { roundNo, member } = promptItem;
-        setPromptSaving(true);
-        router.post(
-            '/votes',
-            { target_ids: [...myVotedIds.map(Number), member.id] },
-            {
-                preserveScroll: true,
-                onSuccess: () => markAnswered(roundNo, member.id),
-                onFinish: () => setPromptSaving(false),
-            },
-        );
+        answerPrompt([...new Set([...savedIds, promptMember.id])]);
     };
 
     // ── 1:1 애프터(1명 확정, 수정 불가) ──
@@ -404,8 +436,30 @@ export default function Home() {
     // 선택하지 않은 사람·서로 연결되지 않은 사람에게도 결과(마감 안내)를 보여준다.
     const afterResultOpen = isOneToOne && !promptOpen && !!after?.closed && afterSeenAt !== afterClosedAt;
 
+    // ── 매칭 결과 안내 모달 ──
+    // 행사가 종료(X)되어 매칭 결과가 나오면 '매칭 결과' 탭으로 안내한다. 종료될 때마다 1회 뜬다.
+    // 이동하면 이 기기의 localStorage 에 "이번 종료(closedKey = 종료 시각)를 봤음"을 남긴다.
+    // 관리자가 종료를 되돌렸다가 다시 종료하면 종료 시각이 바뀌므로 다시 뜬다.
+    // 1:1 은 매칭 선택 창·애프터 결과 모달을 먼저 처리한 뒤에 띄운다.
+    const matchSeenKey = `rotable:matchResultSeen:${auth?.user?.event_id}:${auth?.user?.id}`;
+    const [matchSeenAt, setMatchSeenAt] = useState(() => {
+        try {
+            return localStorage.getItem(matchSeenKey);
+        } catch (err) {
+            return null;
+        }
+    });
+    const closedKeyText   = closedKey !== null && closedKey !== undefined ? String(closedKey) : null;
+    const matchResultOpen = eventStatus === 'X' && matchSeenAt !== closedKeyText && !promptOpen && !afterResultOpen;
+
+    const goMatchResult = () => {
+        try { localStorage.setItem(matchSeenKey, closedKeyText ?? ''); } catch (err) {}
+        setMatchSeenAt(closedKeyText);
+        router.visit('/votes');
+    };
+
     // 모달이 떠 있는 동안 뒤 화면 스크롤을 막는다.
-    useBodyScrollLock(promptOpen || afterResultOpen);
+    useBodyScrollLock(promptOpen || afterResultOpen || matchResultOpen);
 
     const confirmAfter = () => {
         if (!afterTarget || afterSaving) {
@@ -449,11 +503,11 @@ export default function Home() {
     // 바로 보이도록 canSendMessage/sendLimit 도 함께 갱신한다.
     // 애프터는 마지막 턴 도달/관리자 마감(RotationUpdated)으로 열리고 닫히므로 after 도 함께 갱신한다.
     useRealtimeEvent('rotation.updated', () => {
-        requestReload(['rotations', 'eventStatus', 'matchSelectable', 'myVotedIds', 'canSendMessage', 'sendLimit', 'after']);
+        requestReload(['rotations', 'eventStatus', 'matchSelectable', 'myVotedIds', 'canSendMessage', 'sendLimit', 'after', 'closingSecs', 'closingKey', 'closedKey']);
     });
     // 매칭이 종료되면 상태만 갱신(선택 UI가 닫히고 "매칭 결과" 탭에서 결과 확인).
     useRealtimeEvent('event.closed', () => {
-        requestReload(['eventStatus', 'matchSelectable', 'after']);
+        requestReload(['eventStatus', 'matchSelectable', 'after', 'closingSecs', 'closingKey', 'closedKey']);
     });
     // 관리자가 '매칭 시작(V)'하면 선택 UI가 열리도록 상태를 갱신한다. (와인파티는 V 에서도 메시지 전송 가능)
     useRealtimeEvent('event.voting.opened', () => {
@@ -475,6 +529,9 @@ export default function Home() {
                     (showSelectBar ? 'pb-32' : '')
                 }
             >
+                {/* 1:1 결과 발표 카운트다운 (관리자가 매칭 종료를 누른 뒤) — 매칭 결과 탭과 공용 */}
+                {isOneToOne && <ClosingCountdownBanner closingLeft={closingLeft} closingText={closingText} />}
+
                 <OnlineBanner className="mb-4" />
 
                 {eventTitle && (
@@ -505,12 +562,9 @@ export default function Home() {
                     <p className="mt-1.5 text-sm text-gray-500">
                         {matchSelectable ? (
                             <>
-                                만난 상대 카드를 눌러 <b className="text-primary">마음에 든 상대</b>를 최대{' '}
-                                <b className="text-primary">{maxVotes}명</b>까지 선택하세요.
+                                카드를 눌러 마음에 든 상대를 <b className="text-primary">최대 {maxVotes}명</b> 선택하세요. 💘
                                 <br />
-                                <b className="text-primary">로테이션이 끝날 때마다</b> 방금 만난 상대를 선택하는 창이 떠요.
-                                <br />
-                                로테이션이 종료되기 전까지 자유롭게 바꿀 수 있어요. 💘
+                                종료 전까지 바꿀 수 있어요.
                             </>
                         ) : (
                             <span>
@@ -544,7 +598,7 @@ export default function Home() {
                 {/* 1:1 마지막 턴: 다음 진행이 없어 선택 창이 뜨지 않으므로 홈에서 직접 선택하도록 안내 */}
                 {canSelectMatch && rotations[0]?.is_last && (
                     <div className="mt-2.5 rounded-2xl border border-primary/20 bg-primary/5 p-3 text-xs leading-relaxed text-primary">
-                        <b>마지막 로테이션이에요.</b> 대화가 끝나면 이번 상대도 매칭 선택하고 <b>저장</b>해 주세요.
+                        <b>마지막 로테이션이에요.</b> 이번 상대도 선택하고 저장해 주세요.
                     </div>
                 )}
 
@@ -553,8 +607,7 @@ export default function Home() {
                     <div className="mt-2.5 flex items-start gap-2 rounded-2xl border border-rose-200 bg-rose-50 p-3 text-xs leading-relaxed text-rose-600">
                         <span className="text-sm leading-none">⚠️</span>
                         <span>
-                            <b>유의하세요!</b> 내가 선택한 상대에게는 <b>서로 매칭되지 않더라도</b> 내 연락처가 공개될 수 있어요.
-                            신중하게 선택해 주세요. 🙏
+                            선택한 상대에게는 <b>매칭되지 않아도 내 연락처가 공개</b>될 수 있어요.
                         </span>
                     </div>
                 )}
@@ -566,14 +619,11 @@ export default function Home() {
                             <div className="mt-2.5 rounded-2xl border border-amber-200 bg-amber-50 p-3.5 text-xs leading-relaxed text-amber-800">
                                 <p className="text-sm font-extrabold">☕ 애프터 신청이 열렸어요</p>
                                 <p className="mt-1">
-                                    마지막 로테이션이에요. 만난 상대 카드의 <b>☕ 애프터</b> 버튼으로
-                                    <b> 딱 1명</b>만 선택할 수 있어요.
+                                    카드의 <b>☕ 애프터</b>로 <b>1명만</b> 고를 수 있어요. <b>선택 후 변경 불가.</b>
                                 </p>
+                                <p className="mt-1">서로 고르면 번호가 공개돼요.</p>
                                 <p className="mt-1">
-                                    <b>한 번 선택하면 바꿀 수 없어요.</b> 서로 선택한 경우에만 번호가 공개돼요.
-                                </p>
-                                <p className="mt-1">
-                                    매칭과는 별개로 <b>바로 알려드려요.</b> 소개팅이 끝나고 <b>커피나 식사를 함께할 상대가 있을 때만</b> 선택해 주세요.
+                                    소개팅이 끝나고 <b>커피나 식사를 함께할 상대가 있을 때만</b> 선택해 주세요.
                                 </p>
                             </div>
                         )}
@@ -744,6 +794,11 @@ export default function Home() {
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-5">
                     <div className="max-h-[85vh] w-full max-w-[380px] overflow-y-auto overscroll-y-contain rounded-3xl bg-white p-5 shadow-xl">
                         <p className="text-center text-3xl">💘</p>
+                        {closingLeft !== null && (
+                            <p className="mt-1 text-center text-xs font-bold text-primary">
+                                ⏰ 결과 발표까지 <span className="tabular-nums">{closingLeft > 0 ? closingText + ' 남음' : '발표 중...'}</span>
+                            </p>
+                        )}
                         <p className="mt-2 text-center">
                             <span className="inline-block rounded-full bg-secondary-800 px-3 py-1 text-sm font-extrabold text-white">
                                 {promptRoundNo}번 째 로테이션이 끝났어요
@@ -766,7 +821,9 @@ export default function Home() {
                         ) : (
                             <>
                                 <p className="mt-2 rounded-xl bg-primary/10 px-3 py-2 text-center text-sm font-bold text-primary">
-                                    패스 또는 매칭 희망 중 하나를 꼭 눌러 주세요
+                                    {promptChosen
+                                        ? '이미 고른 상대예요. 패스하면 선택이 빠져요'
+                                        : '패스 또는 매칭 희망 중 하나를 꼭 눌러 주세요'}
                                 </p>
                                 <p className="mt-1.5 text-center text-xs text-gray-500">
                                     최대 {maxVotes}명 · 종료 전까지 홈에서 바꿀 수 있어요
@@ -873,6 +930,24 @@ export default function Home() {
                             className="mt-4 w-full rounded-2xl bg-secondary-800 py-3 text-sm font-bold text-white"
                         >
                             닫기
+                        </button>
+                    </div>
+                </div>
+            )}
+
+            {/* 매칭 결과 안내 모달 (종료 후 최초 1회) */}
+            {matchResultOpen && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-5">
+                    <div className="w-full max-w-[360px] rounded-3xl bg-white p-5 text-center shadow-xl">
+                        <p className="text-3xl">💌</p>
+                        <p className="mt-2 text-lg font-extrabold text-secondary-800">매칭 결과가 나왔어요</p>
+                        <p className="mt-1 text-sm text-gray-500">'매칭 결과' 탭에서 확인해 보세요.</p>
+                        <button
+                            type="button"
+                            onClick={goMatchResult}
+                            className="mt-4 w-full rounded-2xl bg-primary py-3 text-sm font-bold text-white"
+                        >
+                            결과 보러가기
                         </button>
                     </div>
                 </div>

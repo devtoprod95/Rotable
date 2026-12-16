@@ -1,6 +1,7 @@
 import { Head, router, usePage } from '@inertiajs/react';
 import { useEffect, useMemo, useState } from 'react';
 import AppLayout from '@/Layouts/AppLayout';
+import ClosingCountdownBanner, { useClosingCountdown } from '@/Components/ClosingCountdownBanner';
 import Placeholder from '@/Components/Placeholder';
 import ProfileDetailModal from '@/Components/ProfileDetailModal';
 import { requestReload, useRealtimeEvent } from '@/realtime';
@@ -306,7 +307,15 @@ export default function Votes() {
         reviewed = false,
         myPopularRank = null,
         myPopularTied = 0,
+        // 1:1 결과 발표까지 남은 초 (공유 prop, 예약이 없으면 null)
+        closingSecs = null,
     } = usePage().props;
+
+    // 1:1 결과 발표 카운트다운 (홈과 같은 컴포넌트·훅). 0초가 되면 화면 전체를 다시 받아 결과로 바뀐다.
+    const { closingLeft, closingText } = useClosingCountdown(isOneToOne ? closingSecs : null);
+    const closingBanner                = isOneToOne
+        ? <ClosingCountdownBanner closingLeft={closingLeft} closingText={closingText} />
+        : null;
 
     const tone = partnerGender === 'F' ? 'female' : 'male';
 
@@ -408,6 +417,7 @@ export default function Votes() {
             <AppLayout center>
                 <Head title="Rotable" />
                 <div className="flex w-full flex-col bg-gray-50 p-4">
+                    {closingBanner}
                     <Placeholder
                         icon={isOneToOne ? '💌' : '💝'}
                         title={isOneToOne ? '로테이블 진행중' : '매칭하기'}
@@ -440,6 +450,7 @@ export default function Votes() {
 
             {/* 투표중: 컨텐츠 높이만큼만 차지. 종료: 화면을 채워 위로 메시지를 중앙 배치. */}
             <div className={'flex flex-col bg-gray-50 px-4 py-5 ' + (isClosed ? 'min-h-full flex-1 ' : '') + (canVote ? 'pb-28' : '')}>
+                {closingBanner}
                 <OnlineBanner className="mb-4" />
 
                 {!isClosed && (

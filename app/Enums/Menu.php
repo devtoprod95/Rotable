@@ -10,6 +10,7 @@ enum Menu: string
     case Rotation  = 'rotation';
     case Finance   = 'finance';
     case Manual    = 'manual';
+    case Dev       = 'dev';
     case Admin     = 'admin';
     case Settings  = 'settings';
 
@@ -103,6 +104,15 @@ enum Menu: string
                 'children' => [
                     ['name' => '핵심 요약 (순서도)', 'route' => 'admin.manual.summary', 'pattern' => 'admin.manual.summary*'],
                     ['name' => '전체 사용 설명서', 'route' => 'admin.manual', 'pattern' => 'admin.manual'],
+                ],
+            ],
+            // 개발자용 문서 (운영 사용법이 아닌 코드·구조 설명). 문서가 늘면 children 에 추가한다.
+            self::Dev->value => [
+                'name'     => '개발 문서',
+                'icon'     => 'code',
+                'pattern'  => 'admin.dev*',
+                'children' => [
+                    ['name' => '실시간(WebSocket) 가이드', 'route' => 'admin.dev.realtime', 'pattern' => 'admin.dev.realtime*'],
                 ],
             ],
             self::Admin->value => [

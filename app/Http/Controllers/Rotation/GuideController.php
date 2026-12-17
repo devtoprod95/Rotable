@@ -121,6 +121,14 @@ class GuideController extends RotationBaseController
     }
 
     /**
+     * 개발 문서 — 실시간(WebSocket) 가이드. Laravel + Reverb + Inertia 로 실시간 기능을 만드는 순서와 현재 코드 구조.
+     */
+    public function devRealtime(): View
+    {
+        return view('admin.rotation.realtimeGuide');
+    }
+
+    /**
      * 공개 페이지 모음(허브) — 외부 공유/현장 안내용 공개 페이지 링크를 한 화면에 모은다.
      */
     public function publicHub(): View

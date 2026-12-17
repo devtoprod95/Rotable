@@ -45,6 +45,8 @@ Route::middleware('role')->group(function () {
         Route::get('/manual', [GuideController::class, 'manual'])->name('manual');
         // 핵심 요약 — 앱(참가자) 기능·입장등록·음료 선택까지 순서대로 자세히 풀어 쓴 한 장짜리 순서도
         Route::get('/manual/summary', [GuideController::class, 'manualSummary'])->name('manual.summary');
+        // 개발 문서 — 실시간(WebSocket) 가이드: 따라하기 튜토리얼 · 코드 구조 · 채널/이벤트 지도
+        Route::get('/dev/realtime', [GuideController::class, 'devRealtime'])->name('dev.realtime');
 
         // 로테이션 소개팅 관리 (행사 목록 / 당일 운영[체크인·로테이션 진행] / 홍보 / 안내 / 분석·도구)
         // 정산 — 행사별 매출 · 손익 현황 (종료된 행사 순이익 합계 - 운영 지출 = 최종 순이익, 월 · 연 · 기간)

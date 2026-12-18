@@ -223,6 +223,8 @@ Route::middleware('role')->group(function () {
                 // 만남 이력 기본 조회 (번호 1개 → 함께 참여한 상대)
                 Route::get('/', [MeetingHistoryController::class, 'historyIndex'])->name('index');
                 Route::get('/search', [MeetingHistoryController::class, 'historySearch'])->name('search');
+                Route::get('/event', [MeetingHistoryController::class, 'eventHistory'])
+                    ->middleware('role:admin.rotation.event.detail')->name('event');
                 // 만남 이력 상세 조회 (번호 2개 → 두 사람의 만남 이력)
                 Route::get('/detail', [MeetingHistoryController::class, 'historyDetailIndex'])->name('detail');
                 Route::get('/detail/data', [MeetingHistoryController::class, 'historyDetailData'])->name('detail.data');

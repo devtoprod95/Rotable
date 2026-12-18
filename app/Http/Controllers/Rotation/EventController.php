@@ -190,7 +190,7 @@ class EventController extends RotationBaseController
             'types'          => EventRound::typeOptions(),
             'statuses'       => EventRound::statusOptions(),
             // 참여자 표기 `닉네임(플랫폼)_N호` — 회원 id => 라벨
-            'memberLabels'   => $this->memberLabelsFor($id, $event->members),
+            'memberLabels'   => $this->memberLabelService->memberLabelsFor($id, $event->members),
             // 운영 → 개발 DB 복사 버튼: 최고관리자 + 운영 환경 + DEV_DB_* 설정 시에만 노출
             'canSyncToDev'   => $this->canSyncToDev(),
         ]);
@@ -286,23 +286,5 @@ class EventController extends RotationBaseController
     public function eventMemberDrinkServed(EventMemberDrinkServedRequest $request, int $id, int $memberId): JsonResponse
     {
         return $this->respond($this->memberProfileService->setDrinkServed($id, $memberId, $request->boolean('served')));
-    }
-
-    /**
-     * 행사 회원들의 관리자 표기 라벨 맵(회원 id => `닉네임(플랫폼)_N호`).
-     *
-     * @param  iterable<int, Member>  $members
-     * @return array<int, string>
-     */
-    private function memberLabelsFor(int $eventId, iterable $members): array
-    {
-        $map = $this->memberLabelService->labelMap($eventId);
-
-        $out = [];
-        foreach ($members as $m) {
-            $out[$m->id] = $this->memberLabelService->label($map, $m->gender, $m->name, $m->platform);
-        }
-
-        return $out;
     }
 }

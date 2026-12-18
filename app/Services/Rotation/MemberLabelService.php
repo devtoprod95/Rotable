@@ -54,6 +54,24 @@ class MemberLabelService
     }
 
     /**
+     * 행사 회원들의 관리자 표기 라벨 맵(회원 id => `닉네임(플랫폼)_N호`).
+     *
+     * @param  iterable<int, Member>  $members
+     * @return array<int, string>
+     */
+    public function memberLabelsFor(int $eventId, iterable $members): array
+    {
+        $map = $this->labelMap($eventId);
+
+        $out = [];
+        foreach ($members as $m) {
+            $out[$m->id] = $this->label($map, $m->gender, $m->name, $m->platform);
+        }
+
+        return $out;
+    }
+
+    /**
      * 한 회원의 라벨을 만든다.
      *
      * @param array<string, array{nickname:?string, platform:?string}> $map            labelMap() 결과 (키 "성별|번호")

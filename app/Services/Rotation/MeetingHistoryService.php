@@ -2,6 +2,7 @@
 
 namespace App\Services\Rotation;
 
+use App\Models\EventRoster;
 use App\Models\EventRound;
 use App\Models\Member;
 use App\Models\Vote;
@@ -20,6 +21,94 @@ class MeetingHistoryService
      | 만남 이력 조회 — "만남"은 같은 행사에 함께 참여한 것을 의미한다.
      | 사람은 전화번호(phone)로 식별한다. (정확히 일치)
      * ==================================================================== */
+
+    /** @return array<int, array{gender: string, label: string}> */
+    public function memberOptions(EventRound $baseEvent): array
+    {
+        $members = $baseEvent->members()->get(['id', 'name', 'gender', 'platform']);
+        if ($members->isEmpty()) {
+            return [];
+        }
+
+        $labels  = app(MemberLabelService::class)->memberLabelsFor($baseEvent->id, $members);
+        $options = [];
+        foreach ($members as $member) {
+            $options[$member->id] = [
+                'gender' => $member->gender,
+                'label'  => $labels[$member->id],
+            ];
+        }
+
+        return collect($options)->sortBy('label', SORT_NATURAL | SORT_FLAG_CASE)->all();
+    }
+
+    /**
+     * 참여한 회차는 본인을 제외한 입장 회원 전원, 미참여 회차는 이전 참석자와 프로필명이 같은 신청자만 반환한다.
+     *
+     * @return array{me: ?Member, partners: \Illuminate\Support\Collection<int, Member|EventRoster>, memberLabels: array<int, string>}
+     */
+    public function eventHistory(Member $selected, EventRound $event): array
+    {
+        $rotation = app(RotationService::class);
+        $labeler  = app(MemberLabelService::class);
+        $mine     = Member::query()->where('phone', $selected->phone)->pluck('event_id', 'id');
+        $myId     = $mine->search($event->id);
+
+        if ($myId !== false) {
+            $members = $rotation->eventParticipants($event);
+
+            return [
+                'me'           => $members->firstWhere('id', $myId),
+                'memberLabels' => $labeler->memberLabelsFor($event->id, $members),
+                'partners'     => $members->reject(static fn (Member $member): bool => $mine->has($member->id))->values(),
+            ];
+        }
+
+        $isMe = static fn (EventRoster $entry): bool => $mine->has($entry->left_member_id)
+            || $mine->has($entry->seat?->member_id);
+
+        $previousIds = EventRound::query()
+            ->whereIn('id', $mine->values())
+            ->where('event_time', '<', $event->event_time)
+            ->select('id');
+
+        $names = EventRoster::query()
+            ->whereIn('event_id', $previousIds)
+            ->whereNotNull('checked_in_at')
+            ->with('seat:id,event_roster_id,member_id')
+            ->get(['id', 'left_member_id', 'name'])
+            ->reject($isMe)
+            ->keyBy(static fn (EventRoster $entry): string => trim((string) $entry->name));
+
+        $partners = $event->rosters()
+            ->with('seat:id,event_roster_id,member_id')
+            ->orderBy('name')
+            ->get()
+            ->reject($isMe)
+            ->filter(static function (EventRoster $partner) use ($names): bool {
+                $name = trim((string) $partner->name);
+
+                return $name !== '' && $names->has($name);
+            });
+
+        $memberIds = $partners->map(static fn (EventRoster $entry): ?int => $entry->left_member_id ?? $entry->seat?->member_id);
+        $members   = $rotation->eventParticipants($event, $memberIds->filter()->values()->all())->keyBy('id');
+        $labels    = $members->isEmpty() ? [] : $labeler->memberLabelsFor($event->id, $members);
+        $latest    = (clone $previousIds)->orderByDesc('event_time')->orderByDesc('id')->first();
+        $me        = $latest ? $rotation->eventParticipants($latest, [$mine->search($latest->id)])->first() : null;
+
+        if ($me !== null) {
+            $labels += $labeler->memberLabelsFor($latest->id, [$me]);
+        }
+
+        return [
+            'me'           => $me,
+            'memberLabels' => $labels,
+            'partners'     => $partners->map(static fn (EventRoster $partner, int $key): Member|EventRoster =>
+                $members->get($memberIds->get($key)) ?? $partner
+            )->values(),
+        ];
+    }
 
     /**
      * 특정 전화번호의 사람이 "함께 참여한(= 같은 행사에 있었던)" 모든 상대 목록.

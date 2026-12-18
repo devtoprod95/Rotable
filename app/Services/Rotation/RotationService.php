@@ -10,6 +10,7 @@ use App\Models\RotationTable;
 use App\Services\VisitStatService;
 use Exception;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class RotationService
@@ -306,7 +307,7 @@ class RotationService
 
     /**
      * 행사 상세 (테이블 목록 + 참여자 목록 포함).
-     * 각 참여자에는 "그 전화번호의 몇 번째 방문인지"(visit_ordinal)를 함께 주입한다.
+     * 각 참여자의 행사별 활동 수와 유형별 누적 방문 횟수를 포함한다.
      */
     public function eventDetail(int $eventId): ?EventRound
     {
@@ -314,39 +315,51 @@ class RotationService
             'rotationTables' => fn ($q) => $q->orderBy('table_no'),
             // 음료 선택지(1:1) + 음료별 선택 인원수
             'drinks'         => fn ($q) => $q->withCount('members'),
-            'members'        => fn ($q) => $q
-                ->withCount([
-                    'sentMessages',
-                    // 받은 투표수는 해당 행사(event_id) 범위로 제한.
-                    'receivedVotes as received_votes_count' => fn ($vq) => $vq->where('event_id', $eventId),
-                    // 보낸 투표수(내가 선택한 상대 수)도 해당 행사 범위로 제한.
-                    'castVotes as cast_votes_count' => fn ($vq) => $vq->where('event_id', $eventId),
-                    // 보낸 요청수도 해당 행사 범위로 제한.
-                    'adminRequests as admin_requests_count' => fn ($rq) => $rq->where('event_id', $eventId),
-                ]),
         ])->find($eventId);
 
         if ($event !== null) {
-            // 번호표(members.name, 숫자 문자열) 오름차순. 문자열 정렬("10" < "2")을 피하려고 숫자로 비교하며,
-            // 같은 번호는 남자 → 여자 순, 번호표가 숫자가 아니면 맨 뒤에 둔다. (DB 드라이버 무관하게 PHP 에서 정렬)
-            $event->setRelation('members', $event->members->sortBy(fn (Member $m): array => [
-                ctype_digit((string) $m->name) ? 0 : 1,
-                ctype_digit((string) $m->name) ? (int) $m->name : 0,
-                $m->gender === Member::GENDER_MALE ? 0 : 1,
-                (string) $m->name,
-            ])->values());
-
-            // 참여자 전화번호 기준 "행사 유형별 누적 방문 횟수"를 각 회원에 주입한다.
-            // (예: visit_counts = ['wine' => 3, 'one' => 2])
-            $countsByPhone = app(VisitStatService::class)
-                ->visitCountsByType($event->members->pluck('phone')->all());
-
-            foreach ($event->members as $member) {
-                $member->visit_counts = $countsByPhone[$member->phone] ?? [];
-            }
+            $event->setRelation('members', $this->eventParticipants($event));
         }
 
         return $event;
+    }
+
+    /**
+     * 행사 상세와 만남 이력의 참여자 카드에 사용할 활동 수와 방문 횟수.
+     *
+     * @param  list<int>|null  $memberIds
+     * @return Collection<int, Member>
+     */
+    public function eventParticipants(EventRound $event, ?array $memberIds = null): Collection
+    {
+        if ($memberIds === []) {
+            return collect();
+        }
+
+        $query = $event->members();
+        if ($memberIds !== null) {
+            $query->whereKey($memberIds);
+        }
+
+        $members = $query->withCount([
+            'sentMessages',
+            'receivedVotes as received_votes_count' => fn ($q) => $q->where('event_id', $event->id),
+            'castVotes as cast_votes_count'         => fn ($q) => $q->where('event_id', $event->id),
+            'adminRequests as admin_requests_count' => fn ($q) => $q->where('event_id', $event->id),
+        ])->get();
+
+        $countsByPhone = app(VisitStatService::class)->visitCountsByType($members->pluck('phone')->all());
+        foreach ($members as $member) {
+            $member->visit_counts = $countsByPhone[$member->phone] ?? [];
+        }
+
+        // 문자로 저장된 번호표를 숫자순으로 정렬하고, 같은 번호는 남자부터 표시한다.
+        return $members->sortBy(fn (Member $m): array => [
+            ctype_digit((string) $m->name) ? 0 : 1,
+            ctype_digit((string) $m->name) ? (int) $m->name : 0,
+            $m->gender === Member::GENDER_MALE ? 0 : 1,
+            (string) $m->name,
+        ])->values();
     }
 
     /* ======================================================================

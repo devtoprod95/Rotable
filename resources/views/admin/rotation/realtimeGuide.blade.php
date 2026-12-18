@@ -255,7 +255,7 @@ createInertiaApp({
                         </table>
                     </div>
                     <ul class="rt-list">
-                        <li><b>처음 열 때</b>: 서버가 <code>resources/views/app.blade.php</code> 에 페이지 이름과 props 를 담아 HTML 로 보내요. (<code>@inertia</code> 자리)</li>
+                        <li><b>처음 열 때</b>: 서버가 <code>resources/views/app.blade.php</code> 에 페이지 이름과 props 를 담아 HTML 로 보내요. (<code>@@inertia</code> 자리)</li>
                         <li><b>그 이후 요청</b>(<code>router.reload()</code> 등): 페이지 이름 + props 가 JSON 으로만 와요. <code>Home.jsx</code> 는 이미 로드되어 있으니 새 props 만 끼워 넣고 다시 그려요.</li>
                     </ul>
                     <p>이 시점에 <code>Home.jsx</code> 는 아래 코드를 만나는데, <b>"이 이벤트가 오면 이 함수를 실행해"라고 등록만</b> 해요. 아직 실행되지 않아요.</p>

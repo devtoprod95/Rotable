@@ -9,12 +9,12 @@ use Symfony\Component\HttpFoundation\Response;
 
 class RoleMiddleware
 {
-    public function handle(Request $request, Closure $next): Response
+    public function handle(Request $request, Closure $next, ?string $requiredRoute = null): Response
     {
         if (auth('admin')->check()) {
             /** @var \App\Models\Admin $admin */
             $admin            = auth('admin')->user();
-            $currentRouteName = $request->route()->getName();
+            $currentRouteName = $requiredRoute ?? $request->route()->getName();
 
             // 관리자의 모든 역할 ID를 가져와 고유한 캐시 키 생성
             $roleIds  = $admin->roles->pluck('id')->sort()->implode('_');

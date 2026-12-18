@@ -18,11 +18,18 @@
         'outerPreference'     => \App\Models\Member::outerPreferenceOptions(),
         'innerPreference'     => \App\Models\Member::innerPreferenceOptions(),
     ];
-    $memberEditDrinks = ($event ?? null) && $event->usesDrinks()
-        ? $event->drinks->map(fn ($d) => ['id' => $d->id, 'name' => $d->name])->values()
-        : collect();
-    $memberUpdateUrlTemplate = route('admin.rotation.event.members.update', ['id' => $event->id, 'memberId' => '__MID__']);
-    $memberImpersonateUrlTemplate = route('admin.rotation.event.members.impersonate', ['id' => $event->id, 'memberId' => '__MID__']);
+    $memberEvents = [];
+    foreach (collect([$event, $profileEvent ?? null])->filter()->unique('id') as $round) {
+        $memberEvents[$round->id] = [
+            'update'      => route('admin.rotation.event.members.update', ['id' => $round->id, 'memberId' => '__MID__']),
+            'impersonate' => route('admin.rotation.event.members.impersonate', ['id' => $round->id, 'memberId' => '__MID__']),
+            'source'      => $round->id === $event->id ? null : $round->label,
+            'rotating'    => ($round->current_round ?? 0) > 0,
+            'drinks'      => $round->usesDrinks()
+                ? $round->drinks->map(static fn ($drink): array => ['id' => $drink->id, 'name' => $drink->name])->values()
+                : [],
+        ];
+    }
 @endphp
 <style>
     /* 수정 폼 안내문구: 한 줄씩, 작은 화면에서도 읽히는 크기/색 */
@@ -97,15 +104,13 @@
                     <div class="col-12 d-none" id="memberDetail-nameHint">
                         <div class="member-edit-hint">숫자 번호표가 아니라 번호표는 바꿀 수 없어요.</div>
                     </div>
-                    @if (($event->current_round ?? 0) > 0)
-                        <div class="col-12">
-                            <div class="member-edit-hint">
-                                <div><i class="ti ti-alert-triangle me-1 text-warning"></i>로테이션이 시작된 뒤 성별을 바꾸면</div>
-                                <div class="ps-4">자리 이동 방식(여자 고정 / 남자 이동)이 바뀌어</div>
-                                <div class="ps-4">현재 자리가 달라져요.</div>
-                            </div>
+                    <div class="col-12 d-none" id="memberDetail-rotationHint">
+                        <div class="member-edit-hint">
+                            <div><i class="ti ti-alert-triangle me-1 text-warning"></i>로테이션이 시작된 뒤 성별을 바꾸면</div>
+                            <div class="ps-4">자리 이동 방식(여자 고정 / 남자 이동)이 바뀌어</div>
+                            <div class="ps-4">현재 자리가 달라져요.</div>
                         </div>
-                    @endif
+                    </div>
                     <div class="col-12">
                         <label class="form-label mb-1">핸드폰 <span class="text-danger">*</span></label>
                         <input type="tel" class="form-control" name="phone" inputmode="numeric" maxlength="13" placeholder="01012345678">
@@ -160,12 +165,10 @@
                             <option value="">미입력</option><option value="1">있음</option><option value="0">없음</option>
                         </select>
                     </div>
-                    @if ($memberEditDrinks->isNotEmpty())
-                        <div class="col-12">
-                            <label class="form-label mb-1">음료 <span class="text-muted fw-normal">(1:1)</span></label>
-                            <select class="form-select" name="event_drink_id"></select>
-                        </div>
-                    @endif
+                    <div class="col-12 d-none" id="memberDetail-drinkField">
+                        <label class="form-label mb-1">음료 <span class="text-muted fw-normal">(1:1)</span></label>
+                        <select class="form-select" name="event_drink_id"></select>
+                    </div>
                     <div class="col-12 col-md-6"><label class="form-label mb-1">이상형</label><input type="text" class="form-control" name="ideal_type" maxlength="100"></div>
                     <div class="col-12 col-md-6"><label class="form-label mb-1">나의 장점</label><input type="text" class="form-control" name="merit" maxlength="100"></div>
                     <div class="col-12 col-md-6"><label class="form-label mb-1">취미 / 요즘 빠진 것</label><input type="text" class="form-control" name="hobby" maxlength="100"></div>
@@ -192,11 +195,13 @@
     window.MemberDetailModal = (function(){
         var modalEl = null;
         var bsModal = null;
-        var current = null;   // 지금 보고 있는 회원 데이터
-        var UPDATE_URL_TPL = {!! json_encode($memberUpdateUrlTemplate, JSON_UNESCAPED_SLASHES) !!};
-        var IMPERSONATE_URL_TPL = {!! json_encode($memberImpersonateUrlTemplate, JSON_UNESCAPED_SLASHES) !!};
-        var OPTIONS = {!! json_encode($lifestyleOptions, JSON_UNESCAPED_UNICODE) !!};
-        var DRINKS  = {!! json_encode($memberEditDrinks, JSON_UNESCAPED_UNICODE) !!};
+        var current = null;
+        var OPTIONS = @json($lifestyleOptions);
+        var EVENTS  = @json($memberEvents);
+
+        function memberEvent(eventId) {
+            return EVENTS[eventId ?? {{ $event->id }}];
+        }
 
         function esc(v){
             if(v === null || v === undefined || v === '') { return '-'; }
@@ -261,6 +266,9 @@
         }
 
         function render(d){
+            var source = memberEvent(d.event_id).source;
+            $('#memberDetailModal .modal-title').text(source ? '회원 상세정보 · ' + source : '회원 상세정보');
+
             // 아바타 (성별 색상)
             var initial = d.name ? $('<div>').text(d.name.charAt(0)).html() : '?';
             var avatarCls = (d.gender === 'F') ? 'bg-pink-lt' : 'bg-blue-lt';
@@ -363,10 +371,14 @@
             fillSelect($f.find('[name=religion]'), OPTIONS.religion, d.religion);
             fillChecks($('#md-outer-pref'), OPTIONS.outerPreference, d.outer_preference);
             fillChecks($('#md-inner-pref'), OPTIONS.innerPreference, d.inner_preference);
+            var round  = memberEvent(d.event_id);
             var $drink = $f.find('[name=event_drink_id]');
-            if($drink.length){
+            $('#memberDetail-rotationHint').toggleClass('d-none', !round.rotating);
+            $('#memberDetail-drinkField').toggleClass('d-none', !round.drinks.length);
+            $drink.prop('disabled', !round.drinks.length);
+            if(round.drinks.length){
                 $drink.empty().append($('<option>').val('').text('미선택'));
-                DRINKS.forEach(function(x){ $drink.append($('<option>').val(x.id).text(x.name)); });
+                round.drinks.forEach(function(x){ $drink.append($('<option>').val(x.id).text(x.name)); });
                 $drink.val(d.event_drink_id == null ? '' : String(d.event_drink_id));
             }
             ['ideal_type', 'merit', 'hobby', 'tmi'].forEach(function(k){ $f.find('[name=' + k + ']').val(d[k] || ''); });
@@ -399,9 +411,9 @@
 
             var $btn = $('#memberDetail-saveBtn').prop('disabled', true);
             $.ajax({
-                url: UPDATE_URL_TPL.replace('__MID__', d.id),
-                type: 'PUT',
-                data: data,
+                url:     memberEvent(d.event_id).update.replace('__MID__', d.id),
+                type:    'PUT',
+                data:    data,
                 success: function(res){
                     alert(res?.msg);
                     // 표/뱃지/음료 현황이 모두 서버 값으로 다시 그려지도록 새로고침한다.
@@ -415,9 +427,10 @@
             $(document).on('click', '.btn-member-login', function(e){
                 e.stopPropagation();
                 var memberId = $(this).data('memberId');
+                var eventId  = $(this).closest('[data-member-row]').data('event-id');
                 if(!memberId){ return; }
                 var $form = $('<form method="POST" target="_blank" class="d-none"></form>')
-                    .attr('action', IMPERSONATE_URL_TPL.replace('__MID__', memberId))
+                    .attr('action', memberEvent(eventId).impersonate.replace('__MID__', memberId))
                     .append($('<input type="hidden" name="_token">').val($('meta[name="csrf-token"]').attr('content')));
                 $('body').append($form);
                 $form.trigger('submit');

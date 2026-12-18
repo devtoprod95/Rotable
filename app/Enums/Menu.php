@@ -80,6 +80,7 @@ enum Menu: string
                         'children' => [
                             ['name' => '만남 이력 기본 조회', 'route' => 'admin.rotation.history.index', 'pattern' => 'admin.rotation.history.index*'],
                             ['name' => '만남 이력 상세 조회', 'route' => 'admin.rotation.history.detail', 'pattern' => 'admin.rotation.history.detail*'],
+                            ['name' => '행사별 만남 이력', 'route' => 'admin.rotation.history.event', 'pattern' => 'admin.rotation.history.event'],
                             ['name' => '손익분기 계산기', 'route' => 'admin.rotation.bep.index', 'pattern' => 'admin.rotation.bep*'],
                             ['name' => 'N빵 계산기', 'route' => 'admin.rotation.split.index', 'pattern' => 'admin.rotation.split*'],
                         ],

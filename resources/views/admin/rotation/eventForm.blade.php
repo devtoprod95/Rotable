@@ -61,67 +61,7 @@
 
     /* 행사 상세 바로가기 버튼(.eventform-btn-grid) 스타일은 public/css/custom.css 공통 규칙 (로테이션 진행과 공유) */
 
-    /* 참여자 성별 탭: 터치하기 편한 높이, 데스크톱에선 폭 제한 */
-    .member-gender-tabs .btn{ min-height:44px; font-weight:700; font-size:1rem; }
-    @media (min-width: 768px){ .member-gender-tabs{ max-width:420px; } }
-    /* 성별 탭 + 정렬 선택: 모바일은 위아래 전체 폭, 데스크톱은 한 줄 */
-    .member-view-bar{ display:flex; flex-direction:column; gap:.5rem; }
-    .member-view-bar .member-gender-tabs{ width:100%; }
-    .member-sort-select{ min-height:44px; font-weight:600; }
-    @media (min-width: 768px){
-        .member-view-bar{ flex-direction:row; align-items:center; }
-        .member-view-bar .member-gender-tabs{ flex:0 1 420px; }
-        .member-sort-select{ flex:0 0 220px; width:220px; }
-    }
-
-    /* 참여자 카드: ① 번호표·라벨·플랫폼·방문  ② 항목명:값  ③ 활동 숫자(누르면 목록)  ④ 버튼 */
-    .pm-grid{ display:grid; grid-template-columns:minmax(0, 1fr); gap:.75rem; }
-    @media (min-width: 768px){ .pm-grid{ grid-template-columns:repeat(2, minmax(0, 1fr)); } }
-    @media (min-width: 1200px){ .pm-grid{ grid-template-columns:repeat(3, minmax(0, 1fr)); } }
-    /* 남/여 두 칸일 때는 각 칸이 좁으므로 카드를 한 줄에 하나씩. (한 성별만 볼 때는 위의 반응형 열 수를 쓴다) */
-    .pm-col-head{ font-weight:800; font-size:1.05rem; padding:.45rem .75rem; border-radius:10px; margin-bottom:.6rem; }
-    /* 남/여 칸 머리를 누르면 그 칸의 카드를 접고 편다. (접은 상태는 브라우저에 기억) */
-    .pm-col-head[data-bs-toggle="collapse"]{ display:flex; align-items:center; gap:.35rem; cursor:pointer; user-select:none; }
-    .pm-col-head[data-bs-toggle="collapse"] .ck-chevron{ margin-left:auto; }
-    @media (min-width: 992px){ .pm-cols:not(.is-solo) .pm-grid{ grid-template-columns:minmax(0, 1fr); } }
-    .pm-card{ display:flex; flex-direction:column; border:1px solid #e6e8eb; border-radius:14px; background:#fff; padding:.8rem .9rem; box-shadow:0 1px 3px rgba(0,0,0,.05); border-top:4px solid #206bc4; }
-    .pm-card.is-f{ border-top-color:#d6336c; }
-    .pm-head{ display:flex; align-items:flex-start; gap:.65rem; }
-    .pm-ticket{ flex:0 0 auto; width:52px; height:52px; border-radius:12px; color:#fff; background:#206bc4; display:flex; flex-direction:column; align-items:center; justify-content:center; line-height:1.05; }
-    .pm-card.is-f .pm-ticket{ background:#d6336c; }
-    .pm-ticket small{ font-size:.7rem; font-weight:700; opacity:.85; }
-    .pm-ticket b{ font-size:1.25rem; font-weight:800; }
-    .pm-ticket.is-left b{ font-size:.85rem; }
-    .pm-card .pm-ticket.is-left{ background:#fff0f0; color:#c92a2a; border:1px solid #ffc9c9; }
-    .pm-who{ flex:1 1 auto; min-width:0; }
-    .pm-name{ font-weight:800; font-size:1rem; line-height:1.3; overflow-wrap:anywhere; }
-    /* 핵심 프로필 칸: 직업은 한 줄 전체, 나이·키·MBTI 는 3칸. 성별 색으로 살짝 물들인다. */
-    .pm-spec{ display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:.35rem; margin-top:.65rem; }
-    .pm-spec-item{ display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.05rem; min-height:56px; padding:.35rem .3rem;
-                   border:1px solid #d6e4f5; border-radius:10px; background:#f3f8fe; text-align:center; }
-    .pm-card.is-f .pm-spec-item{ border-color:#f6cfdc; background:#fff5f8; }
-    .pm-spec-item.is-job{ grid-column:1 / -1; flex-direction:row; justify-content:flex-start; gap:.5rem; min-height:44px; padding:.4rem .65rem; text-align:left; }
-    .pm-spec-label{ font-size:.7rem; font-weight:700; color:#868e96; white-space:nowrap; }
-    .pm-spec-val{ font-size:1.02rem; font-weight:800; color:#1f2937; line-height:1.2; overflow-wrap:anywhere; }
-    .pm-spec-item.is-job .pm-spec-val{ font-size:.98rem; }
-    .pm-spec-sub{ font-size:.72rem; font-weight:700; color:#6b7280; }
-    .pm-info{ margin:.5rem 0 0; padding:.5rem .65rem; background:#f8f9fa; border-radius:10px; }
-    .pm-info > div{ display:flex; gap:.5rem; font-size:.86rem; line-height:1.6; }
-    .pm-info dt{ flex:0 0 52px; color:#868e96; font-weight:700; margin:0; }
-    .pm-info dd{ flex:1 1 auto; margin:0; color:#343a40; overflow-wrap:anywhere; }
-    .pm-stats{ display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:.35rem; margin-top:.6rem; }
-    .pm-stat{ display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.05rem; min-height:52px; padding:.3rem .2rem;
-        border:1px solid #d6e4f5; border-radius:10px; background:#f3f8ff; color:#1d4ed8; cursor:pointer; }
-    .pm-stat.is-pink{ border-color:#f6cfdc; background:#fff3f7; color:#c2255c; }
-    .pm-stat.is-yellow{ border-color:#f5e3a3; background:#fffbea; color:#9a6b00; }
-    .pm-stat:disabled{ border-color:#eceef1; background:#fafafa; color:#adb5bd; cursor:default; }
-    .pm-stat-label{ font-size:.7rem; font-weight:700; white-space:nowrap; }
-    .pm-stat-val{ font-size:1.15rem; font-weight:800; line-height:1.1; }
-    .pm-actions{ display:flex; flex-wrap:wrap; gap:.4rem; margin-top:.6rem; }
-    .pm-actions .btn{ flex:1 1 calc(50% - .4rem); min-height:40px; white-space:normal; }
-
-
-
+    @include('admin.rotation._participantStyles')
 </style>
 
 {{-- 수정(상세) 화면에서만: 행사 운영 공용 탭바 [행사 상세][체크인][로테이션 진행] --}}
@@ -491,12 +431,6 @@
                         </select>
                         </div>
                         {{-- 참여자 카드: 모바일 1열 / 768px↑ 2열 / 1200px↑ 3열. 번호표 순(서버 정렬) --}}
-                        @php
-                            $platformLabels   = [\App\Models\Member::PLATFORM_MUNTO => '문토', \App\Models\Member::PLATFORM_FRIP => '프립'];
-                            $platformBadgeCls = [\App\Models\Member::PLATFORM_MUNTO => 'bg-orange-lt', \App\Models\Member::PLATFORM_FRIP => 'bg-cyan-lt'];
-                            $typeLabels       = \App\Models\EventRound::typeOptions();
-                            $typeBadgeCls     = [\App\Models\EventRound::TYPE_WINE => 'bg-red-lt', \App\Models\EventRound::TYPE_ONE => 'bg-purple-lt'];
-                        @endphp
                         {{-- 남/여를 나눠 두 칸(PC 좌우, 모바일 위아래)으로 보여준다. 성별 보기 탭을 고르면 해당 칸만 넓게 보인다. --}}
                         <div class="row g-3 pm-cols">
                         @foreach (['M' => ['👨 남', 'bg-blue-lt', $maleCount], 'F' => ['👩 여', 'bg-pink-lt', $femaleCount]] as $colGender => [$colTitle, $colBg, $colCount])
@@ -510,137 +444,7 @@
                         <div class="collapse show pm-collapse" id="pmCollapse{{ $colGender }}" data-gender="{{ $colGender }}">
                         <div class="pm-grid">
                             @foreach ($event->members->where('gender', $colGender)->values() as $member)
-                                @php
-                                    $memberData = $member->toArray();
-                                    if ($isSuperAdmin) {
-                                        $memberData['password'] = $member->password;
-                                    }
-                                    $memberData['age']                = $member->birth_year ? (now()->year - $member->birth_year + 1) : null;
-                                    $memberData['last_login_at']      = $member->last_login_at?->format('Y-m-d H:i');
-                                    $memberData['last_active_at']     = $member->last_active_at?->format('Y-m-d H:i');
-                                    $memberData['result_reviewed_at'] = $member->result_reviewed_at?->format('Y-m-d H:i');
-                                    // 관리자 표기 라벨(`닉네임(플랫폼)_N호`) — 모달 제목/상세에서 그대로 쓴다.
-                                    $memberLabel = $memberLabels[$member->id] ?? ($member->name . '호');
-                                    $memberData['label'] = $memberLabel;
-                                    $isFemale    = $member->gender === 'F';
-                                    $phoneRaw    = preg_replace('/\D+/', '', (string) $member->phone);
-                                    $phoneShown  = strlen($phoneRaw) === 11 ? preg_replace('/(\d{3})(\d{4})(\d{4})/', '$1-$2-$3', $phoneRaw) : $member->phone;
-                                    // 핵심 프로필(년생·나이 / 직업 / 키 / MBTI)은 한 줄 나열 대신 칸으로 나눠 보여준다.
-                                    $birthLabel  = $member->birth_year ? sprintf('%02d년생', $member->birth_year % 100) : null;
-                                    $ageLabel    = $member->birth_year ? (now()->year - $member->birth_year + 1) . '세' : null;
-                                    $lifestyle   = array_filter([
-                                        $member->drink_capacity ? '🍶 ' . $member->drink_capacity : null,
-                                        $member->drink_frequency ? '🍻 ' . $member->drink_frequency : null,
-                                        is_null($member->has_pet) ? null : ('🐾 ' . ($member->has_pet ? '애완동물 있음' : '애완동물 없음')),
-                                        $member->friend_meet_frequency ? '👫 ' . $member->friend_meet_frequency : null,
-                                        $member->religion ? '🙏 ' . $member->religion : null,
-                                    ]);
-                                    $visitCounts = $member->visit_counts ?? [];
-                                @endphp
-                                <div class="pm-card {{ $isFemale ? 'is-f' : 'is-m' }}" data-member-row data-gender="{{ $member->gender }}"
-                                     data-order="{{ $loop->index }}" data-received="{{ (int) $member->received_votes_count }}" data-cast="{{ (int) $member->cast_votes_count }}" data-login="{{ $member->last_login_at?->timestamp ?? 0 }}" data-active="{{ $member->last_active_at?->timestamp ?? 0 }}">
-                                    {{-- ① 번호표 · 라벨 · 플랫폼 · 방문 횟수 --}}
-                                    <div class="pm-head">
-                                        @php $isLeftMember = str_starts_with((string) $member->name, '이탈'); @endphp
-                                        <div class="pm-ticket{{ $isLeftMember ? ' is-left' : '' }}"><small>{{ $isFemale ? '여' : '남' }}</small><b>{{ $isLeftMember ? '이탈자' : $member->name }}</b></div>
-                                        <div class="pm-who">
-                                            <div class="pm-name">{{ $memberLabel }}</div>
-                                            <div class="d-flex flex-wrap gap-1 mt-1">
-                                                <span class="badge {{ $platformBadgeCls[$member->platform] ?? 'bg-secondary-lt' }}">{{ $platformLabels[$member->platform] ?? ($member->platform ?: '-') }}</span>
-                                                @foreach ($typeLabels as $typeKey => $typeLabel)
-                                                    @if (! empty($visitCounts[$typeKey]))
-                                                        <span class="badge {{ $typeBadgeCls[$typeKey] ?? 'bg-azure-lt' }}">{{ $typeLabel }} {{ $visitCounts[$typeKey] }}회</span>
-                                                    @endif
-                                                @endforeach
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    {{-- ② 핵심 프로필: 직업(한 줄 전체) + 나이 · 키 · MBTI 칸 --}}
-                                    <div class="pm-spec">
-                                        <div class="pm-spec-item is-job">
-                                            <span class="pm-spec-label">직업</span>
-                                            <span class="pm-spec-val">{{ $member->job ?: '-' }}</span>
-                                        </div>
-                                        <div class="pm-spec-item">
-                                            <span class="pm-spec-label">나이</span>
-                                            <span class="pm-spec-val">{{ $birthLabel ?? '-' }}</span>
-                                            @if ($ageLabel)<span class="pm-spec-sub">{{ $ageLabel }}</span>@endif
-                                        </div>
-                                        <div class="pm-spec-item">
-                                            <span class="pm-spec-label">키</span>
-                                            <span class="pm-spec-val">{{ $member->height ? $member->height . 'cm' : '-' }}</span>
-                                        </div>
-                                        <div class="pm-spec-item">
-                                            <span class="pm-spec-label">MBTI</span>
-                                            <span class="pm-spec-val">{{ $member->mbti ? strtoupper($member->mbti) : '-' }}</span>
-                                        </div>
-                                    </div>
-
-                                    {{-- ③ 정보: 항목명 : 값 --}}
-                                    <dl class="pm-info">
-                                        <div><dt>지역</dt><dd>{{ $member->region ?: '-' }}
-                                            @if (! is_null($member->is_smoker))
-                                                <span class="badge {{ $member->is_smoker ? 'bg-red-lt' : 'bg-green-lt' }} ms-1">{{ $member->is_smoker ? '흡연' : '비흡연' }}</span>
-                                            @endif
-                                        </dd></div>
-                                        @if ($lifestyle)
-                                            <div><dt>생활</dt><dd>{{ implode(' · ', $lifestyle) }}</dd></div>
-                                        @endif
-                                        <div><dt>핸드폰</dt><dd>
-                                            @if ($phoneRaw)
-                                                <a href="tel:{{ $phoneRaw }}" class="text-reset fw-semibold">{{ $phoneShown }}</a>
-                                            @else
-                                                -
-                                            @endif
-                                        </dd></div>
-                                        <div><dt>접속</dt><dd>마지막 로그인 {{ $member->last_login_at?->format('m/d H:i') ?? '기록 없음' }} · 마지막 활동 {{ $member->last_active_at?->format('m/d H:i') ?? '기록 없음' }}</dd></div>
-                                        <div><dt>리뷰</dt><dd>
-                                            @if ($member->result_reviewed_at)
-                                                <span class="badge bg-green-lt"><i class="ti ti-photo-check me-1"></i>첨부 완료</span>
-                                                <span class="text-secondary small ms-1">{{ $member->result_reviewed_at->format('m/d H:i') }}</span>
-                                            @else
-                                                <span class="badge bg-secondary-lt">미첨부</span>
-                                            @endif
-                                        </dd></div>
-                                        @if ($isSuperAdmin)
-                                            <div><dt>비밀번호</dt><dd><span class="text-red fw-bold font-monospace" style="user-select:all; cursor:text;">{{ $member->password ?? '-' }}</span></dd></div>
-                                        @endif
-                                    </dl>
-
-                                    {{-- ③ 활동: 누르면 해당 목록 모달 (0건은 비활성) --}}
-                                    <div class="pm-stats">
-                                        <button type="button" class="pm-stat btn-voted" data-member-id="{{ $member->id }}" data-member-label="{{ $memberLabel }}" @disabled($member->cast_votes_count < 1)>
-                                            <span class="pm-stat-label">보낸 투표</span><span class="pm-stat-val">{{ $member->cast_votes_count }}</span>
-                                        </button>
-                                        <button type="button" class="pm-stat is-pink btn-voters" data-member-id="{{ $member->id }}" data-member-label="{{ $memberLabel }}" @disabled($member->received_votes_count < 1)>
-                                            <span class="pm-stat-label">받은 투표</span><span class="pm-stat-val">{{ $member->received_votes_count }}</span>
-                                        </button>
-                                        <button type="button" class="pm-stat btn-sent-messages" data-member-id="{{ $member->id }}" data-member-label="{{ $memberLabel }}" @disabled($member->sent_messages_count < 1)>
-                                            <span class="pm-stat-label">메시지</span><span class="pm-stat-val">{{ $member->sent_messages_count }}</span>
-                                        </button>
-                                        <button type="button" class="pm-stat is-yellow btn-sent-requests" data-member-id="{{ $member->id }}" data-member-label="{{ $memberLabel }}" @disabled($member->admin_requests_count < 1)>
-                                            <span class="pm-stat-label">요청</span><span class="pm-stat-val">{{ $member->admin_requests_count }}</span>
-                                        </button>
-                                    </div>
-
-                                    {{-- ④ 버튼 --}}
-                                    <div class="pm-actions">
-                                        <button type="button" class="btn btn-outline-azure btn-member-detail" data-member='@json($memberData)'>
-                                            <i class="ti ti-id me-1"></i>상세보기 · 수정
-                                        </button>
-                                        @unless ($isLeftMember)
-                                            <button type="button" class="btn btn-outline-orange btn-member-login" data-member-id="{{ $member->id }}">
-                                                <i class="ti ti-login-2 me-1"></i>회원으로 로그인
-                                            </button>
-                                        @endunless
-                                        @if ($isSuperAdmin && $member->phone)
-                                            <a href="{{ route('admin.rotation.history.index', ['phone' => $member->phone]) }}" target="_blank" rel="noopener" class="btn btn-outline-teal">
-                                                <i class="ti ti-history me-1"></i>만남 이력
-                                            </a>
-                                        @endif
-                                    </div>
-                                </div>
+                                @include('admin.rotation._participantCard', ['showPassword' => $isSuperAdmin])
                             @endforeach
                         </div>
                         </div>
@@ -945,44 +749,6 @@
         $(window).on('load resize', equalizePmRows);
         equalizePmRows();
 
-        // ===== 상세: 받은 투표수(나를 선택한 사람) 모달 =====
-        $(document).on('click', '.btn-voters', function(){
-            var memberId = $(this).data('member-id');
-            var label = $(this).data('member-label') || '';
-            var who = label || '회원';
-            VotersModal.open({{ $event->id }}, memberId, who + ' 님을 선택한 사람');
-        });
-
-        // ===== 상세: 보낸 투표(이 회원이 선택한 상대) 모달 =====
-        $(document).on('click', '.btn-voted', function(){
-            var memberId = $(this).data('member-id');
-            var label = $(this).data('member-label') || '';
-            var who = label || '회원';
-            VotedModal.open({{ $event->id }}, memberId, who + ' 님이 선택/매칭한 상대');
-        });
-
-        // ===== 상세: 보낸 메시지 모달 (특정 회원이 보낸 것만) =====
-        $(document).on('click', '.btn-sent-messages', function(){
-            var memberId = $(this).data('member-id');
-            var label = $(this).data('member-label') || '';
-            var who = label || '회원';
-            MessagesModal.open({{ $event->id }}, who + ' 님이 보낸 메시지', { senderId: memberId });
-        });
-
-        // ===== 상세: 보낸 요청 모달 (특정 회원이 보낸 것만) =====
-        $(document).on('click', '.btn-sent-requests', function(){
-            var memberId = $(this).data('member-id');
-            var label = $(this).data('member-label') || '';
-            var who = label || '회원';
-            RequestsModal.open({{ $event->id }}, who + ' 님이 보낸 요청', { memberId: memberId });
-        });
-
-        // ===== 상세: 회원 상세정보 모달 =====
-        $(document).on('click', '.btn-member-detail', function(){
-            var member = $(this).data('member');
-            MemberDetailModal.open(member);
-        });
-
         // ===== 상세: 리뷰 인증 게이트 토글 라벨 동기화 =====
         $('#reviewGateToggle').on('change', function(){
             $('#reviewGateLabel').text(this.checked ? '켜짐' : '꺼짐');
@@ -1029,8 +795,6 @@
 </script>
 
 @if ($isEdit)
-    @include('admin.rotation._votersModal')
-    @include('admin.rotation._votedModal')
-    @include('admin.rotation._memberDetailModal', ['event' => $event, 'isSuperAdmin' => $isSuperAdmin ?? false])
+    @include('admin.rotation._participantModals')
 @endif
 @endsection

@@ -328,7 +328,11 @@
                 <div class="card">
                     <div class="card-header bg-blue-lt flex-column align-items-stretch gap-2" role="button" tabindex="0" style="cursor:pointer;"
                          data-bs-toggle="collapse" data-bs-target="#maleCollapse" aria-expanded="true" aria-controls="maleCollapse">
-                        <h3 class="card-title mb-0 d-flex align-items-center gap-1">👨 남 <span class="text-secondary fw-normal fs-5">· 명단 <span id="maleTotal">0</span>명</span> <i class="ti ti-chevron-down ck-chevron" aria-hidden="true"></i></h3>
+                        <h3 class="card-title mb-0 d-flex align-items-center gap-1">
+                            👨 남 <span class="text-secondary fw-normal fs-5">· 명단 <span id="maleTotal">0</span>명</span>
+                            <i class="ti ti-chevron-down ck-chevron ms-auto" aria-hidden="true"></i>
+                        </h3>
+                        @include('admin.rotation._participantAverages', ['average' => null])
                         <div class="ck-col-stats">
                             <div><div class="ck-stat-label">체크인</div><div class="ck-stat-val text-blue"><span id="maleIn">0</span></div></div>
                             <div><div class="ck-stat-label">입장등록</div><div class="ck-stat-val text-teal"><span id="maleReg">0</span></div></div>
@@ -348,7 +352,11 @@
                 <div class="card">
                     <div class="card-header bg-pink-lt flex-column align-items-stretch gap-2" role="button" tabindex="0" style="cursor:pointer;"
                          data-bs-toggle="collapse" data-bs-target="#femaleCollapse" aria-expanded="true" aria-controls="femaleCollapse">
-                        <h3 class="card-title mb-0 d-flex align-items-center gap-1">👩 여 <span class="text-secondary fw-normal fs-5">· 명단 <span id="femaleTotal">0</span>명</span> <i class="ti ti-chevron-down ck-chevron" aria-hidden="true"></i></h3>
+                        <h3 class="card-title mb-0 d-flex align-items-center gap-1">
+                            👩 여 <span class="text-secondary fw-normal fs-5">· 명단 <span id="femaleTotal">0</span>명</span>
+                            <i class="ti ti-chevron-down ck-chevron ms-auto" aria-hidden="true"></i>
+                        </h3>
+                        @include('admin.rotation._participantAverages', ['average' => null])
                         <div class="ck-col-stats">
                             <div><div class="ck-stat-label">체크인</div><div class="ck-stat-val text-pink"><span id="femaleIn">0</span></div></div>
                             <div><div class="ck-stat-label">입장등록</div><div class="ck-stat-val text-teal"><span id="femaleReg">0</span></div></div>
@@ -805,6 +813,12 @@
             return $.ajax($.extend({ url: listUrl, type: 'GET' }, silent === true ? QUIET_AJAX : {})).done(function(res){
                 rosters = (res && res.data) ? res.data : [];
                 render();
+                $('.ck-col').each(function(){
+                    var gender  = this.dataset.genderCol.toLowerCase();
+                    var average = res?.averages?.[gender];
+                    $(this).find('[data-avg-age]').text(average?.age == null ? '-' : average.age + '세');
+                    $(this).find('[data-avg-height]').text(average?.height == null ? '-' : average.height + 'cm');
+                });
                 renderTableRatios((res && res.table_ratios) ? res.table_ratios : []);
                 var d = new Date();
                 $('#lastUpdated').removeClass('text-danger').addClass('text-secondary')
@@ -1357,13 +1371,12 @@
                         render();
                     } else {
                         alert(res?.msg || '삭제에 실패했습니다.');
-                        load();
                     }
                 },
                 error: function(xhr){
                     alert(xhr?.responseJSON?.error?.message ?? '오류가 발생했습니다.');
-                    load();
-                }
+                },
+                complete: function(){ load(); }
             });
         }
         $(document).on('click', '.btn-checkin-del', async function(e){

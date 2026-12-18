@@ -189,6 +189,7 @@ class EventController extends RotationBaseController
             'event'          => $event,
             'types'          => EventRound::typeOptions(),
             'statuses'       => EventRound::statusOptions(),
+            'averages'       => EventRound::participantAverages($event->members),
             // 참여자 표기 `닉네임(플랫폼)_N호` — 회원 id => 라벨
             'memberLabels'   => $this->memberLabelService->memberLabelsFor($id, $event->members),
             // 운영 → 개발 DB 복사 버튼: 최고관리자 + 운영 환경 + DEV_DB_* 설정 시에만 노출

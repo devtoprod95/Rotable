@@ -435,11 +435,14 @@
                         <div class="row g-3 pm-cols">
                         @foreach (['M' => ['👨 남', 'bg-blue-lt', $maleCount], 'F' => ['👩 여', 'bg-pink-lt', $femaleCount]] as $colGender => [$colTitle, $colBg, $colCount])
                         <div class="col-12 col-lg-6 pm-col" data-gender-col="{{ $colGender }}">
-                        <div class="pm-col-head {{ $colBg }}" role="button" tabindex="0"
+                        <div class="pm-col-head flex-column gap-2 {{ $colBg }}" role="button" tabindex="0"
                              data-bs-toggle="collapse" data-bs-target="#pmCollapse{{ $colGender }}"
                              aria-expanded="true" aria-controls="pmCollapse{{ $colGender }}">
-                            {{ $colTitle }} <span class="text-secondary fw-normal">· {{ $colCount }}명</span>
-                            <i class="ti ti-chevron-down ck-chevron" aria-hidden="true"></i>
+                            <div class="d-flex align-items-center gap-1 w-100">
+                                {{ $colTitle }} <span class="text-secondary fw-normal">· {{ $colCount }}명</span>
+                                <i class="ti ti-chevron-down ck-chevron" aria-hidden="true"></i>
+                            </div>
+                            @include('admin.rotation._participantAverages', ['average' => $averages[strtolower($colGender)]])
                         </div>
                         <div class="collapse show pm-collapse" id="pmCollapse{{ $colGender }}" data-gender="{{ $colGender }}">
                         <div class="pm-grid">

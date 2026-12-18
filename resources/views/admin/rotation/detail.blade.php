@@ -1285,7 +1285,7 @@
                     var v = valueFn(p);
                     if (isFinite(v)) { sum += v; cnt++; }
                 });
-                return cnt ? String(Math.round(sum / cnt)) : null; // 정수로 반올림 (공개 소개 페이지 OfflineIntroService::averages 와 같은 표기)
+                return cnt ? String(Math.round(sum / cnt)) : null; // 정수로 반올림 (EventRound::participantAverages 와 같은 표기)
             }
             // 평균 한 칸: 숫자(주변 명단 글꼴 · 날짜 띠와 같은 크기) + 작은 단위. 남=파랑 / 여=분홍.
             function avgNumHtml(num, unit, color, align){

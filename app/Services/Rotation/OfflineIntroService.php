@@ -5,7 +5,6 @@ namespace App\Services\Rotation;
 use App\Models\EventRoster;
 use App\Models\EventRound;
 use App\Models\Member;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -25,7 +24,8 @@ class OfflineIntroService
      *
      * @return list<array{
      *     id:int, title:string, type:string, type_label:string, date:string, weekday:string, time:string, month_day:string,
-     *     male:int, female:int, males:list<array{age:string, job:string, height:string}>, females:list<array{age:string, job:string, height:string}>
+     *     male:int, female:int, males:list<array{age:string, job:string, height:string}>, females:list<array{age:string, job:string, height:string}>,
+     *     avg:array{m:array{age:?int, height:?int}, f:array{age:?int, height:?int}}
      * }>
      */
     public function upcoming(): array
@@ -53,7 +53,6 @@ class OfflineIntroService
                 $males   = $rows->where('gender', Member::GENDER_MALE)->map(fn (array $r): array => array_diff_key($r, ['gender' => 0]))->values()->all();
                 $females = $rows->where('gender', Member::GENDER_FEMALE)->map(fn (array $r): array => array_diff_key($r, ['gender' => 0]))->values()->all();
                 $time    = $event->event_time;
-                $avg     = fn (string $gender): array => $this->averages($event->rosters->where('gender', $gender));
 
                 return [
                     'id'         => $event->id,
@@ -68,7 +67,7 @@ class OfflineIntroService
                     'female'     => count($females),
                     'males'      => $males,
                     'females'    => $females,
-                    'avg'        => ['m' => $avg(Member::GENDER_MALE), 'f' => $avg(Member::GENDER_FEMALE)],
+                    'avg'        => EventRound::participantAverages($event->rosters),
                 ];
             })
             ->values()
@@ -134,24 +133,6 @@ class OfflineIntroService
         }
 
         return intdiv(max(0, now()->year - $birthYear + 1), 10) * 10 . '대';
-    }
-
-    /**
-     * 명단의 평균 나이 · 평균 키 (반올림한 정수, 값이 없으면 null).
-     * 나이는 상세페이지 명단 평균(detail.blade.php manAgeOf)과 같은 기준: 올해 - 출생연도.
-     *
-     * @param  Collection<int, EventRoster>  $rosters
-     * @return array{age:int|null, height:int|null}
-     */
-    private function averages(Collection $rosters): array
-    {
-        $years   = $rosters->pluck('birth_year')->filter(fn ($v) => $v !== null);
-        $heights = $rosters->pluck('height')->filter(fn ($v) => $v !== null && $v >= 100 && $v <= 230);
-
-        return [
-            'age'    => $years->isNotEmpty() ? (int) round(now()->year - $years->avg()) : null,
-            'height' => $heights->isNotEmpty() ? (int) round($heights->avg()) : null,
-        ];
     }
 
     /**

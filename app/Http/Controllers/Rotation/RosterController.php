@@ -177,6 +177,7 @@ class RosterController extends RotationBaseController
         return response()->json([
             'data'         => $rosters,
             'total'        => count($rosters),
+            'averages'     => EventRound::participantAverages($rosterModels),
             // 테이블별 성비 요약 — 체크인 명단(roster) 기준이라 입장등록 전에도 즉시 반영된다.
             'table_ratios' => $this->rosterService->tableGenderRatios($id),
         ]);

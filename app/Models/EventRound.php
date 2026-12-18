@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
 
 class EventRound extends Model
 {
@@ -200,6 +201,33 @@ class EventRound extends Model
     public function adminRequests(): HasMany
     {
         return $this->hasMany(AdminRequest::class, 'event_id');
+    }
+
+    /**
+     * 체크인 명단 또는 입장등록 회원 중 이탈자를 제외한 남녀별 평균 나이와 키.
+     * 나이는 소개 페이지와 동일하게 올해 연도에서 출생연도를 뺀다.
+     *
+     * @param  Collection<int, EventRoster>|Collection<int, Member>  $participants
+     * @return array{m:array{age:?int, height:?int}, f:array{age:?int, height:?int}}
+     */
+    public static function participantAverages(Collection $participants): array
+    {
+        $active   = $participants->reject(fn (EventRoster|Member $person): bool => $person->isLeft());
+        $year     = now()->year;
+        $averages = [];
+
+        foreach (['m' => Member::GENDER_MALE, 'f' => Member::GENDER_FEMALE] as $key => $gender) {
+            $group     = $active->where('gender', $gender);
+            $birthYear = $group->avg('birth_year');
+            $height    = $group->whereBetween('height', [100, 230])->avg('height');
+
+            $averages[$key] = [
+                'age'    => $birthYear !== null ? (int) round($year - $birthYear) : null,
+                'height' => $height !== null ? (int) round($height) : null,
+            ];
+        }
+
+        return $averages;
     }
 
     /** 종료(X)된 행사에 회원이 접속할 수 있는 기간(일). 행사 일시 기준. */

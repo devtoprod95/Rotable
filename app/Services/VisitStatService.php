@@ -6,6 +6,8 @@ use App\Models\EventRoster;
 use App\Models\EventRound;
 use App\Models\Member;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * 방문 통계 집계 서비스.
@@ -17,6 +19,72 @@ use Carbon\CarbonInterface;
  */
 class VisitStatService
 {
+    /**
+     * 자정 집계와 상세 통계 모두 입장등록 시각을 기준으로 하며 삭제된 회원도 포함한다.
+     *
+     * @return Builder<Member>
+     */
+    private function visitsUntil(?CarbonInterface $until): Builder
+    {
+        $base = Member::query()->withTrashed();
+        if ($until !== null) {
+            $base->where('members.created_at', '<', $until);
+        }
+
+        return $base;
+    }
+
+    /**
+     * 입장등록 1건을 행사 당시 연령대에 한 번씩 집계한다. 행사 일시가 없으면 등록 연도를 쓴다.
+     * 원본은 회원과 행사이며, 행사 목록을 다시 열 때마다 전체 이력을 읽지 않도록 기준 시각별로 잠시 캐시한다.
+     *
+     * @return array<string, array{total:int, groups:array<int, array{label:string, known:bool, total:int, male:int, female:int}>}>
+     */
+    public function participationByAge(CarbonInterface $until): array
+    {
+        return Cache::remember('visit-age:' . $until->timestamp, 600, function () use ($until): array {
+            $types = EventRound::typeOptions();
+            $stats = array_fill_keys(['all', ...array_keys($types)], ['total' => 0, 'groups' => []]);
+            $rows  = $this->visitsUntil($until)
+                ->leftJoin('event_rounds', 'event_rounds.id', '=', 'members.event_id')
+                ->select(['members.birth_year', 'members.gender', 'event_rounds.type'])
+                ->selectRaw('COALESCE(event_rounds.event_time, members.created_at) AS participated_at')
+                ->toBase()
+                ->cursor();
+
+            foreach ($rows as $row) {
+                $year      = (int) substr($row->participated_at, 0, 4);
+                $birthYear = (int) $row->birth_year;
+                $known     = $birthYear >= 1900 && $birthYear <= $year;
+                $start     = $known ? intdiv($year - $birthYear, 5) * 5 : PHP_INT_MAX;
+                $scopes    = isset($types[$row->type]) ? ['all', $row->type] : ['all'];
+
+                foreach ($scopes as $scope) {
+                    $stats[$scope]['total']++;
+                    $stats[$scope]['groups'][$start] ??= [
+                        'label'  => $known ? $start . '–' . ($start + 4) . '세' : '연령 미상',
+                        'known'  => $known,
+                        'total'  => 0,
+                        'male'   => 0,
+                        'female' => 0,
+                    ];
+                    $stats[$scope]['groups'][$start]['total']++;
+                    if ($row->gender === Member::GENDER_MALE) {
+                        $stats[$scope]['groups'][$start]['male']++;
+                    } elseif ($row->gender === Member::GENDER_FEMALE) {
+                        $stats[$scope]['groups'][$start]['female']++;
+                    }
+                }
+            }
+
+            foreach (array_keys($stats) as $scope) {
+                ksort($stats[$scope]['groups']);
+            }
+
+            return $stats;
+        });
+    }
+
     /**
      * 특정 시점(기준 시각)까지의 방문 통계를 집계한다.
      *
@@ -32,14 +100,7 @@ class VisitStatService
      */
     public function aggregate(?CarbonInterface $until = null): array
     {
-        // 스냅샷은 "그 시점의 누적 사실"을 박제하는 것이므로, 몇 번을 다시 돌려도(= 과거 날짜 재생성)
-        // 같은 값이 나와야 한다(멱등). Member 는 SoftDeletes 라 기본 쿼리는 삭제분을 빼는데,
-        // 그러면 "그 당시엔 있었지만 지금 삭제된 회원"이 재집계 때 빠져 값이 달라진다.
-        // 따라서 created_at 컷오프 기준으로만 거르고, 삭제 여부는 보지 않도록 withTrashed() 로 집계한다.
-        $base = Member::query()->withTrashed();
-        if ($until !== null) {
-            $base->where('members.created_at', '<', $until);
-        }
+        $base = $this->visitsUntil($until);
 
         // 총 방문 수 / 성별 방문 수 (방문 = 회원 레코드 1건).
         $total       = (clone $base)->count();
@@ -125,10 +186,7 @@ class VisitStatService
      */
     public function peopleByVisitCount(int $visitCount, ?string $gender = null, ?CarbonInterface $until = null): array
     {
-        $base = Member::query()->withTrashed();
-        if ($until !== null) {
-            $base->where('members.created_at', '<', $until);
-        }
+        $base = $this->visitsUntil($until);
 
         $rows = $base
             ->with('eventRound:id,title,event_time')
@@ -211,11 +269,8 @@ class VisitStatService
             ];
         }
 
-        $base = Member::query()->withTrashed()
+        $base = $this->visitsUntil($until)
             ->join('event_rounds', 'event_rounds.id', '=', 'members.event_id');
-        if ($until !== null) {
-            $base->where('members.created_at', '<', $until);
-        }
 
         $rows = (clone $base)
             ->selectRaw('event_rounds.type as type, members.gender as gender, members.platform as platform, COUNT(*) as cnt')

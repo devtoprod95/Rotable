@@ -18,6 +18,7 @@ use App\Services\Rotation\MemberLabelService;
 use App\Services\Rotation\MemberProfileService;
 use App\Services\Rotation\RotationService;
 use App\Services\VisitStatService;
+use Carbon\CarbonInterface;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -41,8 +42,15 @@ class EventController extends RotationBaseController
         parent::__construct($request);
     }
 
-    public function eventIndex(): View
+    private function visitCutoff(EventVisitSnapshot $snapshot): CarbonInterface
     {
+        return $snapshot->snapshot_date->copy()->addDay()->startOfDay();
+    }
+
+    public function eventIndex(VisitStatService $visitStatService): View
+    {
+        $snapshot = EventVisitSnapshot::orderByDesc('snapshot_date')->first();
+
         return view('admin.rotation.eventList', [
             'page'          => $this->request->input('page') ?: 1,
             'size'          => $this->request->input('size') ?: 30,
@@ -53,7 +61,8 @@ class EventController extends RotationBaseController
             'types'         => EventRound::typeOptions(),
             'statuses'      => EventRound::statusOptions(),
             // 방문 통계: 가장 최근 자정 스냅샷 1건. (없으면 null)
-            'visitSnapshot' => EventVisitSnapshot::orderByDesc('snapshot_date')->first(),
+            'visitSnapshot' => $snapshot,
+            'visitAges'     => $snapshot ? $visitStatService->participationByAge($this->visitCutoff($snapshot)) : [],
             // 운영 → 개발 DB 교체 버튼: 최고관리자 + 운영 환경 + DEV_DB_* 설정 시에만 노출
             'canSyncToDev'  => $this->canSyncToDev(),
         ]);
@@ -66,9 +75,7 @@ class EventController extends RotationBaseController
     public function visitPeople(VisitPeopleRequest $request, VisitStatService $visitStatService): JsonResponse
     {
         $snapshot = EventVisitSnapshot::orderByDesc('snapshot_date')->first();
-        $until    = $snapshot !== null
-            ? \Illuminate\Support\Carbon::parse($snapshot->snapshot_date)->addDay()->startOfDay()
-            : null;
+        $until    = $snapshot ? $this->visitCutoff($snapshot) : null;
 
         $superAdmin = $this->isSuperAdmin();
         $people     = array_map(function (array $p) use ($superAdmin): array {

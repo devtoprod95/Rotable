@@ -183,6 +183,8 @@
                         @endif
                     </div>
 
+                    @include('admin.rotation._visitAgeStats')
+
                     {{-- 노쇼(신청했으나 미참석) — 성별·플랫폼으로 분류. 체크인 명단(event_rosters) 중 미참석 기준 --}}
                     @php
                         $noShowPlatform = $visitSnapshot->no_show_platform_counts ?? [];

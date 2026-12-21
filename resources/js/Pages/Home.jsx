@@ -790,7 +790,7 @@ export default function Home() {
             )}
 
             {/* 1:1 턴 종료 매칭 선택 창: 방금 끝난 턴의 상대를 한 명씩 [패스] / [매칭 희망] */}
-            {isOneToOne && canSelectMatch && promptMember && (
+            {promptOpen && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-5">
                     <div className="max-h-[85vh] w-full max-w-[380px] overflow-y-auto overscroll-y-contain rounded-3xl bg-white p-5 shadow-xl">
                         <p className="text-center text-3xl">💘</p>

@@ -230,7 +230,11 @@ export function MbtiChemiResult({ mine, partner, myGender, partnerName }) {
  * @param {Function} onClose 닫기 핸들러
  */
 export default function MbtiMatchModal({ member, myMbti, tone, onClose }) {
-    useBodyScrollLock(true);
+    const mine    = normalizeMbti(myMbti);
+    const partner = normalizeMbti(member?.mbti);
+    const open    = !!(member && mine && partner);
+
+    useBodyScrollLock(open);
 
     // 스크롤 안내: 본문이 넘치고 아직 끝까지 내리지 않았으면 아래쪽에 그라데이션 + "아래로 더 보기"를 보여준다.
     const bodyRef                   = useRef(null);
@@ -251,12 +255,9 @@ export default function MbtiMatchModal({ member, myMbti, tone, onClose }) {
         checkScroll();
         window.addEventListener('resize', checkScroll);
         return () => window.removeEventListener('resize', checkScroll);
-    }, [member]);
+    }, [member, open]);
 
-    const mine    = normalizeMbti(myMbti);
-    const partner = normalizeMbti(member?.mbti);
-
-    if (!member || !mine || !partner) return null;
+    if (!open) return null;
 
     // tone 은 상대 성별 톤이다. 상대가 여자(female)면 나는 남자(M).
     const myGender    = tone === 'female' ? 'M' : 'F';

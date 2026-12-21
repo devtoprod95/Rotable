@@ -18,7 +18,7 @@ function listText(list) {
  */
 export default function ProfileDetailModal({ member, tone, onClose, badge = null }) {
     // 모달이 열려 있는 동안 배경 스크롤을 잠근다. (공용 훅)
-    useBodyScrollLock(true);
+    useBodyScrollLock(!!member);
 
     // 스크롤 안내: 본문이 넘치고 아직 끝까지 내리지 않았으면 아래쪽에 그라데이션 + "아래로 더 보기"를 보여준다.
     const bodyRef = useRef(null);

@@ -237,6 +237,7 @@ function RoundSection({
 export default function Home() {
     const {
         auth,
+        adminImpersonating,
         rotations = [],
         partnerGender,
         sendLimit,
@@ -431,10 +432,14 @@ export default function Home() {
         setAfterSeenAt(afterClosedAt);
     };
 
+    // 대리 로그인 중에는 회원의 선택·결과 모달을 띄우거나 답변·확인 기록을 남기지 않는다.
+    const showMemberModals = !adminImpersonating;
+    const canChooseAfter   = showMemberModals && !!after?.open;
+
     // 매칭 선택 창이 남아 있으면 그것부터 답하게 하고, 그다음 애프터 결과를 띄운다.
-    const promptOpen      = isOneToOne && matchSelectable && promptMember !== null;
+    const promptOpen      = showMemberModals && promptMember !== null;
     // 선택하지 않은 사람·서로 연결되지 않은 사람에게도 결과(마감 안내)를 보여준다.
-    const afterResultOpen = isOneToOne && !promptOpen && !!after?.closed && afterSeenAt !== afterClosedAt;
+    const afterResultOpen = showMemberModals && isOneToOne && !promptOpen && !!after?.closed && afterSeenAt !== afterClosedAt;
 
     // ── 매칭 결과 안내 모달 ──
     // 행사가 종료(X)되어 매칭 결과가 나오면 '매칭 결과' 탭으로 안내한다. 종료될 때마다 1회 뜬다.
@@ -450,7 +455,7 @@ export default function Home() {
         }
     });
     const closedKeyText   = closedKey !== null && closedKey !== undefined ? String(closedKey) : null;
-    const matchResultOpen = eventStatus === 'X' && matchSeenAt !== closedKeyText && !promptOpen && !afterResultOpen;
+    const matchResultOpen = showMemberModals && eventStatus === 'X' && matchSeenAt !== closedKeyText && !promptOpen && !afterResultOpen;
 
     const goMatchResult = () => {
         try { localStorage.setItem(matchSeenKey, closedKeyText ?? ''); } catch (err) {}
@@ -615,7 +620,7 @@ export default function Home() {
                 {/* 1:1 애프터 안내/결과 */}
                 {isOneToOne && after && (
                     <>
-                        {after.open && (
+                        {canChooseAfter && (
                             <div className="mt-2.5 rounded-2xl border border-amber-200 bg-amber-50 p-3.5 text-xs leading-relaxed text-amber-800">
                                 <p className="text-sm font-extrabold">☕ 애프터 신청이 열렸어요</p>
                                 <p className="mt-1">
@@ -699,7 +704,7 @@ export default function Home() {
                                 votedIds={isOneToOne ? myVotedIds.map(Number) : []}
                                 onDetail={(m) => setDetailMember(m)}
                                 onMbti={myMbti ? (m) => setMbtiMember(m) : null}
-                                afterOpen={!!after?.open}
+                                afterOpen={canChooseAfter}
                                 afterChosenId={after?.chosen_id ?? null}
                                 onAfter={(m) => setAfterTarget(m)}
                             />
@@ -744,7 +749,7 @@ export default function Home() {
             )}
 
             {/* 애프터 확정 확인 모달 (선택 후 수정 불가) */}
-            {afterTarget && (
+            {showMemberModals && afterTarget && (
                 <div
                     className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-6"
                     onClick={() => !afterSaving && setAfterTarget(null)}

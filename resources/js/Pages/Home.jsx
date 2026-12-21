@@ -72,7 +72,7 @@ function MemberChip({
                 (selectable ? (clickable ? ' active:scale-[0.99]' : ' cursor-default') : '')
             }
         >
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
                 <span className="text-base">{tone === 'female' ? '👩' : '👨'}</span>
                 <span className="shrink-0 whitespace-nowrap font-bold">{member.name}호</span>
                 {onDetail && (
@@ -104,7 +104,7 @@ function MemberChip({
                 )}
                 {/* 종료 후: 내가 선택했던 상대 표시 */}
                 {!selectable && votedBadge && (
-                    <span className="inline-flex items-center gap-0.5 rounded-full bg-primary px-2 py-0.5 text-[10px] font-extrabold text-white shadow-sm">
+                    <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-primary px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap text-white shadow-sm">
                         💘 내가 선택함
                     </span>
                 )}

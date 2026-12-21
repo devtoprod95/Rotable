@@ -54,6 +54,8 @@
     .seating-actionbar__main { display:flex; flex-wrap:wrap; gap:.5rem; }
     .seating-actionbar__main .btn { min-height:48px; font-weight:700; }
     .seating-actionbar__round { display:none; }
+    #closingCountdown { flex-direction:column; gap:.3rem; min-width:0; padding:.75rem .5rem; word-break:keep-all; overflow-wrap:anywhere; }
+    #closingCountdownText { font-size:2.4rem; font-variant-numeric:tabular-nums; }
     /* 보조 액션이 하나도 안 보이면 줄 자체를 없앤다 */
     .seating-sub-actions { display:flex; flex-wrap:wrap; gap:.4rem; }
     .seating-sub-actions:not(:has(.btn:not(.d-none))) { display:none !important; }
@@ -91,9 +93,11 @@
         .seating-actionbar__round small { font-size:.7rem; color:var(--tblr-secondary, #667382); }
         .seating-actionbar__main { flex:1 1 0; min-width:0; }
         .seating-actionbar__main .btn { min-height:46px; }
+        #closingCountdown { gap:.2rem; padding:.45rem .5rem; }
+        #closingCountdownText { font-size:clamp(1.4rem, 7vw, 2rem); }
         .seating-sub-actions { flex:1 1 100%; }
         .seating-sub-actions .btn { flex:1 1 0; font-size:.78rem; white-space:nowrap; }
-        .seating-actionbar-spacer { height:calc(130px + env(safe-area-inset-bottom)); }
+        .seating-actionbar-spacer { height:var(--actionbar-height, calc(130px + env(safe-area-inset-bottom))); }
     }
     @media (min-width: 992px){
         .seating-actionbar-spacer { display:none; }
@@ -231,9 +235,9 @@
                                 </select>
                             </div>
                             {{-- 1:1 매칭 종료 예약 중: 결과 발표까지 남은 시간(실시간) --}}
-                            <div class="alert alert-warning w-100 mb-0 py-3 px-2 text-center text-nowrap d-none" id="closingCountdown">
+                            <div class="alert alert-warning w-100 mb-0 text-center d-none" id="closingCountdown">
                                 <div class="fw-bold">⏰ 결과 발표까지</div>
-                                <div class="fw-bold lh-1 my-2" style="font-size:2.4rem;" id="closingCountdownText">--</div>
+                                <div class="fw-bold lh-1" id="closingCountdownText">--</div>
                                 <div class="small"><b id="closingCountdownAt"></b>에 결과가 공개돼요</div>
                             </div>
                             <button type="button" class="btn btn-danger w-100 d-none" id="closeVotingBtn">
@@ -354,6 +358,16 @@
         const reopenUrl  = "{{ route('admin.rotation.seating.reopen') }}";
         const voteProgressUrl = "{{ route('admin.rotation.seating.voteProgress') }}";
 
+        // 예약 상태와 화면 폭에 따라 달라지는 하단 바 높이만큼 마지막 테이블 아래에 공간을 둔다.
+        if(window.ResizeObserver){
+            const actionBar = document.getElementById('seatingActionBar');
+            const spacer    = document.querySelector('.seating-actionbar-spacer');
+            const observer  = new ResizeObserver(function(){
+                spacer.style.setProperty('--actionbar-height', actionBar.offsetHeight + 'px');
+            });
+            observer.observe(actionBar);
+        }
+
         // 서버 enum 기반 상태 라벨 (P/S/V/X). 뱃지 표기에 사용.
         const STATUS_LABEL = @json($statuses);
         // 상태별 Tabler 뱃지 색상 클래스. 종료(X)는 검은 뱃지(bg-dark + 흰 글씨).
@@ -428,8 +442,8 @@
             };
             $('#closingCountdownAt').text(atLabel || '');
             $('#closingCountdown').removeClass('d-none');
-            tick();
             closingTimer = setInterval(tick, 1000);
+            tick();
         }
 
         // 액션(로테이션 진행/매칭 시작·종료) 응답으로 상태·턴 표기를 즉시 갱신한다.
@@ -440,13 +454,14 @@
             renderStatusBadge(d.status || null);
         }
 
-        let members = [];
-        let dataXhr = null;      // 진행 중인 요청 추적 (중복 호출 방지)
-        let viewRound = null;    // 현재 보고 있는 턴 (null이면 최신 턴으로 자동 설정)
-        let currentRound = 0;    // 좌석이 존재하는 최신 턴 (메타 기준)
-        let isClosed = false;    // 행사가 종료(X)되었는지 — 종료 시 회원 추가 비활성
-        let isOneToOne = false;  // 1:1 로테이션 행사 여부 — 마지막 턴 '매칭 종료' 버튼/문구 분기
-        let isClosingNow = false; // 1:1 매칭 종료가 예약된 상태인지 — 예약 중에는 '매칭 종료'가 즉시 종료로 동작
+        let members         = [];
+        let dataXhr         = null;
+        let viewRound       = null; // null이면 최신 턴, 과거 턴 조회 시에는 해당 턴 번호
+        let currentRound    = 0;
+        let boardMeta       = {};
+        let rotationChannel = null;
+        let refreshTimer    = null;
+        let closingDialog   = null;
 
         // 성별 색상 구분: 남성=파랑(blue), 여성=핑크(pink)
         function escHtml(v){ return $('<div>').text(v == null ? '' : v).html(); }
@@ -468,25 +483,85 @@
             return html;
         }
 
-        function loadData(silent){
+        function loadData(silent, followLatest = false){
             // 이전 요청이 진행 중이면 취소하여 중복 렌더 방지
+            clearTimeout(refreshTimer);
             if(dataXhr){ dataXhr.abort(); }
             // viewRound가 아직 없으면(최초) -1을 보내 서버가 최신 턴을 선택하게 한다.
-            let reqRound = (viewRound === null) ? -1 : viewRound;
-            let opts = {
-                url: dataUrl, type: 'GET',
+            let reqRound = (followLatest || viewRound === null) ? -1 : viewRound;
+            let opts     = {
+                url:  dataUrl,
+                type: 'GET',
                 data: { eventId: $('#eventSelect').val(), roundNo: reqRound },
             };
             // 자동 재조회(카운트다운 종료 등)는 전역 "처리 중..." 로딩 팝업을 띄우지 않는다.
             if(silent){ opts.beforeSend = $.noop; opts.complete = $.noop; }
             dataXhr = $.ajax(opts).done(function(res){
-                members = res?.members || [];
+                if(followLatest){ viewRound = null; }
+                lastStateCheck = Date.now();
+                members        = res?.members || [];
                 renderActions(res?.board?.meta || {});
                 renderBoard(res?.board || {});
             }).always(function(){ dataXhr = null; });
             if(window.EventResultButtons){ EventResultButtons.refresh(); }
             return dataXhr;
         }
+
+        // 실시간 신호가 연달아 오면 한 번만 갱신한다. 과거 턴을 보는 중이면 그 턴을 유지한다.
+        function refreshBoard(){
+            clearTimeout(refreshTimer);
+            refreshTimer = setTimeout(function(){
+                if(document.hidden){ return; }
+                if(dataXhr){
+                    dataXhr.always(refreshBoard);
+                    return;
+                }
+                loadData(true, isLatestView());
+            }, 150);
+        }
+
+        function subscribeRotation(){
+            const pusher  = window.adminPusher;
+            const eventId = $('#eventSelect').val();
+            if(!pusher){ return; }
+            if(rotationChannel){ pusher.unsubscribe(rotationChannel.name); }
+            rotationChannel = null;
+            if(!eventId){ return; }
+
+            rotationChannel = pusher.subscribe('private-event-rotation.' + eventId);
+            // 최초 조회와 구독 사이의 변경 및 재연결 중 유실된 변경도 반영한다.
+            ['pusher:subscription_succeeded', 'rotation.updated', 'event.voting.opened', 'event.closed'].forEach(function(name){
+                rotationChannel.bind(name, refreshBoard);
+            });
+        }
+
+        // 연결이 끊겨도 진행 상태가 바뀌면 버튼과 카운트다운을 복구한다.
+        let checkingState  = false;
+        let lastStateCheck = 0;
+        setInterval(function(){
+            const eventId = $('#eventSelect').val();
+            if(!eventId || document.hidden || checkingState || dataXhr){ return; }
+            // 연결 중에도 신호 유실에 대비해 30초에 한 번 대조한다.
+            if(rotationChannel?.subscribed && Date.now() - lastStateCheck < 30000){ return; }
+            lastStateCheck = Date.now();
+            checkingState  = true;
+            $.ajax({
+                url:        dataUrl,
+                type:       'GET',
+                dataType:   'json',
+                data:       { eventId: eventId, stateOnly: 1 },
+                beforeSend: $.noop,
+                complete:   $.noop,
+            }).done(function(state){
+                if(eventId === $('#eventSelect').val() && Object.keys(state).some(key => state[key] !== boardMeta[key])){
+                    refreshBoard();
+                }
+            }).always(function(){ checkingState = false; });
+        }, 5000);
+
+        document.addEventListener('visibilitychange', function(){
+            if(!document.hidden){ refreshBoard(); }
+        });
 
         // 투표 참여 현황 표시/갱신.
         //  - 매칭이 열려 있는 동안(와인파티 V · 1:1 S)은 10초마다 갱신하고, 종료(X)에서는 최종값을 한 번만 보여준다.
@@ -556,11 +631,11 @@
 
             currentRound = (typeof meta.current_round !== 'undefined') ? meta.current_round : 0;
 
-            // 종료(X) 여부: 회원 추가 비활성화 판단에 사용.
-            isClosed = !!meta.is_closed;
-            // 1:1 로테이션 여부: 마지막 턴 '매칭 종료' 버튼/문구 분기에 사용.
-            isOneToOne = !!meta.is_one_to_one;
-            isClosingNow = !!meta.is_closing;
+            // 확인 중이던 예약이나 진행 단계가 바뀌면 해당 확인창만 닫는다.
+            if(closingDialog && Swal.getPopup() === closingDialog && closingStateChanged(boardMeta, meta)){
+                Swal.close();
+            }
+            boardMeta = meta;
 
             // 현재 행사 상태 뱃지 최신화 (버튼 클릭 → loadData 재호출 시마다 갱신됨)
             renderStatusBadge(meta.event_status);
@@ -617,7 +692,7 @@
                 $closeVoting.html('<i class="ti ti-flag-check me-1"></i>지금 바로 결과 발표').removeClass('d-none');
                 $cancelClosing.removeClass('d-none');
                 startClosingCountdown(meta.closing_remaining || 0, meta.closing_at);
-                $hint.html('매칭 종료가 예약됐어요. 시간이 되면 자동으로 종료되고 결과가 공개돼요.<br>회원 화면에는 카운트다운과 마지막 상대 선택 창이 떠 있어요.');
+                $hint.text('예약 시각에 매칭이 끝나고 결과가 공개돼요.');
                 return;
             }
             if(meta.is_voting){
@@ -893,7 +968,7 @@
                     return '<button type="button" class="btn btn-sm btn-outline-primary btn-table-gap" data-table-no="' + n + '"><i class="ti ti-plus me-1"></i>' + n + '번</button>';
                   }).join('')
                 : '');
-            $('#tableToolsActions').toggleClass('d-none', isClosed);
+            $('#tableToolsActions').toggleClass('d-none', boardMeta.is_closed);
         }
         $(document).on('click', '[data-table-step]', function(){
             let $in = $('#tableAddCount');
@@ -982,7 +1057,7 @@
             // 좌석(기준자리) 편집은 "기준 뷰"(1턴 이하)에서만 허용한다.
             // 2턴 이상에서 보이는 자리는 공식으로 계산된 '이동 결과'이므로,
             // 그 자리에 추가하면 홈 테이블이 잘못 지정된다. → 편집 비활성.
-            let isBaseView = !isClosed && (viewRound === null || viewRound <= 1);
+            let isBaseView = !boardMeta.is_closed && (viewRound === null || viewRound <= 1);
 
             data.tables.forEach(function(t){
                 // 성별로 분리
@@ -1045,7 +1120,7 @@
                 // 입장등록 전(체크인만 한) 사람도 자리를 차지하므로 빈 테이블이 아니다.
                 let pendingN     = Number(t.pending || 0);
                 let isEmptyTable = t.members.length === 0 && pendingN === 0;
-                let tableDelBtn  = (!isClosed && isEmptyTable && isLatestView())
+                let tableDelBtn  = (!boardMeta.is_closed && isEmptyTable && isLatestView())
                     ? `<button type="button" class="btn btn-sm btn-danger ms-2 flex-shrink-0 btn-table-delete"
                                data-table-id="${t.id}" data-table-no="${t.table_no}" title="빈 테이블 삭제" aria-label="${t.table_no}번 테이블 삭제"><i class="ti ti-trash me-1"></i>삭제</button>`
                     : '';
@@ -1105,7 +1180,7 @@
                     fuseOptions: { threshold: 0.3, ignoreLocation: true },
                 });
                 // 종료된 행사면 선택 자체를 막는다.
-                if(isClosed){ try { c.disable(); } catch(e){} }
+                if(boardMeta.is_closed){ try { c.disable(); } catch(e){} }
                 seatChoices.push(c);
             });
         }
@@ -1334,34 +1409,60 @@
             });
         });
 
-        // 투표 마감(수동): 행사 상태를 종료(X)로
-        $('#closeVotingBtn').on('click', async function(){
-            // 1:1은 누르면 선택한 분(1~10) 뒤 종료가 예약되고(예약 중 다시 누르면 즉시 종료), 와인파티는 자동 마감 안내 후 즉시 종료.
-            let closingMinutes = parseInt($('#closingMinutes').val(), 10) || 10;
-            let confirmHtml = isOneToOne
-                ? (isClosingNow
-                    ? '기다리지 않고 지금 바로 결과를 발표하시겠습니까?<br>매칭이 종료되고 즉시 결과가 공개되며,<br>회원은 더 이상 선택을 수정할 수 없습니다.'
-                    : '매칭 종료를 예약하시겠습니까?<br><b>' + closingMinutes + '분 뒤</b> 자동으로 종료되고 결과가 공개돼요.<br>그동안 회원 화면에 카운트다운과<br><b>마지막 상대 패스/매칭 희망 창</b>이 떠요.')
-                : '그대로 두면 <b>행사 다음 날 오전 9시</b>에 자동으로 마감돼요.<br>지금 바로 매칭을 종료하시겠습니까?<br>종료 후에는 회원이 선택을 수정할 수 없습니다.';
-            if(!(await salert({html: confirmHtml}))) return;
+        function closingStateChanged(previous, current){
+            return previous.closing_key !== current.closing_key
+                || previous.event_status !== current.event_status
+                || previous.current_round !== current.current_round
+                || previous.is_last !== current.is_last;
+        }
+
+        // 확인창을 열 때 본 예약을 기준으로 요청한다. 실시간 갱신이 확인한 동작을 바꾸면 안 된다.
+        async function confirmClosing(url, html, data){
+            const eventId      = $('#eventSelect').val();
+            const expected     = boardMeta;
+            const confirmation = salert({html: html});
+            closingDialog      = Swal.getPopup();
+            const confirmed    = await confirmation;
+            closingDialog      = null;
+            if(!confirmed){ return; }
+            if(eventId !== $('#eventSelect').val() || closingStateChanged(expected, boardMeta)){
+                alert('행사 상태가 변경됐습니다. 최신 화면에서 다시 확인해 주세요.');
+                return;
+            }
 
             $.ajax({
-                url: closeVotingUrl,
-                type: 'POST',
-                data: { event_id: $('#eventSelect').val(), minutes: closingMinutes },
+                url:     url,
+                type:    'POST',
+                data:    { ...data, event_id: eventId, expected_closing_at: expected.closing_key },
                 success: function(res){
                     applyStatusFromResponse(res);
                     viewRound = null;
                     $.when(loadData()).always(function(){ alert(res?.msg); });
                 },
-                error: function(xhr){ alert(xhr?.responseJSON?.error?.message ?? xhr?.responseJSON?.msg ?? '오류가 발생했습니다.'); }
+                error:   function(xhr){
+                    refreshBoard();
+                    alert(xhr?.responseJSON?.error?.message ?? '오류가 발생했습니다.');
+                }
+            });
+        }
+
+        $('#closeVotingBtn').on('click', function(){
+            const closingMinutes = parseInt($('#closingMinutes').val(), 10) || 10;
+            const confirmHtml    = boardMeta.is_one_to_one
+                ? (boardMeta.is_closing
+                    ? '기다리지 않고 지금 바로 결과를 발표하시겠습니까?<br>매칭이 종료되고 즉시 결과가 공개되며,<br>회원은 더 이상 선택을 수정할 수 없습니다.'
+                    : '매칭 종료를 예약하시겠습니까?<br><b>' + closingMinutes + '분 뒤</b> 자동으로 종료되고 결과가 공개돼요.<br>그동안 회원 화면에 카운트다운과<br><b>마지막 상대 패스/매칭 희망 창</b>이 떠요.')
+                : '그대로 두면 <b>행사 다음 날 오전 9시</b>에 자동으로 마감돼요.<br>지금 바로 매칭을 종료하시겠습니까?<br>종료 후에는 회원이 선택을 수정할 수 없습니다.';
+            confirmClosing(closeVotingUrl, confirmHtml, {
+                action:  boardMeta.is_one_to_one && !boardMeta.is_closing ? 'schedule' : 'publish',
+                minutes: closingMinutes,
             });
         });
 
         // 종료 되돌리기(reopen): 종료(X)된 행사를 종료 직전 상태로 강제 복구.
         // 와인파티 → 매칭중(V), 1:1 → 진행(S). 참가자 화면도 실시간으로 재개된다.
         $('#reopenBtn').on('click', async function(){
-            var backLabel = isOneToOne ? '진행(매칭 선택 재개)' : '매칭중(매칭 선택 재개)';
+            var backLabel = boardMeta.is_one_to_one ? '진행(매칭 선택 재개)' : '매칭중(매칭 선택 재개)';
             if(!(await salert({html: '종료를 되돌려 <b>' + backLabel + '</b> 상태로 복구하시겠습니까?<br>참가자 화면에서 매칭 선택이 다시 열립니다.'}))) return;
 
             $.ajax({
@@ -1378,20 +1479,8 @@
         });
 
         // 매칭 종료 예약 취소(cancelClosing): 카운트다운을 멈추고 '매칭 종료' 버튼이 보이는 마지막 턴 화면으로 돌아간다.
-        $('#cancelClosingBtn').on('click', async function(){
-            if(!(await salert({html: '매칭 종료 예약을 취소하시겠습니까?<br>회원 화면의 카운트다운이 사라지고,<br>다시 <b>매칭 종료</b>를 눌러야 결과가 발표돼요.'}))) return;
-
-            $.ajax({
-                url: cancelClosingUrl,
-                type: 'POST',
-                data: { event_id: $('#eventSelect').val() },
-                success: function(res){
-                    applyStatusFromResponse(res);
-                    viewRound = null;
-                    $.when(loadData()).always(function(){ alert(res?.msg); });
-                },
-                error: function(xhr){ alert(xhr?.responseJSON?.error?.message ?? xhr?.responseJSON?.msg ?? '오류가 발생했습니다.'); }
-            });
+        $('#cancelClosingBtn').on('click', function(){
+            confirmClosing(cancelClosingUrl, '매칭 종료 예약을 취소하시겠습니까?<br>회원 화면의 카운트다운이 사라지고,<br>다시 <b>매칭 종료</b>를 눌러야 결과가 발표돼요.', {});
         });
 
         // 매칭 시작 취소(cancelVoting): 매칭중(V)→진행(S). 기존 투표(매칭 데이터)는 그대로 유지한다.
@@ -1433,7 +1522,7 @@
 
         // #eventSelect 는 화면에서는 숨겨져 있다. (행사 전환은 상단 탭바가 페이지 이동으로 처리)
         // 다만 값을 스크립트에서 바꿀 수 있는 경로를 남겨 두기 위해 change 핸들러는 유지한다.
-        $('#eventSelect').change(function(){ viewRound = null; syncUrl(); loadData(); });
+        $('#eventSelect').change(function(){ viewRound = null; syncUrl(); subscribeRotation(); loadData(); });
 
         // 최초 로딩: URL에 eventId가 있으면 그 행사를 선택
         (function(){
@@ -1442,6 +1531,7 @@
                 $('#eventSelect').val(paramEventId);
             }
             syncUrl();
+            subscribeRotation();
             loadData();
         })();
     });

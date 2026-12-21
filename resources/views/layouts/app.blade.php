@@ -96,6 +96,37 @@
                     <script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/tabulator/6.3.0/js/tabulator.min.js"></script>
                     <script src="https://cdn.jsdelivr.net/npm/choices.js/public/assets/scripts/choices.min.js"></script>
                     <script src="https://js.pusher.com/8.2.0/pusher.min.js"></script>
+                    @auth('admin')
+                        @php
+                            $adminReverb = [
+                                'key' => config('broadcasting.connections.reverb.key'),
+                            ] + config('broadcasting.reverb_client', []);
+                        @endphp
+                        <script>
+                            // 요청 위젯과 로테이션 화면은 같은 Reverb 연결을 공유한다.
+                            (function(cfg){
+                                if(typeof Pusher === 'undefined' || !cfg.key || !cfg.host){ return; }
+                                try {
+                                    window.adminPusher = new Pusher(cfg.key, {
+                                        wsHost:               cfg.host,
+                                        wsPort:               cfg.port || 80,
+                                        wssPort:              cfg.port || 443,
+                                        forceTLS:             cfg.scheme === 'https',
+                                        enabledTransports:    ['ws', 'wss'],
+                                        disableStats:         true,
+                                        cluster:              '',
+                                        channelAuthorization: {
+                                            endpoint:  @json(url('/broadcasting/auth')),
+                                            transport: 'ajax',
+                                            headers:   { 'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content') },
+                                        },
+                                    });
+                                } catch(error){
+                                    console.error('관리자 Reverb 연결 실패', error);
+                                }
+                            })(@json($adminReverb));
+                        </script>
+                    @endauth
                     {{-- QR 이미지 생성 (전역: QRCode) --}}
                     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 

@@ -57,6 +57,10 @@ class SeatingController extends RotationBaseController
     {
         [$eventId, $roundNo] = $this->boardQuery();
 
+        if ($this->request->boolean('stateOnly')) {
+            return response()->json($this->seatingService->seatingState(EventRound::find($eventId)));
+        }
+
         // 결과 발표 예약 시각이 지났는데 아직 종료되지 않았으면 여기서 바로 종료한다.
         // (큐가 sync 이거나 스케줄러가 안 돌아도 화면이 "0초"에 멈추지 않게)
         $this->seatingService->closeIfDue($eventId);
@@ -190,21 +194,27 @@ class SeatingController extends RotationBaseController
     }
 
     /**
-     * 매칭 종료(수동). 와인파티는 즉시 종료(X), 1:1 은 입력한 분(기본 10분, 1~10분) 뒤 종료를 예약한다. (예약 중 다시 누르면 즉시 종료)
+     * 확인창에서 선택한 예약 또는 즉시 발표 동작만 요청한다.
      */
     public function seatingCloseVoting(SeatingCloseVotingRequest $request): JsonResponse
     {
-        $minutes = $request->filled('minutes') ? (int) $request->input('minutes') : null;
-
-        return $this->respond($this->seatingService->endMatching($this->eventId($request), $minutes), Response::HTTP_INTERNAL_SERVER_ERROR);
+        return $this->respond($this->seatingService->endMatching(
+            $this->eventId($request),
+            $request->validated('action'),
+            $request->nullableInt('minutes'),
+            $request->nullableInt('expected_closing_at'),
+        ), Response::HTTP_CONFLICT);
     }
 
     /**
-     * 매칭 종료 예약 취소: 결과 발표 카운트다운을 멈추고 '매칭 종료' 버튼이 보이는 상태로 되돌린다. (1:1)
+     * 화면에서 확인한 매칭 종료 예약만 취소한다.
      */
     public function seatingCancelClosing(SeatingEventRequest $request): JsonResponse
     {
-        return $this->respond($this->seatingService->cancelClosing($this->eventId($request)), Response::HTTP_INTERNAL_SERVER_ERROR);
+        return $this->respond($this->seatingService->cancelClosing(
+            $this->eventId($request),
+            $request->nullableInt('expected_closing_at'),
+        ), Response::HTTP_CONFLICT);
     }
 
     /**

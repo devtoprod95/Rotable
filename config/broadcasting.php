@@ -17,6 +17,13 @@ return [
 
     'default' => env('BROADCAST_CONNECTION', 'null'),
 
+    // 브라우저에서 접속하는 주소는 서버 내부 Reverb 주소와 다를 수 있다.
+    'reverb_client' => [
+        'host'   => env('VITE_REVERB_HOST', env('REVERB_HOST')),
+        'port'   => (int) env('VITE_REVERB_PORT', env('REVERB_PORT', 443)),
+        'scheme' => env('VITE_REVERB_SCHEME', env('REVERB_SCHEME', 'https')),
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | Broadcast Connections

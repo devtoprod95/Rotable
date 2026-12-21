@@ -37,6 +37,22 @@ class SeatingService
      * ==================================================================== */
 
     /**
+     * 실시간 연결이 끊겼을 때 좌석 전체를 조회하지 않고 화면 갱신 여부를 판단한다.
+     *
+     * @return array{event_status:string,current_round:int,rotation_limit:?int,is_after_closed:bool,closing_key:?int}
+     */
+    public function seatingState(?EventRound $event): array
+    {
+        return [
+            'event_status'    => $event?->status ?? EventRound::STATUS_PENDING,
+            'current_round'   => (int) ($event?->current_round ?? 0),
+            'rotation_limit'  => $event?->rotation_limit,
+            'is_after_closed' => $event !== null && $event->isAfterClosed(),
+            'closing_key'     => $event?->isClosing() ? $event->closing_at->timestamp : null,
+        ];
+    }
+
+    /**
      * 행사·턴 기준 테이블 그리드 데이터 + 로테이션 메타 정보.
      * 턴 레코드가 아직 없으면 빈 좌석으로 표시한다. (좌석 추가 시 자동 생성)
      *
@@ -47,11 +63,10 @@ class SeatingService
      */
     public function seatingBoard(int $eventId, int $roundNo): array
     {
-        $event       = EventRound::find($eventId);
-        $eventStatus = $event?->status ?? EventRound::STATUS_PENDING;
-
-        // 현재 로테이션 턴 (0 = 시작 전 = 기준자리 편집 뷰).
-        $currentRound = (int) ($event?->current_round ?? 0);
+        $event        = EventRound::find($eventId);
+        $state        = $this->seatingState($event);
+        $eventStatus  = $state['event_status'];
+        $currentRound = $state['current_round'];
 
         // roundNo < 0 이면 "현재 턴"을 본다. (URL 직접 진입 시)
         if ($roundNo < 0) {
@@ -115,14 +130,11 @@ class SeatingService
 
         return [
             'tables' => $tableData,
-            'meta'   => [
-                'event_status'     => $eventStatus,
+            'meta'   => $state + [
                 'table_count'      => $tableCount,
-                'current_round'    => $currentRound,
                 'view_round'       => $roundNo,
                 // 마지막 턴 = 로테이션 횟수(지정 시) 또는 테이블 수.
                 'max_round'        => $event?->maxRound($tableCount) ?? 0,
-                'rotation_limit'   => $event?->rotation_limit,
                 'is_last'          => $event !== null && $event->isLastRound($tableCount, $currentRound),
                 'is_voting'        => $eventStatus === EventRound::STATUS_VOTING,
                 'is_closed'        => $eventStatus === EventRound::STATUS_CLOSED,
@@ -132,8 +144,6 @@ class SeatingService
                 // 1:1 로테이션 여부. 1:1은 매칭 선택을 '홈'에서 받으므로
                 // 마지막 턴에서 '매칭 시작(V)' 없이 바로 '매칭 종료(X)'한다.
                 'is_one_to_one'    => $event !== null && $event->isOneToOne(),
-                // 1:1 애프터 선택 마감 여부 (마지막 턴에서 관리자가 마감하면 참가자에게 번호가 공개된다)
-                'is_after_closed'  => $event !== null && $event->isAfterClosed(),
                 // 1:1 매칭 종료 예약(결과 발표 대기) 여부 · 자동 종료 시각 · 남은 초
                 'is_closing'        => $event !== null && $event->isClosing(),
                 'closing_at'        => $event?->isClosing() ? $event->closing_at->format('H:i') : null,
@@ -944,6 +954,10 @@ class SeatingService
                     throw new Exception('매칭이 시작/종료된 뒤에는 로테이션을 되돌릴 수 없습니다.');
                 }
 
+                if ($event->isClosing()) {
+                    throw new Exception('매칭 종료 예약을 먼저 취소해 주세요.');
+                }
+
                 $current = (int) $event->current_round;
                 if ($current < 1) {
                     throw new Exception('되돌릴 턴이 없습니다. (아직 로테이션 시작 전)');
@@ -1157,24 +1171,24 @@ class SeatingService
     }
 
     /**
-     * 관리자 "매칭 종료" 버튼의 진입점.
-     *
-     * - 1:1: 바로 종료하지 않고 지정한 분(기본 {@see EventRound::CLOSING_GRACE_MINUTES}분, 1~10분) 뒤 종료를 예약한다.
-     *        (그 사이 회원이 마지막 상대 패스/매칭 희망을 마무리하고, 시각이 되면 자동 종료·결과 발표)
-     *        이미 예약된 상태에서 다시 누르면 기다리지 않고 바로 종료한다.
-     * - 와인파티: 기존대로 즉시 종료한다.
+     * 다른 관리자가 이미 예약했어도 예약 요청을 즉시 발표로 바꾸지 않는다.
      *
      * @return array{isSuccess:bool, msg?:string, data?:array<string, mixed>}
      */
-    public function endMatching(int $eventId, ?int $minutes = null): array
+    public function endMatching(int $eventId, string $action, ?int $minutes, ?int $expectedClosingAt): array
     {
-        $event = EventRound::find($eventId);
+        return match ($action) {
+            'schedule' => $this->scheduleClosing($eventId, $minutes),
+            'publish'  => $this->closeVoting($eventId, 'manual', $expectedClosingAt),
+            default    => helpersFailMessage('매칭 종료 동작을 다시 확인해 주세요.'),
+        };
+    }
 
-        if ($event === null || ! $event->isOneToOne() || $event->isClosing()) {
-            return $this->closeVoting($eventId);
+    private function ensureSameClosing(EventRound $event, ?int $expectedClosingAt): void
+    {
+        if (! $event->isClosing() || $event->closing_at->timestamp !== $expectedClosingAt) {
+            throw new Exception('매칭 종료 예약이 변경되었거나 취소됐습니다. 최신 상태를 확인해 주세요.');
         }
-
-        return $this->scheduleClosing($eventId, $minutes);
     }
 
     /**
@@ -1208,6 +1222,10 @@ class SeatingService
                     throw new Exception('이미 매칭 종료가 예약된 행사입니다.');
                 }
 
+                if (! $locked->isOneToOne() || $locked->status !== EventRound::STATUS_STARTED || ! $locked->isLastRound()) {
+                    throw new Exception('1:1 마지막 턴에서만 매칭 종료를 예약할 수 있습니다.');
+                }
+
                 $locked->closing_at = now()->addMinutes($minutes);
                 $locked->save();
 
@@ -1234,21 +1252,19 @@ class SeatingService
      *
      * @return array{isSuccess:bool, msg?:string, data?:array<string, mixed>}
      */
-    public function cancelClosing(int $eventId): array
+    public function cancelClosing(int $eventId, ?int $expectedClosingAt): array
     {
         $returnMsg = $this->returnMsg;
 
         try {
-            DB::transaction(function () use ($eventId): void {
+            DB::transaction(function () use ($eventId, $expectedClosingAt): void {
                 /** @var EventRound|null $locked */
                 $locked = EventRound::lockForUpdate()->find($eventId);
                 if ($locked === null) {
                     throw new Exception('행사를 찾을 수 없습니다.');
                 }
 
-                if (! $locked->isClosing()) {
-                    throw new Exception('종료가 예약된 행사가 아닙니다.');
-                }
+                $this->ensureSameClosing($locked, $expectedClosingAt);
 
                 $locked->closing_at = null;
                 $locked->save();
@@ -1279,7 +1295,7 @@ class SeatingService
             return false;
         }
 
-        return ($this->closeVoting($eventId, 'auto')['isSuccess'] ?? false) === true;
+        return ($this->closeVoting($eventId, 'auto', $event->closing_at->timestamp)['isSuccess'] ?? false) === true;
     }
 
     /**
@@ -1288,14 +1304,14 @@ class SeatingService
      *
      * @return array{isSuccess:bool, message?:string}
      */
-    public function closeVoting(int $eventId, string $trigger = 'manual'): array
+    public function closeVoting(int $eventId, string $trigger = 'manual', ?int $expectedClosingAt = null): array
     {
         $returnMsg = $this->returnMsg;
 
         try {
             // 행사 행을 잠근 채 상태를 확인·전환한다.
             // 수동 마감과 자동 마감(9시)이 겹쳐도 한 번만 처리되어 브로드캐스트·리포트가 중복되지 않는다.
-            $event = DB::transaction(function () use ($eventId): EventRound {
+            $event = DB::transaction(function () use ($eventId, $trigger, $expectedClosingAt): EventRound {
                 /** @var EventRound|null $locked */
                 $locked = EventRound::lockForUpdate()->find($eventId);
                 if ($locked === null) {
@@ -1304,6 +1320,15 @@ class SeatingService
 
                 if ($locked->status === EventRound::STATUS_CLOSED) {
                     throw new Exception('이미 종료된 행사입니다.');
+                }
+
+                if ($locked->isOneToOne() || $expectedClosingAt !== null) {
+                    $this->ensureSameClosing($locked, $expectedClosingAt);
+                    if ($trigger === 'auto' && $locked->closing_at->isFuture()) {
+                        throw new Exception('아직 결과 발표 시각이 되지 않았습니다.');
+                    }
+                } elseif ($locked->status !== EventRound::STATUS_VOTING) {
+                    throw new Exception('매칭 중인 행사만 종료할 수 있습니다.');
                 }
 
                 $locked->status     = EventRound::STATUS_CLOSED;

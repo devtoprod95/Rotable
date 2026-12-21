@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Middleware\RoleMiddleware;
+use App\Models\Admin;
 use App\Models\Member;
 use Illuminate\Support\Facades\Broadcast;
 
@@ -14,11 +16,17 @@ Broadcast::channel('chat.{memberId}', function (Member $member, int $memberId) {
     return (int) $member->id === $memberId;
 }, ['guards' => ['web']]);
 
-// 행사 단위 로테이션/종료 실시간 채널. 그 행사에 속한 회원만 구독할 수 있다.
-// (로테이션 좌석에는 상대 프로필이 포함되므로 공개가 아닌 private 으로 보호한다.)
-Broadcast::channel('event-rotation.{eventId}', function (Member $member, int $eventId) {
-    return (int) $member->event_id === $eventId;
-}, ['guards' => ['web']]);
+// 행사 상태 변경 신호만 전달한다. 좌석 데이터는 각 화면의 권한이 적용된 API에서 다시 조회한다.
+Broadcast::channel('event-rotation.{eventId}', function (Member|Admin $user, int $eventId): bool {
+    if ($user instanceof Member && (int) $user->event_id === $eventId) {
+        return true;
+    }
+
+    // 대리 로그인 중에는 회원과 관리자 세션이 함께 존재할 수 있다.
+    $admin = auth('admin')->user();
+
+    return $admin && RoleMiddleware::allowsRoute($admin, 'admin.rotation.seating.data');
+}, ['guards' => ['web', 'admin']]);
 
 // 테이블 단위 익명 Yes/No 투표 게임 채널.
 // 같은 행사 && "지금 그 테이블에 앉아 있는" 회원만 구독할 수 있다.

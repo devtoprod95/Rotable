@@ -6,14 +6,6 @@
       (pusher-js 는 layouts/app.blade.php 에서 공통 로드됨)
 --}}
 @auth('admin')
-@php
-    $reqReverb = [
-        'key'    => config('broadcasting.connections.reverb.key'),
-        'host'   => env('VITE_REVERB_HOST', env('REVERB_HOST')),
-        'port'   => (int) env('VITE_REVERB_PORT', env('REVERB_PORT', 443)),
-        'scheme' => env('VITE_REVERB_SCHEME', env('REVERB_SCHEME', 'https')),
-    ];
-@endphp
 
 <style>
     .ar-fab {
@@ -99,7 +91,6 @@
 
 <script>
     window.AdminRequestsWidget = (function(){
-        var cfg = @json($reqReverb);
         var urls = {
             index:   "{{ route('admin.requests.index') }}",
             read:    "{{ url('admin/requests') }}/__ID__/read",
@@ -341,17 +332,10 @@
         }
 
         function initRealtime(){
-            if(typeof Pusher === 'undefined' || !cfg.key || !cfg.host){ setLive('off'); return; }
             try {
-                var pusher = new Pusher(cfg.key, {
-                    wsHost: cfg.host,
-                    wsPort: cfg.port || 80,
-                    wssPort: cfg.port || 443,
-                    forceTLS: cfg.scheme === 'https',
-                    enabledTransports: ['ws', 'wss'],
-                    disableStats: true,
-                    cluster: '',
-                });
+                var pusher = window.adminPusher;
+                if(!pusher){ setLive('off'); return; }
+                if(pusher.connection.state === 'connected'){ setLive('on'); }
                 pusher.connection.bind('connected', function(){ setLive('on'); });
                 pusher.connection.bind('disconnected', function(){ setLive('off'); });
                 pusher.connection.bind('unavailable', function(){ setLive('off'); });

@@ -427,6 +427,10 @@
     </div>
 </div>
 
+<template id="detailTotalsTemplate">
+    @include('admin.rotation._detailTotals')
+</template>
+
 <script>
     $(document).ready(function(){
         var SAMPLES = {
@@ -975,9 +979,9 @@
 
         function setHtml(html){
             if (typeof tinymce !== 'undefined' && tinymce.get('detailHtmlEditor')) {
-                tinymce.get('detailHtmlEditor').setContent(applyLiveRecords(html));
+                tinymce.get('detailHtmlEditor').setContent(applyDetailTotals(html));
             } else {
-                $('#detailHtmlEditor').val(applyLiveRecords(html));
+                $('#detailHtmlEditor').val(applyDetailTotals(html));
             }
         }
 
@@ -1081,7 +1085,7 @@
                     editor.on('init', function(){
                         var cur = editor.getContent();
                         if (cur) {
-                            var next = applyLiveRecords(applyUpdatedAtToSample(cur));
+                            var next = applyDetailTotals(applyUpdatedAtToSample(cur));
                             if (next !== cur) { editor.setContent(next); }
                         }
                         detailEditorReady = true;   // 복원 트리거(아래 ready 말미에서 대기)
@@ -1089,6 +1093,7 @@
                 }
             });
         } else {
+            setHtml(getHtml());
             detailEditorReady = true; // TinyMCE 없으면(폴백 textarea) 즉시 준비 완료로 간주
         }
 
@@ -1993,8 +1998,7 @@
         /* =====================================================================
          * 페이지 설정 (행사별 남/녀 나이 · 남/녀 키) — 방안 B
          * - 에디터 HTML 안의 data-detail-settings(JSON = {events:[...]}) 로 현재 설정을 읽고,
-         *   data-setting-block="age|maleHeight|femaleHeight" 컨테이너를 행사 수에 맞춰 다시 그린다.
-         * - 2열(행사 2개)이면 각 블록에 행사별 한 줄씩 노출("N회 · " 라벨).
+         *   참여 조건을 행사 수에 맞춰 갱신한다. 구버전의 나이·키 개별 블록도 지원한다.
          * - 구버전 flat 캐리어는 events[0] 로 승격(하위호환).
          * - 참여자 명단과 동일하게 "요소/data 속성 기준"이라 주석이 지워져도 안전.
          * - 샘플을 다시 불러와도 현재 설정이 그대로 따라오게 한다. (applyCurrentSettingsToSample)
@@ -2008,30 +2012,20 @@
         // 남성 키 기본값 — 빈 값이면 항상 이 값으로 보이게 한다. (요구사항: 디폴트 173cm)
         var DEFAULT_MALE_HEIGHT = '173cm';
 
-        // 이전 로테이블 기록 — 서버가 DB(종료·진행 이후 행사 최신 10개)에서 실시간으로 만든 값.
-        // 입력/편집 대상이 아니며, 에디터에 HTML 을 넣을 때마다 이 값으로 기록표를 다시 그린다.
-        var LIVE_RECORDS = {!! json_encode($recentRecords, JSON_UNESCAPED_UNICODE) !!};
-
-        function recordRowsHtml(list){
-            var e = function(s){ return $('<i>').text(s == null ? '' : s).html(); };
-            return (list || []).map(function(r, i){
-                var border = (i < list.length - 1) ? ' border-bottom:1px solid #d7e3ef;' : '';
-                return '<div data-record-row style="display:flex; font-size:29px; color:#374151; padding:14px 0;' + border + '">'
-                    +   '<div style="width:28%; border-right:1px solid #d7e3ef;">' + e(r.date) + '</div>'
-                    +   '<div style="width:27%; border-right:1px solid #d7e3ef;">' + e(r.title) + '</div>'
-                    +   '<div style="width:25%; border-right:1px solid #d7e3ef;">' + e(r.people) + '</div>'
-                    +   '<div style="width:20%; color:#be185d; font-weight:800;">' + e(r.couples) + '</div>'
-                    + '</div>';
-            }).join('');
-        }
-
-        // HTML 안의 기록표 블록([data-setting-block="records"])을 최신 기록으로 교체해 돌려준다. (블록이 없으면 그대로)
-        function applyLiveRecords(html){
-            if (!html || typeof LIVE_RECORDS === 'undefined' || !LIVE_RECORDS || LIVE_RECORDS.length === 0) { return html; }
-            var $root = $('<div></div>').html(html);
-            var $block = $root.find('[data-setting-block="records"]').first();
-            if (!$block.length) { return html; }
-            $block.html(recordRowsHtml(LIVE_RECORDS));
+        // 저장본을 열 때 누적 수치를 갱신한다. 구버전 기록표는 제목과 열 머리글까지 함께 교체한다.
+        function applyDetailTotals(html){
+            if (!html) { return html; }
+            var $root  = $('<div></div>').html(html);
+            var $block = $root.find('[data-setting-block="totals"]').first();
+            if (!$block.length) {
+                var $rows = $root.find('[data-setting-block="records"]').first();
+                var $body = $rows.parent();
+                if (!$rows.length || !$body.prev().length || $rows.prev().children('div').length !== 4) {
+                    return html;
+                }
+                $block = $body.parent();
+            }
+            $block.replaceWith(document.getElementById('detailTotalsTemplate').content.firstElementChild.cloneNode(true));
             return $root.html();
         }
 
@@ -2127,9 +2121,24 @@
             var model = toEventsModel(raw);
             if (model.events.length) { return model; }
 
-            // 2) 캐리어가 없거나 비었으면 화면 블록에서 복원.
-            //    나이 블록의 각 줄(행사 1줄씩)을 파싱해 행사 수를 추정한다.
+            // 2) 설정 JSON이 없으면 회차별로 표시된 값에서 복원한다.
             var evs = [];
+            $root.find('[data-eligibility-event]').each(function(){
+                var $row    = $(this);
+                var setting = {};
+                ['male', 'female'].forEach(function(gender){
+                    var ages   = settingAgesFromText($row.find('[data-field="' + gender + 'AgeText"]').text());
+                    var height = $row.find('[data-field="' + gender + 'Height"]').text();
+
+                    setting[gender + 'AgeMin'] = ages.min;
+                    setting[gender + 'AgeMax'] = ages.max;
+                    setting[gender + 'Height'] = height.replace(/\u200b/g, '').replace(/\s*이상\s*$/, '').trim();
+                });
+                evs.push(normalizeEventSetting(setting));
+            });
+            if (evs.length) { return { events: evs }; }
+
+            // 구버전은 나이와 키를 별도 블록에 보관한다.
             // 줄 앞의 "- " 와 "행사명 · " 라벨(있으면)을 떼어 실제 값만 남긴다.
             //  - 멀티 행사일 때만 "행사명 · " 접두가 붙으므로, 첫 " · " 앞부분을 라벨로 보고 제거.
             var stripPrefix = function(t){
@@ -2263,7 +2272,23 @@
                 }
             }
 
-            // 2) 나이 블록 — 행사마다 한 줄.
+            // 참여 조건은 샘플의 서식을 그대로 두고 회차별 값만 채운다.
+            var $eligibility = $root.find('[data-setting-block="eligibility"]').first();
+            var $rows        = $eligibility.find('[data-eligibility-event]');
+            if ($rows.length) {
+                $rows.slice(count).remove();
+                model.events.forEach(function(s, i){
+                    var $row = i < $rows.length ? $rows.eq(i) : $rows.first().clone().appendTo($eligibility);
+                    $row.find('[data-field="eventTitle"]').text(settingEventLabel(titles[i], i)).css('display', multi ? '' : 'none');
+                    ['male', 'female'].forEach(function(gender){
+                        var height = String(s[gender + 'Height'] || '').trim();
+                        $row.find('[data-field="' + gender + 'AgeText"]').text(s[gender + 'AgeText'] || '\u200b');
+                        $row.find('[data-field="' + gender + 'Height"]').text(height ? height + ' 이상' : '\u200b');
+                    });
+                });
+            }
+
+            // 2) 구버전 나이 블록 — 행사마다 한 줄.
             var $ageBlock = $root.find('[data-setting-block="age"]').first();
             if ($ageBlock.length) {
                 var ageHtml = model.events.map(function(s, i){
@@ -2311,12 +2336,6 @@
                         + '</div>';
                 }).join('');
                 $scheduleBlock.html(scheduleHtml);
-            }
-
-            // 5) 이전 로테이블 기록 블록 — 서버가 준 실시간 최신 기록으로 다시 그린다.
-            var $recBlock = $root.find('[data-setting-block="records"]').first();
-            if ($recBlock.length && LIVE_RECORDS.length) {
-                $recBlock.html(recordRowsHtml(LIVE_RECORDS));
             }
 
             return $root;

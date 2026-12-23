@@ -5,6 +5,7 @@ namespace App\Services\Rotation;
 use App\Models\EventRoster;
 use App\Models\EventRound;
 use App\Models\Member;
+use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -138,7 +139,7 @@ class OfflineIntroService
     /**
      * 지금까지의 운영 숫자 (종료된 행사 기준). 페이지 상단 "숫자로 보는 로테이블"에 쓴다.
      *
-     * @return array{events:int, people:int, pairs:int}
+     * @return array{events:int, people:int, pairs:int, match_rate:int}
      */
     public function totals(): array
     {
@@ -149,20 +150,25 @@ class OfflineIntroService
             ->where('name', 'not like', '이탈%') // Member::isLeft() 와 같은 기준 (번호표가 '이탈…')
             ->count();
 
-        // 서로 고른 쌍: A→B, B→A 두 행이 한 쌍 (MatchService::mutualPairCount 와 같은 계산을 전체 행사에 대해)
-        $rows = DB::table('event_votes as v1')
-            ->join('event_votes as v2', function ($join) {
+        // 전체 선택 중 상대도 나를 선택한 표의 비율. 상호 선택 한 쌍은 두 표에 해당한다.
+        $votes = DB::table('event_votes as v1')
+            ->leftJoin('event_votes as v2', function (JoinClause $join): void {
                 $join->on('v1.event_id', '=', 'v2.event_id')
                     ->on('v1.voter_id', '=', 'v2.target_id')
                     ->on('v1.target_id', '=', 'v2.voter_id');
             })
             ->whereIn('v1.event_id', $closedIds)
-            ->count();
+            ->selectRaw('COUNT(*) AS total_votes, COUNT(v2.id) AS mutual_votes')
+            ->first();
+
+        $totalVotes  = (int) $votes->total_votes;
+        $mutualVotes = (int) $votes->mutual_votes;
 
         return [
-            'events' => $closedIds->count(),
-            'people' => $people,
-            'pairs'  => intdiv($rows, 2),
+            'events'     => $closedIds->count(),
+            'people'     => $people,
+            'pairs'      => intdiv($mutualVotes, 2),
+            'match_rate' => $totalVotes > 0 ? (int) round($mutualVotes * 100 / $totalVotes) : 0,
         ];
     }
 

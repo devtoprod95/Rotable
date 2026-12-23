@@ -181,7 +181,7 @@ class DetailPageService
     /**
      * 공개 소개 페이지와 같은 누적 수치를 한 요청의 모든 샘플과 저장본에 사용한다.
      *
-     * @return array{events:int, people:int, pairs:int}
+     * @return array{events:int, people:int, pairs:int, match_rate:int}
      */
     public function totals(): array
     {

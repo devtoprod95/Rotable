@@ -9,13 +9,14 @@
         <div style="background:#f0f9ff; padding:24px 14px 18px;">
             <div style="display:flex; align-items:center; padding:12px 0;">
                 @foreach ([
-                    'people' => ['누적 참여 인원', '명'],
-                    'pairs'  => ['누적 매칭', '쌍'],
-                    'events' => ['진행 횟수', '회'],
+                    'people'     => ['누적 참여 인원', '명'],
+                    'pairs'      => ['누적 매칭', '쌍'],
+                    'match_rate' => ['매칭 성공률', '%'],
+                    'events'     => ['진행 횟수', '회'],
                 ] as $key => [$label, $unit])
                     <div style="flex:1; box-sizing:border-box;{{ $loop->first ? '' : ' border-left:2px solid #bae6fd;' }}">
                         <div style="font-size:30px; font-weight:800; color:#374151;">{{ $label }}</div>
-                        <div style="font-size:54px; font-weight:900; color:{{ $key === 'pairs' ? '#be185d' : '#0369a1' }}; margin-top:10px; line-height:1.25;">
+                        <div style="font-size:50px; font-weight:900; color:{{ in_array($key, ['pairs', 'match_rate'], true) ? '#be185d' : '#0369a1' }}; margin-top:10px; line-height:1.25; white-space:nowrap;">
                             {{ number_format($totals[$key]) }}<span style="font-size:32px; margin-left:4px;">{{ $unit }}</span>
                         </div>
                     </div>

@@ -2803,10 +2803,8 @@
         /* ---------------------------------------------------------------
          * 고정 5장 레이아웃 (방안 A — 장 번호를 "의미 기준"으로 고정)
          *  - 1장: 메인 이미지 ~ "참가자 명단 인트로" 직전까지(상단 인트로/배너).
-         *  - 2장: "명단이 적어 보여도~" 인트로(data-section="roster-intro") ~ 참가자 명단 그리드까지.
-         *         → 자주 교체하는 장. 인트로 블록이 없으면 명단 그리드만으로 2장 구성.
-         *  - 3~5장: 명단 이후 나머지 블록을 높이 기준으로 최대 3장 분배.
-         *  → 내용이 바뀌어도 "2장 = 항상 (명단 인트로 ~) 참가자 명단"이라 특정 번호만 교체가 안전하다.
+         *  - 2장: 명단 인트로부터 참가자 명단, 좌석 안내, 로테이블 누적 기록까지.
+         *  - 3~5장: 남은 블록을 높이 기준으로 최대 3장 분배.
          *  - 명단 블록을 못 찾으면(커스텀 HTML 등) 전체를 높이 기준 5장으로 폴백.
          * 반환: { pages: 블록배열의 배열, labels: 각 장 라벨 }
          * ------------------------------------------------------------- */
@@ -2833,7 +2831,7 @@
             //  우선순위: ① data-section="roster-intro" 마커(신규 샘플)
             //           ② data-updated-at 마커(LIVE 모집 블록 안에만 있음 — 구 저장본 호환)
             //           ③ "명단이 적어" 문구 포함 블록(최후 폴백)
-            //  아무것도 없으면 introStart = rosterIdx (명단 그리드만 2장).
+            //  인트로가 없으면 명단 그리드부터 시작한다.
             var introStart = rosterIdx;
             for (var j = 0; j < rosterIdx; j++) {
                 var b = blocks[j];
@@ -2845,18 +2843,25 @@
                 if (isIntro) { introStart = j; break; }
             }
 
-            var pages = [];
+            // 누적 기록 또는 구버전 기록표까지 포함한다. 기록이 없으면 명단 그리드에서 끝낸다.
+            var recordSelector = '[data-setting-block="totals"], [data-setting-block="records"]';
+            var recordIdx      = blocks.findIndex(function(block, index){
+                return index > rosterIdx && (block.matches(recordSelector) || block.querySelector(recordSelector));
+            });
+            var rosterEnd = Math.max(rosterIdx, recordIdx) + 1;
+
+            var pages  = [];
             var labels = [];
 
             // 1장: 2장 시작점 직전까지(상단 인트로/메인 이미지).
             var intro = blocks.slice(0, introStart);
             if (intro.length) { pages.push(intro); labels.push('메인'); }
 
-            // 2장: (명단 인트로 ~) 참가자 명단 그리드까지.
-            pages.push(blocks.slice(introStart, rosterIdx + 1)); labels.push('참가자명단');
+            // 2장: 체크인과 상세페이지의 참가자 명단 공통 다운로드 범위.
+            pages.push(blocks.slice(introStart, rosterEnd)); labels.push('참가자명단');
 
-            // 3~5장: 명단 이후 나머지를 높이 기준으로 (남은 장수만큼) 분배.
-            var rest = blocks.slice(rosterIdx + 1);
+            // 3~5장: 2장 이후 나머지를 높이 기준으로 (남은 장수만큼) 분배.
+            var rest = blocks.slice(rosterEnd);
             if (rest.length) {
                 var remainSlots = Math.max(1, 5 - pages.length); // 남은 허용 장수(보통 3)
                 var restPages = groupBlocksByHeight(rest, 1080 * 2.2, remainSlots);

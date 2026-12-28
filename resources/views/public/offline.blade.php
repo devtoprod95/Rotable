@@ -3,7 +3,7 @@
     online.rotable.kr 랜딩과 같은 구성 · 색(brand 분홍 #ff2d8a · 코랄)으로 오프라인 서비스를 소개한다.
     컨트롤러(PublicOfflineController@index)에서 받는 값:
     - $schedules : OfflineIntroService::upcoming() — 예정 행사 + 라인업(나이대 · 직업 · 키 · 매력, 이름 · 연락처 없음) + 남/여 평균 나이 · 키(avg)
-    - $totals    : 종료된 행사 기준 누적 숫자 {events, people, pairs}
+    - $totals    : 종료 행사 누적 통계와 명단 이미지에 쓰는 보정 성공률 및 환산 매칭 수
     - $platforms : 유형별 신청 플랫폼 링크 (config/promo.php)
     - $images    : 현장 사진 · 후기 이미지 주소
     라이브러리(CDN): Pretendard(글꼴), Swiper(사진 · 화면 · 후기 슬라이드), AOS(스크롤 등장 효과)
@@ -233,7 +233,8 @@
         .caption{ margin-top:8px; text-align:center; font-size:.82rem; color:var(--z500); }
 
         /* ── 숫자 ── */
-        .stats{ display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:10px; }
+        .stats{ display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:10px; }
+        @media (min-width: 768px){ .stats{ grid-template-columns:repeat(4, minmax(0,1fr)); } }
         .stat{ text-align:center; padding:18px 8px; }
         .stat .e{ font-size:1.6rem; }
         .stat b{ display:block; margin-top:2px; font-size:clamp(1.8rem, 6vw, 2.6rem); font-weight:900; color:var(--b500); letter-spacing:-.03em; line-height:1.1; }
@@ -567,7 +568,8 @@
             <div class="stats">
                 <div class="card stat" data-aos="fade-up"><div class="e">🎉</div><b data-count="{{ $totals['events'] }}">0<small>회</small></b><span>진행한 행사</span></div>
                 <div class="card stat" data-aos="fade-up" data-aos-delay="80"><div class="e">🙋</div><b data-count="{{ $totals['people'] }}">0<small>명</small></b><span>함께한 분들</span></div>
-                <div class="card stat" data-aos="fade-up" data-aos-delay="160"><div class="e">💘</div><b data-count="{{ $totals['pairs'] }}">0<small>쌍</small></b><span>서로 통한 매칭</span></div>
+                <div class="card stat" data-aos="fade-up" data-aos-delay="160"><div class="e">💘</div><b data-count="{{ $totals['adjusted_pairs'] }}">0<small>쌍</small></b><span>누적 매칭</span></div>
+                <div class="card stat" data-aos="fade-up" data-aos-delay="240"><div class="e">💞</div><b data-count="{{ $totals['adjusted_match_rate'] }}">0<small>%</small></b><span>매칭 성공률</span></div>
             </div>
         </div>
     </section>

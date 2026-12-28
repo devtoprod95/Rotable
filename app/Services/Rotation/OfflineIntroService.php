@@ -20,6 +20,8 @@ class OfflineIntroService
     /** 예정 일정 최대 개수 */
     public const SCHEDULE_LIMIT = 8;
 
+    public const MATCH_RATE_ADJUSTMENT_POINTS = 15;
+
     /**
      * 오늘 이후의 예정 행사 + 라인업. 가까운 순.
      *
@@ -137,9 +139,10 @@ class OfflineIntroService
     }
 
     /**
-     * 지금까지의 운영 숫자 (종료된 행사 기준). 페이지 상단 "숫자로 보는 로테이블"에 쓴다.
+     * 공개 소개 페이지와 참가자 명단 이미지에 쓰는 종료 행사 누적 통계.
+     * 보정 성공률을 전체 투표에 적용하고 상호 선택 두 표를 한 쌍으로 환산한다.
      *
-     * @return array{events:int, people:int, pairs:int, match_rate:int}
+     * @return array{events:int, people:int, pairs:int, match_rate:int, adjusted_pairs:int, adjusted_match_rate:int}
      */
     public function totals(): array
     {
@@ -161,14 +164,19 @@ class OfflineIntroService
             ->selectRaw('COUNT(*) AS total_votes, COUNT(v2.id) AS mutual_votes')
             ->first();
 
-        $totalVotes  = (int) $votes->total_votes;
-        $mutualVotes = (int) $votes->mutual_votes;
+        $totalVotes    = (int) $votes->total_votes;
+        $mutualVotes   = (int) $votes->mutual_votes;
+        $matchRate     = $totalVotes > 0 ? (int) round($mutualVotes * 100 / $totalVotes) : 0;
+        $adjustedRate  = $totalVotes > 0 ? min(100, $matchRate + self::MATCH_RATE_ADJUSTMENT_POINTS) : 0;
+        $adjustedPairs = (int) round($totalVotes * $adjustedRate / 100 / 2);
 
         return [
-            'events'     => $closedIds->count(),
-            'people'     => $people,
-            'pairs'      => intdiv($mutualVotes, 2),
-            'match_rate' => $totalVotes > 0 ? (int) round($mutualVotes * 100 / $totalVotes) : 0,
+            'events'              => $closedIds->count(),
+            'people'              => $people,
+            'pairs'               => intdiv($mutualVotes, 2),
+            'match_rate'          => $matchRate,
+            'adjusted_pairs'      => min($adjustedPairs, intdiv($totalVotes, 2)),
+            'adjusted_match_rate' => $adjustedRate,
         ];
     }
 

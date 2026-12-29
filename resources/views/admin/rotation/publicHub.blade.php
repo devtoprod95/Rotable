@@ -84,7 +84,7 @@
                             <div class="pub-card__ico">🔮</div>
                             <div class="pub-card__title">MBTI 케미</div>
                             <div class="pub-card__desc">
-                                내 성별·MBTI와 상대 MBTI를 골라, 홈 'MBTI 케미'와 같은 점수·좋은 점/아쉬운 점을 확인하는 페이지예요.
+                                내 성별·MBTI와 상대 MBTI를 골라, 홈 'MBTI 케미 보기'와 같은 점수·좋은 점/아쉬운 점을 확인하는 페이지예요.
                             </div>
                             <span class="pub-card__go text-primary">열기 <i class="ti ti-external-link"></i></span>
                         </a>
@@ -113,7 +113,7 @@
                             <div class="pub-card__ico">📖</div>
                             <div class="pub-card__title">사용법 안내</div>
                             <div class="pub-card__desc">
-                                매칭 선택·애프터 선택 방법을 앱 화면처럼 그려 보여줘요. 이미지로 저장도 돼요. 채팅방 공지에도 주소가 들어가요.
+                                상세 보기·MBTI 케미 보기·매칭·애프터 선택 방법을 화면 예시로 안내해요. 이미지로 저장도 돼요. 채팅방 공지에도 주소가 들어가요.
                             </div>
                             <div class="pub-variants">
                                 @foreach ($publicTypes as $typeKey => $typeLabel)

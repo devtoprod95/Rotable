@@ -22,10 +22,11 @@ function SpecTile({ cls, label, value, sub = null, wide = false }) {
  *
  * - variant="detail" : 상세 모달용. 직업은 한 줄 전체, 나이·키·MBTI 는 3칸 타일. 나이 칸에 "00세" 를 함께 보여준다.
  * - variant="compact": 카드용. 아이콘 칩 한 줄 (💼 직업 · 🎂 년생 · 📏 키 · 🧠 MBTI). 직업 칩만 조금 진하게.
+ * - variant="inline" : 번호표와 같은 줄에서 칩 단위로 줄바꿈한다.
  *
  * @param {object} member  상대 회원 정보 (transformMember 결과)
  * @param {'female'|'male'} tone  상대 성별 톤 (색)
- * @param {'detail'|'compact'} [variant]
+ * @param {'detail'|'compact'|'inline'} [variant]
  */
 export default function ProfileSpecs({ member, tone, variant = 'compact' }) {
     if (!member) return null;
@@ -69,17 +70,18 @@ export default function ProfileSpecs({ member, tone, variant = 'compact' }) {
             : 'bg-sky-100 text-sky-800 ring-sky-200';
 
     return (
-        <div className="mt-1.5 flex flex-wrap gap-1">
+        <div className={variant === 'inline' ? 'contents' : 'mt-1.5 flex flex-wrap gap-1'}>
             {chips.map((c, i) => (
                 <span
                     key={i}
                     className={
-                        'inline-flex max-w-full items-center gap-0.5 rounded-full px-2 py-0.5 text-[11px] ring-1 ' +
+                        'inline-flex max-w-full items-center gap-0.5 rounded-full py-0.5 text-[11px] ring-1 ' +
+                        (variant === 'inline' ? 'px-1.5 ' : 'px-2 ') +
                         (c.strong ? `font-extrabold ${jobCls}` : 'bg-white/90 font-semibold text-secondary-700 ring-secondary-200')
                     }
                 >
                     <span aria-hidden="true">{c.icon}</span>
-                    <span className="break-words">{c.text}</span>
+                    <span className="min-w-0 wrap-anywhere">{c.text}</span>
                 </span>
             ))}
         </div>

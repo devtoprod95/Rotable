@@ -3,41 +3,7 @@ import { createPortal } from 'react-dom';
 import { useForm } from '@inertiajs/react';
 import useBodyScrollLock from '@/useBodyScrollLock';
 import ProfileDetailModal from '@/Components/ProfileDetailModal';
-import ProfileSpecs from '@/Components/ProfileSpecs';
-
-/** 이성 회원 한 명. 전달 버튼을 이름 바로 오른쪽에 붙인다. */
-function PartnerRow({ member, tone, onSelect, onDetail, disabled }) {
-    const toneCls = tone === 'female' ? 'border-rose-100 bg-rose-50' : 'border-sky-100 bg-sky-50';
-
-    return (
-        <div className={`rounded-xl border p-3 ${toneCls}`}>
-            <div className="flex items-center gap-2">
-                <span className="text-base">{tone === 'female' ? '👩' : '👨'}</span>
-                <span className="truncate font-bold">{member.name}호</span>
-                {onDetail && (
-                    <span
-                        role="button"
-                        tabIndex={0}
-                        onClick={() => onDetail(member)}
-                        className="flex shrink-0 items-center gap-1 rounded-full bg-secondary-100 px-2 py-0.5 text-[11px] font-bold text-secondary-600 transition hover:bg-secondary-200"
-                    >
-                        ℹ️ 상세
-                    </span>
-                )}
-                <button
-                    type="button"
-                    onClick={() => onSelect(member)}
-                    disabled={disabled}
-                    className="flex shrink-0 items-center gap-1 rounded-full bg-primary px-3 py-1.5 text-xs font-bold text-white transition hover:bg-primary-600 disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                    💌 전달
-                </button>
-            </div>
-            {/* 기본 프로필 (홈 카드·상세 모달과 같은 컴포넌트) */}
-            <ProfileSpecs member={member} tone={tone} variant="compact" />
-        </div>
-    );
-}
+import MemberChip from '@/Components/MemberChip';
 
 /** 메시지 전달 모달 (세로 정중앙, 익명 안내 포함) */
 export function SendModal({ target, tone, remaining, onClose, onSent, endpoint = '/chats/messages', only = ['received', 'sent', 'sendLimit', 'flash'], anonymous = true, title = '메시지 전달' }) {
@@ -276,13 +242,13 @@ export default function MessageSender({
             <div className="mt-4 space-y-2.5">
                 {partners.length > 0 ? (
                     partners.map((m) => (
-                        <PartnerRow
+                        <MemberChip
                             key={m.id}
                             member={m}
                             tone={tone}
-                            onSelect={setTarget}
+                            onSend={setTarget}
                             onDetail={setDetailMember}
-                            disabled={limitReached}
+                            sendDisabled={limitReached}
                         />
                     ))
                 ) : (

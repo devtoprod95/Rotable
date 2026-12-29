@@ -455,7 +455,7 @@
             ]
             : [
                 ['title' => "한 분당 {$conversationTime}", 'desc' => '모든 상대와 1:1로 대화해요. 시간은 인원에 따라 달라질 수 있어요.'],
-                ['title' => '매칭과 애프터', 'desc' => '매칭은 최대 3명, 당일 애프터는 따로 1명을 골라요.'],
+                ['title' => '매칭과 애프터', 'desc' => '번호표를 눌러 최대 3명을 골라요. 마지막 턴에는 애프터 상대 1명도 따로 고를 수 있어요.'],
                 ['title' => '매칭 결과', 'desc' => '모두 퇴실한 뒤 10분 안에 휴대폰에서 확인해요.'],
             ];
     @endphp
@@ -464,7 +464,7 @@
         <div style="display:flex; align-items:center; background:#fff7f8; border:2px solid #f2d4dc; border-radius:18px; padding:26px 22px;">
             <div style="width:50%; box-sizing:border-box; padding-right:14px;">
                 @include('admin.rotation._detailAppMock', ['mock' => 'match', 'type' => $type])
-                <div style="font-size:25px; color:#6b7280; text-align:center; margin-top:12px;">매칭 선택 화면 예시</div>
+                <div style="font-size:25px; color:#6b7280; text-align:center; margin-top:12px;">{{ $type === 'solo' ? '매칭 · 애프터 선택 화면 예시' : '매칭 선택 화면 예시' }}</div>
             </div>
             <div style="width:50%; box-sizing:border-box; padding:0 12px 0 24px; word-break:keep-all;">
                 @foreach ($appSteps as $step)

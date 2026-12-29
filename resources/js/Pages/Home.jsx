@@ -5,7 +5,7 @@ import ClosingCountdownBanner, { useClosingCountdown } from '@/Components/Closin
 import { SendModal } from '@/Components/MessageSender';
 import MbtiMatchModal, { normalizeMbti } from '@/Components/MbtiMatchModal';
 import ProfileDetailModal from '@/Components/ProfileDetailModal';
-import ProfileSpecs from '@/Components/ProfileSpecs';
+import MemberChip from '@/Components/MemberChip';
 import OnlineBanner from '@/Components/OnlineBanner';
 import MatchSaveBar from '@/Components/MatchSaveBar';
 import useBodyScrollLock from '@/useBodyScrollLock';
@@ -17,147 +17,6 @@ const ROUND_STATUS = {
     V: { label: '매칭중', cls: 'bg-pink-100 text-pink-700' },
     X: { label: '종료', cls: 'bg-secondary-700 text-white' },
 };
-
-/**
- * 한 명의 회원 칩 (members 전체 정보 노출).
- *
- * - 와인파티: onSend(💌 전달) 버튼 노출.
- * - 1:1: selectable 이면 매칭 선택 토글(✓) 노출. 종료 전까지 자유롭게 선택/해제.
- */
-function MemberChip({
-    member,
-    tone,
-    onSend,
-    sendDisabled,
-    selectable = false,
-    selected = false,
-    selectDisabled = false,
-    onToggleSelect,
-    votedBadge = false,
-    onDetail,
-    onMbti,
-    afterSelectable = false,
-    afterChosen = false,
-    onAfter,
-}) {
-    const toneCls =
-        tone === 'female'
-            ? 'border-rose-100 bg-rose-50'
-            : 'border-sky-100 bg-sky-50';
-
-    // 1:1 선택 가능 카드: 카드 전체 클릭으로 토글. 선택 시 primary 링 강조.
-    const clickable = selectable && !(selectDisabled && !selected);
-    const Wrapper = selectable ? 'button' : 'div';
-    const wrapperProps = selectable
-        ? {
-              type: 'button',
-              'aria-disabled': !clickable,
-              onClick: () => {
-                  if (clickable) {
-                      onToggleSelect(member.id);
-                  }
-              },
-          }
-        : {};
-
-    return (
-        <Wrapper
-            {...wrapperProps}
-            className={
-                `block w-full rounded-xl border p-3 text-left transition ${toneCls}` +
-                (selectable && selected ? ' ring-2 ring-primary ring-offset-1' : '') +
-                (!selectable && votedBadge ? ' ring-2 ring-primary ring-offset-1' : '') +
-                // 최대 인원을 이미 골라 더 고를 수 없는 카드도 흐리게 하지 않는다. (상세·MBTI 버튼은 계속 쓸 수 있어 꺼진 것처럼 보이면 헷갈린다)
-                // 대신 오른쪽 체크 표시만 점선·회색으로 바꿔 "지금은 선택 불가"를 알린다.
-                (selectable ? (clickable ? ' active:scale-[0.99]' : ' cursor-default') : '')
-            }
-        >
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
-                <span className="text-base">{tone === 'female' ? '👩' : '👨'}</span>
-                <span className="shrink-0 whitespace-nowrap font-bold">{member.name}호</span>
-                {onDetail && (
-                    <span
-                        role="button"
-                        tabIndex={0}
-                        onClick={(e) => {
-                            e.stopPropagation();
-                            onDetail(member);
-                        }}
-                        className="flex shrink-0 items-center gap-1 rounded-full bg-secondary-100 px-2 py-0.5 text-[11px] font-bold text-secondary-600 transition hover:bg-secondary-200"
-                    >
-                        ℹ️ 상세
-                    </span>
-                )}
-                {/* MBTI 궁합 (내 MBTI 와 상대 MBTI 가 모두 있을 때만) */}
-                {onMbti && normalizeMbti(member.mbti) && (
-                    <span
-                        role="button"
-                        tabIndex={0}
-                        onClick={(e) => {
-                            e.stopPropagation();
-                            onMbti(member);
-                        }}
-                        className="flex shrink-0 items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-bold text-primary transition hover:bg-primary/20"
-                    >
-                        🔮 MBTI 케미
-                    </span>
-                )}
-                {/* 종료 후: 내가 선택했던 상대 표시 */}
-                {!selectable && votedBadge && (
-                    <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-primary px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap text-white shadow-sm">
-                        💘 내가 선택함
-                    </span>
-                )}
-                {/* 애프터: 선택 가능한 기간엔 버튼, 이미 고른 상대면 배지 */}
-                {afterSelectable && onAfter && (
-                    <span
-                        role="button"
-                        tabIndex={0}
-                        onClick={(e) => {
-                            e.stopPropagation();
-                            onAfter(member);
-                        }}
-                        className="flex shrink-0 items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-700 transition hover:bg-amber-200"
-                    >
-                        ☕ 애프터
-                    </span>
-                )}
-                {afterChosen && (
-                    <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-extrabold text-white shadow-sm">
-                        ☕ 애프터 선택
-                    </span>
-                )}
-                {onSend && (
-                    <button
-                        type="button"
-                        onClick={() => onSend(member)}
-                        disabled={sendDisabled}
-                        className="flex shrink-0 items-center gap-1 rounded-full bg-primary px-2.5 py-1 text-[11px] font-bold text-white transition hover:bg-primary-600 disabled:cursor-not-allowed disabled:opacity-40"
-                    >
-                        💌 전달
-                    </button>
-                )}
-                {selectable && (
-                    <span
-                        title={!clickable ? '최대 인원을 골랐어요. 다른 상대를 해제하면 고를 수 있어요.' : undefined}
-                        className={
-                            'ml-auto flex h-6 w-6 items-center justify-center rounded-full border text-sm font-bold ' +
-                            (selected
-                                ? 'border-primary bg-primary text-white'
-                                : clickable
-                                    ? 'border-secondary-200 text-transparent'
-                                    : 'border-dashed border-gray-300 bg-gray-100 text-transparent')
-                        }
-                    >
-                        ✓
-                    </span>
-                )}
-            </div>
-            {/* 직업(굵게) + 나이·키·MBTI·지역·흡연 아이콘 칩 (상세 모달과 같은 컴포넌트) */}
-            <ProfileSpecs member={member} tone={tone} variant="compact" />
-        </Wrapper>
-    );
-}
 
 /** 로테이션 턴 섹션: 이 턴에 만난 상대들을 카드 그룹으로 표시 */
 function RoundSection({
@@ -217,7 +76,7 @@ function RoundSection({
                                 onToggleSelect={onToggleSelect}
                                 votedBadge={!selectable && votedIds.includes(m.id)}
                                 onDetail={onDetail}
-                                onMbti={onMbti}
+                                onMbti={normalizeMbti(m.mbti) ? onMbti : null}
                                 afterSelectable={afterOpen}
                                 afterChosen={afterChosenId === m.id}
                                 onAfter={onAfter}
@@ -432,9 +291,17 @@ export default function Home() {
         setAfterSeenAt(afterClosedAt);
     };
 
-    // 대리 로그인 중에는 회원의 선택·결과 모달을 띄우거나 답변·확인 기록을 남기지 않는다.
+    // 대리 로그인 중에는 자동 모달만 숨기고, 직접 누른 애프터 선택은 허용한다.
     const showMemberModals = !adminImpersonating;
-    const canChooseAfter   = showMemberModals && !!after?.open;
+    const afterOpen        = !!after?.open;
+    const afterConfirmOpen = afterOpen && afterTarget !== null;
+    const canConfirmAfter  = afterConfirmOpen && !afterSaving;
+
+    useEffect(() => {
+        if (!afterOpen) {
+            setAfterTarget(null);
+        }
+    }, [afterOpen]);
 
     // 매칭 선택 창이 남아 있으면 그것부터 답하게 하고, 그다음 애프터 결과를 띄운다.
     const promptOpen      = showMemberModals && promptMember !== null;
@@ -464,10 +331,10 @@ export default function Home() {
     };
 
     // 모달이 떠 있는 동안 뒤 화면 스크롤을 막는다.
-    useBodyScrollLock(promptOpen || afterResultOpen || matchResultOpen);
+    useBodyScrollLock(promptOpen || afterConfirmOpen || afterResultOpen || matchResultOpen);
 
     const confirmAfter = () => {
-        if (!afterTarget || afterSaving) {
+        if (!canConfirmAfter) {
             return;
         }
         setAfterSaving(true);
@@ -516,7 +383,7 @@ export default function Home() {
     });
     // 관리자가 '매칭 시작(V)'하면 선택 UI가 열리도록 상태를 갱신한다. (와인파티는 V 에서도 메시지 전송 가능)
     useRealtimeEvent('event.voting.opened', () => {
-        requestReload(['eventStatus', 'matchSelectable', 'myVotedIds', 'canSendMessage', 'sendLimit']);
+        requestReload(['eventStatus', 'matchSelectable', 'myVotedIds', 'canSendMessage', 'sendLimit', 'after']);
     });
 
     // 1:1 매칭 선택 UI(카드 선택·선택 수·유의 안내·저장 바)는 대기(P)일 때도 보여주고 카드 선택도 허용한다.
@@ -567,7 +434,7 @@ export default function Home() {
                     <p className="mt-1.5 text-sm text-gray-500">
                         {matchSelectable ? (
                             <>
-                                카드를 눌러 마음에 든 상대를 <b className="text-primary">최대 {maxVotes}명</b> 선택하세요. 💘
+                                번호표나 프로필을 눌러 마음에 든 상대를 <b className="text-primary">최대 {maxVotes}명</b> 선택하세요. 💘
                                 <br />
                                 종료 전까지 바꿀 수 있어요.
                             </>
@@ -620,11 +487,11 @@ export default function Home() {
                 {/* 1:1 애프터 안내/결과 */}
                 {isOneToOne && after && (
                     <>
-                        {canChooseAfter && (
+                        {afterOpen && (
                             <div className="mt-2.5 rounded-2xl border border-amber-200 bg-amber-50 p-3.5 text-xs leading-relaxed text-amber-800">
                                 <p className="text-sm font-extrabold">☕ 애프터 신청이 열렸어요</p>
                                 <p className="mt-1">
-                                    카드의 <b>☕ 애프터</b>로 <b>1명만</b> 고를 수 있어요. <b>선택 후 변경 불가.</b>
+                                    상대 카드 아래 <b>☕ 애프터 선택하기</b>를 눌러 주세요. <b>딱 1명</b>만 고를 수 있고, <b>확정 후에는 바꿀 수 없어요.</b>
                                 </p>
                                 <p className="mt-1">서로 고르면 번호가 공개돼요.</p>
                                 <p className="mt-1">
@@ -704,7 +571,7 @@ export default function Home() {
                                 votedIds={isOneToOne ? myVotedIds.map(Number) : []}
                                 onDetail={(m) => setDetailMember(m)}
                                 onMbti={myMbti ? (m) => setMbtiMember(m) : null}
-                                afterOpen={canChooseAfter}
+                                afterOpen={afterOpen}
                                 afterChosenId={after?.chosen_id ?? null}
                                 onAfter={(m) => setAfterTarget(m)}
                             />
@@ -749,13 +616,13 @@ export default function Home() {
             )}
 
             {/* 애프터 확정 확인 모달 (선택 후 수정 불가) */}
-            {showMemberModals && afterTarget && (
+            {afterConfirmOpen && (
                 <div
                     className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-6"
                     onClick={() => !afterSaving && setAfterTarget(null)}
                 >
                     <div
-                        className="w-full max-w-[340px] rounded-3xl bg-white p-5 text-center shadow-xl"
+                        className="max-h-[90dvh] w-full max-w-[340px] overflow-y-auto overscroll-contain rounded-3xl bg-white p-5 text-center shadow-xl"
                         onClick={(e) => e.stopPropagation()}
                     >
                         <p className="text-3xl">☕</p>
@@ -772,6 +639,11 @@ export default function Home() {
                             매칭과는 별개로 바로 알려드려요. 소개팅이 끝나고{' '}
                             <b className="text-rose-500">커피나 식사를 함께할 상대가 있을 때만</b> 선택해 주세요.
                         </p>
+                        {adminImpersonating && (
+                            <p className="mt-3 rounded-xl bg-amber-50 p-2 text-xs font-bold text-amber-900">
+                                관리자 대리 로그인 중입니다. 확정하면 {auth?.user?.name}호님의 선택으로 저장되며 변경할 수 없어요.
+                            </p>
+                        )}
                         <div className="mt-4 flex gap-2">
                             <button
                                 type="button"
@@ -784,7 +656,7 @@ export default function Home() {
                             <button
                                 type="button"
                                 onClick={confirmAfter}
-                                disabled={afterSaving}
+                                disabled={!canConfirmAfter}
                                 className="flex-1 rounded-2xl bg-primary py-3 text-sm font-bold text-white disabled:opacity-50"
                             >
                                 {afterSaving ? '저장 중...' : '확정하기'}

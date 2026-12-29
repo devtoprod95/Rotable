@@ -2,9 +2,10 @@ import { Head } from '@inertiajs/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import ConfirmModal from '@/Components/ConfirmModal';
 import MatchSaveBar from '@/Components/MatchSaveBar';
+import MemberChip from '@/Components/MemberChip';
 import Placeholder from '@/Components/Placeholder';
 import ProfileDetailModal from '@/Components/ProfileDetailModal';
-import ProfileSpecs from '@/Components/ProfileSpecs';
+import MbtiMatchModal from '@/Components/MbtiMatchModal';
 import useBodyScrollLock from '@/useBodyScrollLock';
 
 /**
@@ -50,11 +51,12 @@ const MISSIONS = [
     { key: 'rotate',    tab: 'home',      target: 'rotate',   text: '[(체험) 로테이션 진행] 버튼을 눌러보세요 (실제로는 운영진이 눌러요)' },
     { key: 'prompt',    tab: 'home',      target: 'prompt',   text: '뜬 창에서 [💘 매칭 희망] 또는 [패스]를 눌러보세요' },
     { key: 'rotateAll', tab: 'home',      target: 'rotate',   text: '마지막 로테이션까지 진행하고, 뜨는 창마다 답해보세요' },
-    { key: 'pick',      tab: 'home',      target: 'card',     text: '선택을 바꾸고 싶으면 상대 카드를 눌러보세요' },
+    { key: 'pick',      tab: 'home',      target: 'card',     text: '상대 카드 위쪽의 번호표나 프로필을 눌러 매칭 선택을 바꿔 보세요' },
     { key: 'save',      tab: 'home',      target: 'save',     text: '아래 [매칭 선택 저장] 버튼을 눌러보세요' },
-    { key: 'detail',    tab: 'home',      target: 'detail',   text: '카드의 [ℹ️ 상세]를 눌러 프로필을 봐보세요' },
+    { key: 'detail',    tab: 'home',      target: 'detail',   text: '상대 카드 아래 [ℹ️ 상세 보기]를 눌러 프로필을 확인해 보세요' },
+    { key: 'mbti',      tab: 'home',      target: 'mbti',     text: '보라색 [🔮 MBTI 케미 보기]로 나와 상대의 궁합을 확인해 보세요' },
     { key: 'questions', tab: 'questions', target: null,       text: '아래 [질문카드] 탭을 눌러보세요' },
-    { key: 'after',     tab: 'home',      target: 'after',    text: '만난 상대 중 한 명의 카드에서 [☕ 애프터]를 눌러보세요' },
+    { key: 'after',     tab: 'home',      target: 'after',    text: '상대 카드 아래 [☕ 애프터 선택하기]를 눌러보세요' },
     { key: 'end',       tab: 'result',    target: 'end',      text: '"(체험) 행사 끝내기" 버튼을 눌러보세요' },
     { key: 'afterRes',  tab: 'home',      target: 'afterRes', text: '아래 [홈] 탭에서 애프터 결과 창을 확인하고 [닫기]를 눌러보세요' },
     { key: 'noteRead',  tab: 'note',      target: null,       text: '아래 [어필] 탭을 눌러 받은 어필을 확인해보세요' },
@@ -72,6 +74,7 @@ export default function Demo() {
     const [afterId, setAfterId]         = useState(null);
     const [afterTarget, setAfterTarget] = useState(null);
     const [detailMember, setDetail]     = useState(null);
+    const [mbtiMember, setMbtiMember]   = useState(null);
     const [ended, setEnded]             = useState(false);
     const [sentNotes, setSentNotes]     = useState([]);
     const [pendingTab, setPendingTab]   = useState(null);
@@ -193,6 +196,7 @@ export default function Demo() {
         setSelected([]);
         setSavedIds([]);
         setAfterId(null);
+        setMbtiMember(null);
         setEnded(false);
         setRound(1);
         setPrompt(null);
@@ -305,6 +309,7 @@ export default function Demo() {
                             onRotate={rotate}
                             onToggle={toggleSelect}
                             onDetail={(m) => { if (!guide.can('detail')) { guide.block(); return; } setDetail(m); mark('detail'); }}
+                            onMbti={(m) => { if (!guide.can('mbti')) { guide.block(); return; } setMbtiMember(m); mark('mbti'); }}
                             onAfter={(m) => { if (!guide.can('after')) { guide.block(); return; } setAfterTarget(m); }}
                             guide={guide}
                         />
@@ -324,6 +329,7 @@ export default function Demo() {
                             candidates={notMatched}
                             sent={sentNotes}
                             read={!!done.noteRead}
+                            onDetail={setDetail}
                             onRead={() => mark('noteRead')}
                             onSend={(m, body) => { setSentNotes([{ id: m.id, name: m.name, body, sent_at: '방금' }]); mark('note'); }}
                             onViewSent={() => mark('noteSent')}
@@ -411,12 +417,8 @@ export default function Demo() {
                             </>
                         )}
 
-                        <div className="mt-3 rounded-xl border border-rose-100 bg-rose-50/60 p-3">
-                            <div className="flex items-center gap-2">
-                                <span className="text-base">👩</span>
-                                <span className="shrink-0 whitespace-nowrap font-bold">{prompt.member.name}호</span>
-                            </div>
-                            <ProfileSpecs member={prompt.member} tone="female" variant="compact" />
+                        <div className="mt-3">
+                            <MemberChip member={prompt.member} tone="female" onDetail={setDetail} />
                         </div>
 
                         <div className="mt-4 flex gap-2">
@@ -494,6 +496,8 @@ export default function Demo() {
 
             {detailMember && <ProfileDetailModal member={detailMember} tone="female" onClose={() => setDetail(null)} />}
 
+            {mbtiMember && <MbtiMatchModal member={mbtiMember} myMbti="ENFP" tone="female" onClose={() => setMbtiMember(null)} />}
+
             {/* 애프터 확정 확인 (앱과 같은 문구) */}
             <ConfirmModal
                 open={afterTarget !== null}
@@ -521,7 +525,7 @@ export default function Demo() {
 }
 
 /** 홈: 로테이션별 만난 상대 카드 (최신 로테이션이 위) */
-function HomeTab({ selected, ended, savedIds, afterId, afterMatch, round, onRotate, onToggle, onDetail, onAfter, guide }) {
+function HomeTab({ selected, ended, savedIds, afterId, afterMatch, round, onRotate, onToggle, onDetail, onMbti, onAfter, guide }) {
     const afterPartner = PARTNERS.find((p) => p.id === afterId);
     const isLastRound  = round >= PARTNERS.length;
     const rounds       = PARTNERS.slice(0, round).map((p, i) => ({ no: i + 1, partner: p })).reverse();
@@ -534,7 +538,7 @@ function HomeTab({ selected, ended, savedIds, afterId, afterMatch, round, onRota
                     <>매칭 결과는 <b className="text-primary">매칭 결과</b> 탭에서 확인할 수 있어요.</>
                 ) : (
                     <>
-                        만난 상대 카드를 눌러 <b className="text-primary">마음에 든 상대</b>를 최대{' '}
+                        번호표나 프로필을 눌러 <b className="text-primary">마음에 든 상대</b>를 최대{' '}
                         <b className="text-primary">{MAX_VOTES}명</b>까지 선택하세요.
                         <br />
                         <b className="text-primary">로테이션이 끝날 때마다</b> 방금 만난 상대를 선택하는 창이 떠요.
@@ -567,7 +571,7 @@ function HomeTab({ selected, ended, savedIds, afterId, afterMatch, round, onRota
                 <div className="mt-3 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-800">
                     <p className="text-sm font-extrabold">☕ 애프터 신청이 열렸어요</p>
                     <p className="mt-1">
-                        마지막 로테이션이에요. 지금까지 만난 상대 <b>누구든</b> 카드의 <b>☕ 애프터</b> 버튼으로 <b>딱 1명</b>만 선택할 수 있어요.
+                        마지막 로테이션이에요. 상대 카드 아래 <b>☕ 애프터 선택하기</b>를 눌러 지금까지 만난 상대 중 <b>딱 1명</b>을 고르세요.
                     </p>
                 </div>
             )}
@@ -608,59 +612,26 @@ function HomeTab({ selected, ended, savedIds, afterId, afterMatch, round, onRota
                                 </span>
                             </div>
                             <div className="p-3">
-                                <div
-                                    role="button"
-                                    tabIndex={0}
-                                    onClick={() => onToggle(partner.id)}
-                                    className={
-                                        'block w-full rounded-xl border border-rose-100 bg-rose-50/60 p-3 text-left transition active:scale-[0.99]' +
-                                        (isSel ? ' ring-2 ring-primary ring-offset-1' : '') +
-                                        (guide.hl('card') ? HL : '')
-                                    }
-                                >
-                                    <div className="flex items-center gap-2">
-                                        <span className="text-base">👩</span>
-                                        <span className="font-bold">{partner.name}호</span>
-                                        <span
-                                            role="button"
-                                            tabIndex={0}
-                                            onClick={(e) => { e.stopPropagation(); onDetail(partner); }}
-                                            className={'rounded-full bg-secondary-100 px-2 py-0.5 text-[11px] font-bold text-secondary-600' + (guide.hl('detail') ? HL : '')}
-                                        >
-                                            ℹ️ 상세
-                                        </span>
-                                        {!ended && isLastRound && afterId === null && (
-                                            <span
-                                                role="button"
-                                                tabIndex={0}
-                                                onClick={(e) => { e.stopPropagation(); onAfter(partner); }}
-                                                className={'rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-700' + (guide.hl('after') ? HL : '')}
-                                            >
-                                                ☕ 애프터
-                                            </span>
-                                        )}
-                                        {afterId === partner.id && (
-                                            <span className="rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-extrabold text-white">☕ 애프터 선택</span>
-                                        )}
-                                        {ended ? (
-                                            isSel && <span className="ml-auto rounded-full bg-primary px-2 py-0.5 text-[10px] font-extrabold text-white">💘 내가 선택함</span>
-                                        ) : (
-                                            <span
-                                                className={
-                                                    'ml-auto flex h-7 w-7 items-center justify-center rounded-full border text-sm font-black ' +
-                                                    (isSel
-                                                        ? 'border-primary bg-primary text-white'
-                                                        : full
-                                                          ? 'border-dashed border-secondary-300 text-transparent'
-                                                          : 'border-secondary-300 bg-white text-transparent')
-                                                }
-                                            >
-                                                ✓
-                                            </span>
-                                        )}
-                                    </div>
-                                    <ProfileSpecs member={partner} tone="female" />
-                                </div>
+                                <MemberChip
+                                    member={partner}
+                                    tone="female"
+                                    selectable={!ended}
+                                    selected={isSel}
+                                    selectDisabled={full}
+                                    onToggleSelect={onToggle}
+                                    votedBadge={ended && isSel}
+                                    onDetail={onDetail}
+                                    onMbti={onMbti}
+                                    afterSelectable={!ended && isLastRound && afterId === null}
+                                    afterChosen={afterId === partner.id}
+                                    onAfter={onAfter}
+                                    highlights={{
+                                        card:   guide.hl('card') && HL,
+                                        detail: guide.hl('detail') && HL,
+                                        mbti:   guide.hl('mbti') && HL,
+                                        after:  guide.hl('after') && HL,
+                                    }}
+                                />
                             </div>
                         </section>
                     );
@@ -734,7 +705,7 @@ function ResultTab({ ended, matched, onEnd, guide }) {
 const RECEIVED_NOTE = { name: '12', body: '오늘 대화 즐거웠어요! 제 번호는 010-1234-5678 이에요. 연락 주세요 :)', sent_at: '10분 전' };
 
 /** 어필: 받은/보낸 탭 + 어필 보내기(1회, 번호표 공개). Notes.jsx · MessageSender 와 같은 모양 */
-function NoteTab({ ended, candidates, sent, read, onRead, onSend, onViewSent, guide }) {
+function NoteTab({ ended, candidates, sent, read, onDetail, onRead, onSend, onViewSent, guide }) {
     const [tab, setTab]       = useState('received');
     const [target, setTarget] = useState(null);
 
@@ -840,21 +811,15 @@ function NoteTab({ ended, candidates, sent, read, onRead, onSend, onViewSent, gu
                 )}
                 <div className="mt-3 flex flex-col gap-2.5">
                     {candidates.map((m) => (
-                        <div key={m.id} className="rounded-xl border border-rose-100 bg-rose-50/60 p-3">
-                            <div className="flex items-center gap-2">
-                                <span>👩</span>
-                                <span className="font-bold">{m.name}호</span>
-                                <button
-                                    type="button"
-                                    disabled={remaining === 0}
-                                    onClick={() => { if (!guide.can('noteSend')) { guide.block(); return; } setTarget(m); }}
-                                    className={'ml-auto rounded-full bg-primary px-2.5 py-1 text-[11px] font-bold text-white disabled:opacity-40' + (guide.hl('noteSend') ? HL : '')}
-                                >
-                                    💌 전달
-                                </button>
-                            </div>
-                            <ProfileSpecs member={m} tone="female" />
-                        </div>
+                        <MemberChip
+                            key={m.id}
+                            member={m}
+                            tone="female"
+                            onDetail={onDetail}
+                            onSend={() => { if (!guide.can('noteSend')) { guide.block(); return; } setTarget(m); }}
+                            sendDisabled={remaining === 0}
+                            highlights={{ send: guide.hl('noteSend') && HL }}
+                        />
                     ))}
                 </div>
             </div>

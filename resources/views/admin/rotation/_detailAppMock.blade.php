@@ -16,26 +16,6 @@
         'solo' => ['home' => 0, 'mbti' => 0, 'match' => 0, 'after' => 0, 'result' => 2, 'appeal' => 3],
     ][$isWine ? 'wine' : 'solo'][$mock] ?? null;
 
-    $chip = fn (string $t, string $bg = '#e4e4e7', string $fg = '#52525b'): string
-        => '<span style="display:inline-block; white-space:nowrap; padding:' . $px(1) . ' ' . $px(6) . '; border-radius:999px; font-size:' . $px(9) . '; line-height:1.3; font-weight:800; background:' . $bg . '; color:' . $fg . ';">' . $t . '</span>';
-    $tags = fn (array $list): string
-        => '<div style="display:flex; flex-wrap:nowrap; white-space:nowrap; margin-top:' . $px(5) . ';">' . implode('', array_map(
-            fn ($t) => '<span style="flex:0 0 auto; margin:0 ' . $px(3) . ' ' . $px(3) . ' 0; padding:' . $px(1) . ' ' . $px(5) . '; border-radius:999px; border:1px solid #d4d4d8; background:#ffffff; font-size:' . $px(9) . '; line-height:1.3; font-weight:700; color:#3f3f46;">' . $t . '</span>',
-            $list
-        )) . '</div>';
-    $check = fn (bool $on): string
-        => '<span style="margin-left:auto; flex:0 0 auto; width:' . $px(18) . '; height:' . $px(18) . '; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:' . $px(10) . '; font-weight:900; line-height:1; '
-           . ($on ? 'background:#b02a4a; border:1.5px solid #b02a4a; color:#ffffff;' : 'background:#ffffff; border:1.5px solid #d4d4d8; color:#ffffff;') . '">✓</span>';
-    // 상대 카드: 호수 · 칩들 · 선택 체크 · 태그
-    $person = function (string $no, array $tagList, array $chips = [], ?bool $checked = null, string $state = '') use ($px, $chip, $tags, $check): string {
-        $ring = $state === 'sel' ? ' box-shadow:0 0 0 2px #b02a4a;' : '';
-        $dim  = $state === 'dim' ? ' opacity:.45;' : '';
-        return '<div style="border-radius:' . $px(11) . '; padding:' . $px(8) . ' ' . $px(9) . '; background:#fff1f2; border:1px solid #fecdd3; margin-bottom:' . $px(7) . ';' . $ring . $dim . '">'
-            . '<div style="display:flex; align-items:center; white-space:nowrap; font-weight:800; font-size:' . $px(12) . '; line-height:1.3;">' . '<span style="margin-right:' . $px(4) . ';">👩 ' . $no . '</span>'
-            . implode('', array_map(fn ($c) => '<span style="margin-right:' . $px(4) . ';">' . $c . '</span>', $chips))
-            . ($checked === null ? '' : $check($checked)) . '</div>'
-            . $tags($tagList) . '</div>';
-    };
     $turn = fn (string $t): string
         => '<div style="display:inline-block; white-space:nowrap; align-self:flex-start; margin-bottom:' . $px(6) . '; padding:' . $px(3) . ' ' . $px(8) . '; border-radius:' . $px(7) . '; background:#b02a4a; color:#ffffff; font-weight:800; font-size:' . $px(10) . '; line-height:1.3;">' . $t . '</div>';
     $h1 = fn (string $t): string => '<div style="white-space:nowrap; font-size:' . $px(13) . '; font-weight:900; line-height:1.4; margin-bottom:' . $px(4) . ';">' . $t . '</div>';
@@ -67,9 +47,6 @@
            . '<div style="display:inline-block; margin-top:' . $px(6) . '; padding:' . $px(4) . ' ' . $px(10) . '; border-radius:999px; background:rgba(255,255,255,.22); font-weight:800; font-size:' . $px(10) . '; line-height:1.3;">' . $s . '</div></div>';
     $okLine = fn (string $t): string
         => '<div style="border-radius:' . $px(12) . '; padding:' . $px(10) . '; margin-bottom:' . $px(7) . '; text-align:center; background:#fff1f2; border:1px solid #fecdd3; color:#e11d48; font-weight:800; font-size:' . $px(10.5) . '; line-height:1.4;">' . $t . '</div>';
-    $phoneRow = fn (string $t): string
-        => '<div style="display:flex; align-items:center; margin-bottom:' . $px(7) . '; padding:' . $px(7) . ' ' . $px(8) . '; border-radius:' . $px(9) . '; background:#ffffff; border:1px solid #fecdd3; color:#e11d48; font-weight:900; font-size:' . $px(12) . '; line-height:1.4;">📞&nbsp;'
-           . '<span><span style="display:block; font-size:' . $px(8) . '; color:#fb7185; font-weight:700;">서로 선택했어요! 먼저 연락해요</span>' . $t . '</span></div>';
     $votes = fn (string $label, string $n): string
         => '<div style="display:flex; align-items:center; padding:' . $px(8) . ' ' . $px(9) . '; border-radius:' . $px(11) . '; background:#ffffff; border:1px solid #e4e4e7; font-size:' . $px(10) . '; line-height:1.4;">⭐&nbsp;<span><span style="display:block; color:#71717a;">' . $label . '</span><b style="color:#b02a4a; font-size:' . $px(13) . ';">' . $n . '</b></span></div>';
 
@@ -108,19 +85,15 @@
                         {!! $h1('로테이션 기록표 👋') !!}
                         {!! $sub('💌 전달로 익명 메시지를 보내요') !!}
                         {!! $turn('2번째 · 2번 테이블') !!}
-                        {!! $person('5호', ['승무원', '94년생', '168cm'], [$chip('ℹ️ 상세'), $chip('💌 전달', '#b02a4a', '#ffffff')]) !!}
-                        {!! $person('10호', ['유치원교사', '92년생', '160cm'], [$chip('ℹ️ 상세'), $chip('💌 전달', '#b02a4a', '#ffffff')]) !!}
-                        {!! $turn('1번째 · 1번 테이블') !!}
-                        {!! $person('2호', ['사진작가', '93년생', '156cm'], [$chip('ℹ️ 상세'), $chip('💌 전달', '#b02a4a', '#ffffff')]) !!}
+                        <x-member-card-preview person="F5" mode="wine" size="editor" />
+                        <x-member-card-preview person="F10" mode="wine" size="editor" />
                     @else
                         {!! $h1('로테이션 기록표 👋') !!}
-                        {!! $sub('만난 상대 카드를 눌러 선택해요') !!}
-                        {!! $turn('3번째 로테이션') !!}
-                        {!! $person('7호', ['회사원', '95년생', '163cm', 'INFJ'], [$chip('ℹ️ 상세'), $chip('🔮 MBTI 케미', '#fce7f3', '#be185d')], false) !!}
+                        {!! $sub('번호표나 프로필을 눌러 선택해요') !!}
                         {!! $turn('2번째 로테이션') !!}
-                        {!! $person('4호', ['디자이너', '94년생', '165cm', 'ENFP'], [$chip('ℹ️ 상세'), $chip('🔮 MBTI 케미', '#fce7f3', '#be185d')], false) !!}
+                        <x-member-card-preview person="F7" mode="solo" size="editor" />
                         {!! $turn('1번째 로테이션') !!}
-                        {!! $person('9호', ['간호사', '96년생', '167cm', 'ESTJ'], [$chip('ℹ️ 상세'), $chip('🔮 MBTI 케미', '#fce7f3', '#be185d')], false) !!}
+                        <x-member-card-preview person="F4" mode="solo" size="editor" />
                     @endif
                     @break
 
@@ -164,23 +137,21 @@
                         {!! $h1('매칭하기 💝') !!}
                         {!! $sub('서로 선택하면 매칭이에요! 💘') !!}
                         {!! $tip('💘 서로 선택해야 연락처가 공개돼요<br>⭐ 받은 표 수도 알려 드려요') !!}
-                        {!! $person('1호', ['미용사', '91년생', '173cm'], [$chip('ℹ️ 상세')], true, 'sel') !!}
-                        {!! $person('10호', ['유치원교사', '92년생', '160cm'], [$chip('ℹ️ 상세')], true, 'sel') !!}
-                        {!! $person('3호', ['디자이너', '89년생'], [$chip('ℹ️ 상세')], false, 'dim') !!}
+                        <x-member-card-preview person="F1" mode="vote" size="editor" :selected="true" />
+                        <x-member-card-preview person="F10" mode="vote" size="editor" :selected="true" />
                         {!! $btn('매칭 저장 (2/3)') !!}
                     @else
                         {!! $h1('로테이션 기록표 👋') !!}
-                        {!! $sub('최대 3명 선택 · 수정 가능 💘') !!}
-                        {!! $person('7호', ['회사원', '95년생', '163cm', 'INFJ'], [$chip('ℹ️ 상세')], true, 'sel') !!}
-                        {!! $person('4호', ['디자이너', '94년생', '165cm', 'ENFP'], [$chip('ℹ️ 상세')], true, 'sel') !!}
-                        {!! $person('9호', ['간호사', '96년생', '167cm', 'ESTJ'], [$chip('ℹ️ 상세')], false) !!}
+                        {!! $sub('매칭 최대 3명 · 애프터 1명') !!}
+                        <x-member-card-preview person="F7" mode="after" size="editor" :selected="true" />
+                        <x-member-card-preview person="F4" mode="after" size="editor" :selected="true" />
                         {!! $btn('매칭 선택 저장 (2/3)') !!}
                     @endif
                     @break
 
                 @case('after')
-                    {!! $tip('<b>☕ 애프터 신청이 열렸어요</b><br>마지막 로테이션이에요<br>만난 상대 중 <b>딱 1명</b>만 선택!') !!}
-                    {!! $person('7호', ['회사원', '95년생', '163cm'], [$chip('ℹ️ 상세'), $chip('☕ 애프터', '#fef3c7', '#b45309')]) !!}
+                    {!! $tip('<b>☕ 애프터 신청이 열렸어요</b><br>카드 아래 노란 버튼을 눌러<br>만난 분 중 <b>딱 1명</b>만 골라요') !!}
+                    <x-member-card-preview person="F7" mode="after" size="editor" />
                     <div style="border-radius:{{ $px(14) }}; padding:{{ $px(14) }} {{ $px(10) }}; text-align:center; background:linear-gradient(135deg,#fff1f2,#fdf2f8); border:1px solid #fecdd3;">
                         <div style="font-size:{{ $px(20) }}; line-height:1.2;">☕💘</div>
                         <div style="color:#e11d48; font-weight:900; font-size:{{ $px(12) }}; line-height:1.4;">7호님과<br>서로 애프터를 선택했어요!</div>
@@ -192,14 +163,12 @@
                     @if ($isWine)
                         {!! $hero('매칭 결과가 나왔어요!', '🥂 3커플이 탄생했어요') !!}
                         {!! $okLine('💘 1명과 서로 통했어요') !!}
-                        {!! $person('1호', ['미용사', '91년생', '173cm'], [$chip('📞 매칭 성공', '#fb7185', '#ffffff')]) !!}
-                        {!! $phoneRow('010-0000-0000') !!}
+                        <x-member-card-preview person="F1" mode="result" size="editor" />
                         {!! $votes('나를 선택해 준 사람', '4명') !!}
                     @else
                         {!! $hero('매칭 결과가 나왔어요!', '4커플이 탄생했어요') !!}
                         {!! $okLine('💘 1명과 서로 통했어요') !!}
-                        {!! $person('7호', ['회사원', '95년생', '163cm'], [$chip('📞 매칭 성공', '#fb7185', '#ffffff')]) !!}
-                        {!! $phoneRow('010-0000-0000') !!}
+                        <x-member-card-preview person="F7" mode="result" size="editor" />
                         {!! $votes('나를 선택해 준 분', '2명') !!}
                     @endif
                     @break
@@ -211,7 +180,7 @@
                     {!! $msg('👩', '9호님의 어필', '방금', '오늘 즐거웠어요!<br>010-0000-0000 :)', true) !!}
                     {!! $secHead('어필 보내기', '남은 횟수 1/1회') !!}
                     {!! $sub('매칭 안 된 상대에게 딱 한 번') !!}
-                    {!! $person('4호', ['디자이너', '94년생', '165cm'], [$chip('ℹ️ 상세'), $chip('💌 전달', '#b02a4a', '#ffffff')]) !!}
+                    <x-member-card-preview person="F4" mode="appeal" size="editor" />
                     @break
             @endswitch
         </div>

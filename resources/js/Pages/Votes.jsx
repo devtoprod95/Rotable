@@ -5,13 +5,12 @@ import ClosingCountdownBanner, { useClosingCountdown } from '@/Components/Closin
 import Placeholder from '@/Components/Placeholder';
 import ProfileDetailModal from '@/Components/ProfileDetailModal';
 import { requestReload, useRealtimeEvent } from '@/realtime';
-import ProfileSpecs from '@/Components/ProfileSpecs';
+import MemberChip from '@/Components/MemberChip';
 import OnlineBanner from '@/Components/OnlineBanner';
 import MatchSaveBar from '@/Components/MatchSaveBar';
 
 /**
- * 매칭 후보 카드. 홈(Home.jsx)의 MemberChip과 동일한 UI 위에
- * 선택(투표) 인터랙션(체크 표시/클릭)을 얹는다.
+ * 매칭 후보 카드. 공용 상대 카드에 매칭 결과와 공개된 연락처를 표시한다.
  * - 투표중: 클릭으로 선택/해제 (최대 maxVotes명)
  * - 종료 후: 상호 매칭된 상대는 연락처(phone) 공개
  */
@@ -41,107 +40,53 @@ function CandidateCard({ candidate, tone, selected, disabled, closed, onToggle, 
         }
     };
 
-    const toneCls =
-        tone === 'female' ? 'border-rose-100 bg-rose-50' : 'border-sky-100 bg-sky-50';
-
-    const clickable = !closed && !(disabled && !selected);
-
-    // 종료 후 매칭된 상대는 특별히 사랑스럽게 강조한다.
-    const isMatched = closed && candidate.is_match;
+    const isMatched   = closed && candidate.is_match;
+    const resultBadge = closed && (
+        isMatched ? (
+            <span className="rounded-full bg-linear-to-r from-rose-500 to-pink-500 px-2 py-0.5 text-[10px] font-extrabold text-white shadow-sm">
+                💘 매칭 성공
+            </span>
+        ) : candidate.voted_for_me ? (
+            <span className="rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-extrabold text-white shadow-sm">
+                💝 나에게 호감
+            </span>
+        ) : (
+            <span className="rounded-full bg-gray-200 px-2 py-0.5 text-[10px] font-bold text-gray-500">
+                💔 매칭 실패
+            </span>
+        )
+    );
 
     return (
-        <button
-            type="button"
-            aria-disabled={!clickable}
-            onClick={() => { if (clickable) { onToggle(candidate.id); } }}
-            className={
-                'w-full rounded-2xl border p-3 text-left transition ' +
-                (isMatched
-                    ? 'border-rose-300 bg-gradient-to-br from-rose-50 to-pink-50 shadow-md shadow-rose-100 ring-1 ring-rose-200'
-                    : toneCls) +
-                (selected ? ' ring-2 ring-primary ring-offset-1' : '') +
-                // 최대 인원을 이미 골라 더 고를 수 없는 카드도 흐리게 하지 않는다. (상세 버튼이 꺼진 것처럼 보이지 않게, 체크 표시만 회색)
-                (clickable ? ' active:scale-[0.99]' : closed ? '' : ' cursor-default')
-            }
+        <MemberChip
+            member={candidate}
+            tone={tone}
+            selectable={!closed}
+            selected={selected}
+            selectDisabled={disabled}
+            onToggleSelect={onToggle}
+            onDetail={onDetail}
+            matched={isMatched}
+            resultBadge={resultBadge}
         >
-            <div className="flex items-center gap-2">
-                <span className="text-base">{tone === 'female' ? '👩' : '👨'}</span>
-                <span className="font-bold">{candidate.name}호</span>
-
-                {onDetail && (
-                    <span
-                        role="button"
-                        tabIndex={0}
-                        onClick={(e) => {
-                            e.stopPropagation();
-                            e.preventDefault();
-                            onDetail(candidate);
-                        }}
-                        className="flex shrink-0 items-center gap-1 rounded-full bg-secondary-100 px-2 py-0.5 text-[11px] font-bold text-secondary-600 transition hover:bg-secondary-200"
-                    >
-                        ℹ️ 상세
-                    </span>
-                )}
-
-                {isMatched && (
-                    <span className="inline-flex items-center gap-0.5 rounded-full bg-gradient-to-r from-rose-500 to-pink-500 px-2 py-0.5 text-[10px] font-extrabold text-white shadow-sm">
-                        💘 매칭 성공
-                    </span>
-                )}
-
-                {/* 상호매칭은 아니지만 나를 선택해준 상대 (1:1에서 번호 공개 대상) */}
-                {closed && !candidate.is_match && candidate.voted_for_me && (
-                    <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-extrabold text-white shadow-sm">
-                        💝 나에게 호감
-                    </span>
-                )}
-
-                {closed && !candidate.is_match && !candidate.voted_for_me && (
-                    <span className="inline-flex items-center gap-0.5 rounded-full bg-gray-200 px-2 py-0.5 text-[10px] font-bold text-gray-500">
-                        💔 매칭 실패
-                    </span>
-                )}
-
-                {/* 투표중일 때만 선택 체크 표시 (우측 정렬) */}
-                {!closed && (
-                    <span
-                        title={!clickable ? '최대 인원을 골랐어요. 다른 상대를 해제하면 고를 수 있어요.' : undefined}
-                        className={
-                            'ml-auto flex h-6 w-6 items-center justify-center rounded-full border text-sm font-bold ' +
-                            (selected
-                                ? 'border-primary bg-primary text-white'
-                                : clickable
-                                    ? 'border-secondary-200 text-transparent'
-                                    : 'border-dashed border-gray-300 bg-gray-100 text-transparent')
-                        }
-                    >
-                        ✓
-                    </span>
-                )}
-            </div>
-
-            {/* 기본 프로필 (홈 카드·상세 모달과 같은 컴포넌트) */}
-            <ProfileSpecs member={candidate} tone={tone} variant="compact" />
-
             {/* 종료 후 연락처 공개:
                 - 와인파티: 상호 매칭된 상대만 (서버가 phone 을 내려줌)
                 - 1:1: 상호 매칭 + 나를 선택해준 상대까지 (서버가 phone 을 내려줌)
                 프론트는 서버가 공개를 결정한 candidate.phone 유무로만 판단한다. */}
             {closed && candidate.phone && (
-                <div className="relative mt-2.5 flex items-center gap-2 rounded-xl bg-white px-3 py-2 shadow-sm ring-1 ring-rose-100">
+                <div className="relative mx-3 mb-3 flex items-center gap-2 rounded-xl bg-white px-3 py-2 shadow-sm ring-1 ring-rose-100">
                     <span className="text-base">📞</span>
                     <div className="leading-tight">
                         <p className="text-[10px] font-semibold text-rose-400">
                             {candidate.is_match ? '서로 선택했어요! 먼저 연락해 보세요!' : '당신에게 호감을 표현한 분이에요 💝'}
                         </p>
-                        <span
-                            role="button"
-                            tabIndex={0}
+                        <button
+                            type="button"
                             onClick={copyPhone}
                             className="cursor-pointer text-sm font-extrabold text-rose-600"
                         >
                             {candidate.phone}
-                        </span>
+                        </button>
                         <p className="text-[9px] text-gray-400">클릭하면 자동 복사됩니다</p>
                     </div>
                     <span className="ml-auto text-lg">💌</span>
@@ -154,7 +99,7 @@ function CandidateCard({ candidate, tone, selected, disabled, closed, onToggle, 
                     )}
                 </div>
             )}
-        </button>
+        </MemberChip>
     );
 }
 
@@ -457,7 +402,7 @@ export default function Votes() {
                     <>
                         <h1 className="text-xl font-extrabold">매칭하기 💝</h1>
                         <p className="mt-1.5 text-sm text-gray-500">
-                            {`마음에 든 상대를 최대 ${maxVotes}명까지 선택하세요. 서로 선택하면 매칭이에요! 💘`}
+                            {`번호표나 프로필을 눌러 최대 ${maxVotes}명까지 선택하세요. 서로 선택하면 매칭이에요! 💘`}
                         </p>
                     </>
                 )}

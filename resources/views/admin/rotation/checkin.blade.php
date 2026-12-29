@@ -489,11 +489,11 @@
         // 플랫폼 표시 라벨/색상 (문토/프립)
         var PLATFORM_LABEL = @json(collect($platformOptions)->pluck('label', 'id'));
         var PLATFORM_BADGE = { munto: 'bg-orange-lt', frip: 'bg-cyan-lt' };
-        // 결제 유형 라벨/색상 (정가/얼리버드/무료) — 매출 화면과 같은 값
+        // 결제 유형 라벨/색상은 행사 상세 참여자 카드와 공유한다.
         var PAY_TYPE_LABEL = @json($payTypeOptions);
+        var PAY_TYPE_BADGE = @json(\App\Models\EventRoster::payTypeBadgeClasses());
         var RATE_LABEL     = @json($rateOptions);
         var BANKS          = @json($bankOptions);
-        var PAY_TYPE_BADGE = { N: 'bg-secondary-lt', E: 'bg-purple-lt', F: 'bg-teal-lt', T: 'bg-indigo-lt' };
         // 금액 입력칸: 숫자만 남기고 천 단위 쉼표를 붙인다.
         function moneyText(v){ var d = String(v == null ? '' : v).replace(/\D/g, ''); return d ? Number(d).toLocaleString('ko-KR') : ''; }
         var TICKET_MAX = {{ \App\Services\Rotation\RosterService::TICKET_MAX }};

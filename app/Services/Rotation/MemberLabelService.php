@@ -3,6 +3,7 @@
 namespace App\Services\Rotation;
 
 use App\Models\EventRoster;
+use App\Models\EventRound;
 use App\Models\Member;
 
 /**
@@ -15,6 +16,45 @@ use App\Models\Member;
  */
 class MemberLabelService
 {
+    /**
+     * 행사 상세의 라벨과 결제 정보를 같은 명단에서 가져온다. 번호표를 반납한 이탈자는 회원 ID로 연결한다.
+     *
+     * @return array{memberLabels: array<int, string>, memberRosters: array<int, EventRoster>}
+     */
+    public function participantCardData(EventRound $event): array
+    {
+        $rosters = $event->rosters()
+            ->where(fn ($query) => $query->whereNotNull('ticket_no')->orWhereNotNull('left_member_id'))
+            ->with('payback:id,event_roster_id,payback_rate,payback_amount,status')
+            ->get(['id', 'gender', 'ticket_no', 'left_member_id', 'name', 'platform', 'pay_type', 'paid_amount']);
+
+        $byTicket = $rosters->whereNotNull('ticket_no')->keyBy(fn (EventRoster $r): string => $this->ticketKey($r->gender, (string) $r->ticket_no));
+        $byLeftId = $rosters->whereNotNull('left_member_id')->keyBy('left_member_id');
+        $labels   = [];
+        $matched  = [];
+
+        foreach ($event->members as $member) {
+            $roster = $member->isLeft()
+                ? $byLeftId->get($member->id)
+                : $byTicket->get($this->ticketKey($member->gender, $member->name));
+
+            if ($roster !== null) {
+                $matched[$member->id] = $roster;
+            }
+
+            $labels[$member->id] = $this->build(
+                $roster ? ['nickname' => $roster->name, 'platform' => $roster->platform] : null,
+                $member->name,
+                $member->platform,
+            );
+        }
+
+        return [
+            'memberLabels'  => $labels,
+            'memberRosters' => $matched,
+        ];
+    }
+
     /**
      * 행사의 번호표 → 닉네임/플랫폼 맵. 키는 "성별|번호".
      *
@@ -29,7 +69,7 @@ class MemberLabelService
             ->whereNotNull('ticket_no')
             ->get(['gender', 'ticket_no', 'name', 'platform'])
             ->each(function (EventRoster $r) use (&$map): void {
-                $map[$r->gender . '|' . (int) $r->ticket_no] = [
+                $map[$this->ticketKey($r->gender, (string) $r->ticket_no)] = [
                     'nickname' => $r->name,
                     'platform' => $r->platform,
                 ];
@@ -43,7 +83,7 @@ class MemberLabelService
             ->each(function (EventRoster $r) use (&$map): void {
                 $member = Member::withTrashed()->find($r->left_member_id, ['id', 'gender', 'name']);
                 if ($member !== null) {
-                    $map[$member->gender . '|' . $member->name] = [
+                    $map[$this->ticketKey($member->gender, $member->name)] = [
                         'nickname' => $r->name,
                         'platform' => $r->platform,
                     ];
@@ -79,9 +119,14 @@ class MemberLabelService
      */
     public function label(array $map, ?string $gender, ?string $name, ?string $memberPlatform = null): string
     {
+        return $this->build($map[$this->ticketKey($gender, $name)] ?? null, $name, $memberPlatform);
+    }
+
+    private function ticketKey(?string $gender, ?string $name): string
+    {
         $key = ctype_digit((string) $name) ? (int) $name : (string) $name;
 
-        return $this->build($map[(string) $gender . '|' . $key] ?? null, $name, $memberPlatform);
+        return $gender . '|' . $key;
     }
 
     /**

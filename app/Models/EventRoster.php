@@ -118,6 +118,17 @@ class EventRoster extends Model
         ];
     }
 
+    /** @return array<string, string> */
+    public static function payTypeBadgeClasses(): array
+    {
+        return [
+            self::PAY_NORMAL     => 'bg-secondary-lt',
+            self::PAY_EARLY_BIRD => 'bg-purple-lt',
+            self::PAY_FREE       => 'bg-teal-lt',
+            self::PAY_TRANSFER   => 'bg-indigo-lt',
+        ];
+    }
+
     /**
      * 이 결제 유형이 페이백을 받을 수 있는지. 무료(돌려줄 돈 없음)·계좌이체(플랫폼 정책 밖)는 페이백이 없다.
      */

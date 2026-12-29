@@ -447,7 +447,10 @@
                         <div class="collapse show pm-collapse" id="pmCollapse{{ $colGender }}" data-gender="{{ $colGender }}">
                         <div class="pm-grid">
                             @foreach ($event->members->where('gender', $colGender)->values() as $member)
-                                @include('admin.rotation._participantCard', ['showPassword' => $isSuperAdmin])
+                                @include('admin.rotation._participantCard', [
+                                    'showPassword'  => $isSuperAdmin,
+                                    'paymentRoster' => $memberRosters[$member->id] ?? null,
+                                ])
                             @endforeach
                         </div>
                         </div>

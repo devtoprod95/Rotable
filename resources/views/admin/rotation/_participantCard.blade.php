@@ -32,7 +32,7 @@
 @endphp
 <div class="pm-card {{ $isFemale ? 'is-f' : 'is-m' }}" data-member-row data-event-id="{{ $member->event_id }}" data-gender="{{ $member->gender }}"
      data-order="{{ $loop->index ?? 0 }}" data-received="{{ (int) $member->received_votes_count }}" data-cast="{{ (int) $member->cast_votes_count }}" data-login="{{ $member->last_login_at?->timestamp ?? 0 }}" data-active="{{ $member->last_active_at?->timestamp ?? 0 }}">
-    {{-- ① 번호표 · 라벨 · 플랫폼 · 방문 횟수 --}}
+    {{-- ① 번호표 · 라벨 · 플랫폼 · 결제 · 방문 횟수 --}}
     <div class="pm-head">
         @php $isLeftMember = $member->isLeft(); @endphp
         <div class="pm-ticket{{ $isLeftMember ? ' is-left' : '' }}"><small>{{ $isFemale ? '여' : '남' }}</small><b>{{ $isLeftMember ? '이탈자' : $member->name }}</b></div>
@@ -40,6 +40,25 @@
             <div class="pm-name">{{ $memberLabel }}</div>
             <div class="d-flex flex-wrap gap-1 mt-1">
                 <span class="badge {{ $platformBadgeCls[$member->platform] ?? 'bg-secondary-lt' }}">{{ \App\Models\Member::platformLabel($member->platform) ?? ($member->platform ?: '-') }}</span>
+                @isset($paymentRoster)
+                    @php
+                        $payType = $paymentRoster->pay_type ?: \App\Models\EventRoster::PAY_NORMAL;
+                        $payText = \App\Models\EventRoster::payTypeOptions()[$payType] ?? $payType;
+                        $payback = $paymentRoster->payback;
+                        if ($paymentRoster->isTransfer()) {
+                            $payText .= ' · ' . ($paymentRoster->paid_amount !== null ? number_format($paymentRoster->paid_amount) . '원' : '금액 미입력');
+                        }
+                    @endphp
+                    <span class="badge text-wrap {{ \App\Models\EventRoster::payTypeBadgeClasses()[$payType] ?? 'bg-secondary-lt' }}">{{ $payText }}</span>
+                    @if ($payback)
+                        @php $done = $payback->isTransferred(); @endphp
+                        <span class="badge text-wrap {{ $done ? 'bg-green-lt' : 'bg-orange-lt' }}">
+                            <i class="ti ti-cash me-1"></i>페이백 {{ $payback->payback_rate }}% · {{ number_format($payback->payback_amount) }}원 · {{ $done ? '입금 완료' : '입금 대기' }}
+                        </span>
+                    @else
+                        <span class="badge bg-secondary-lt">페이백 없음</span>
+                    @endif
+                @endisset
                 @foreach ($typeLabels as $typeKey => $typeLabel)
                     @if (! empty($visitCounts[$typeKey]))
                         <span class="badge {{ $typeBadgeCls[$typeKey] ?? 'bg-azure-lt' }}">{{ $typeLabel }} {{ $visitCounts[$typeKey] }}회</span>
